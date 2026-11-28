@@ -711,6 +711,12 @@ abstract, a senior reject, "neither type", a tiebreaker, or a disputed original
 (consensus keeps part of the wrong one), and never a duplicate of an entry already
 validated (an admin merges those). "Approved" counts admin approvals only (`APPROVED_BY_ADMIN_SQL`, also
 the validators table and the approval card), so the rules never feed themselves.
+It counts an approved entry even where the validator's judgement on it was flagged;
+the rule counts flags on their own. Validator Stats also shows **Approved unflagged**
+(`APPROVED_UNFLAGGED_BY_ADMIN_SQL`, built from the same fragment): the approved
+entries where none of that validator's judgements is flagged. Twenty of those is the
+bar for inviting someone as a FLoRA contributor (the **Ready to invite** preset);
+the rules above do not use it.
 This replaces the Senior shortcut, which ignored the AI check. A look-back over
 every past agreement found the admin review changed no type, outcome or original
 study on any entry these rules would have let through.
@@ -1772,7 +1778,7 @@ the caller. State-changing requests are refused unless they originate from
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/api/admin/login` | Argon2id password check; opens an administrator session |
-| GET | `/api/admin/stats` | Per-validator timing, flags, approved count, summary |
+| GET | `/api/admin/stats` | Per-validator timing, email, flags, approved and approved-unflagged counts, contributor mark, summary, `invite_min_approved_unflagged` |
 | GET | `/api/admin/dashboard` | Pipeline/outcome/correction/agreement matrices |
 | GET | `/api/admin/serving-config` | Read priority-serving singleton |
 | PUT | `/api/admin/serving-config` | Save priority-serving rule |
@@ -1783,6 +1789,7 @@ the caller. State-changing requests are refused unless they originate from
 | POST | `/api/admin/assign` | Assign/reassign restricted record |
 | GET | `/api/admin/validators/{validator_id}/flagged` | Flagged judgements for one validator |
 | POST | `/api/admin/validators/{validator_id}/set-tier` | Set tier 0, 1, or 2 |
+| POST | `/api/admin/validators/{validator_id}/contributor` | Mark (`{"contributor": true}`) or clear a FLoRA contributor; sets rather than toggles, keeps the first date and admin, audited, emails nobody |
 | GET | `/api/admin/admins` | List admin accounts |
 | POST | `/api/admin/admins` | Trusted-admin account creation |
 | DELETE | `/api/admin/admins/{admin_id}` | Trusted-admin account deletion |

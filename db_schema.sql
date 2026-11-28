@@ -2499,6 +2499,12 @@ CREATE INDEX IF NOT EXISTS idx_sheet_drift_record
 ALTER TABLE sheet_drift_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sheet_drift_findings ENABLE ROW LEVEL SECURITY;
 
+-- A validator an admin marked as a FLoRA contributor (Validator Stats), when and by
+-- which admin. NULL flora_contributor_at = not a contributor. Nothing is sent on
+-- the mark; who set or cleared it is also kept in security_events.
+ALTER TABLE validators ADD COLUMN IF NOT EXISTS flora_contributor_at TIMESTAMPTZ;
+ALTER TABLE validators ADD COLUMN IF NOT EXISTS flora_contributor_by TEXT;
+
 -- ── Row-level security ────────────────────────────────────────────────────────
 -- Every table in public that this role owns has it on, including any added later: a
 -- table with no policy then answers only its owner and roles that bypass RLS, not an

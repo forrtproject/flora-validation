@@ -512,12 +512,19 @@
 
     <div id="admin-tab-stats" class="hidden">
       <div class="admin-summary-bar" id="admin-summary-bar"></div>
+      <div class="admin-stats-toolbar" id="admin-stats-toolbar">
+        <button type="button" class="admin-filter-btn" id="admin-stats-ready"
+                title="Validators with enough approved, unflagged records who are not marked as FLoRA contributors yet. Replaces the filters below">Ready to invite (<span id="admin-stats-ready-count">—</span>)</button>
+        <button type="button" class="admin-filter-btn" id="admin-stats-clear">Clear filters</button>
+        <span class="admin-stats-showing" id="admin-stats-showing" aria-live="polite"></span>
+      </div>
       <div class="admin-table-wrap">
-        <table class="admin-table">
+        <table class="admin-table" id="admin-stats-table">
           <thead>
-            <tr>
+            <tr id="admin-stats-head">
               <th>#</th>
               <th>Validator</th>
+              <th>Email</th>
               <th>Level <span class="col-help" title="Trusted (★): agreements weigh more. Senior (★★): agreeing with any validator auto-validates the record.">?</span></th>
               <th>Joined</th>
               <th>Records <span class="col-help" title="Records judged">?</span></th>
@@ -525,15 +532,50 @@
               <th>Median <span class="col-help" title="Median minutes per record">?</span></th>
               <th>Min</th>
               <th>Max</th>
-              <th>Flagged <span class="col-help" title="Judgements an admin flagged">?</span></th>
-              <th>Approved <span class="col-help" title="Records they judged that were approved">?</span></th>
+              <th>Flagged <span class="col-help" title="Judgements an admin flagged, on any record">?</span></th>
+              <th>Approved <span class="col-help" title="Records they judged that an admin approved, including ones where their judgement was flagged">?</span></th>
+              <th>Approved unflagged <span class="col-help" title="Approved records where none of their judgements was flagged; 20 is the bar for a contributor invitation">?</span></th>
+              <th>Contributor <span class="col-help" title="Ticked once they are a FLoRA contributor. Saved for every admin; nothing is emailed">?</span></th>
               <th>Last login</th>
               <th>DM <span class="col-help" title="Direct message">?</span></th>
+            </tr>
+            <!-- A number on its own means "at least"; a leading <=, <, =, >= or > overrides it. -->
+            <tr class="admin-stats-filters">
+              <th></th>
+              <th><input type="search" class="admin-stats-filter" data-stats-filter="handle" placeholder="Contains…" autocomplete="off" spellcheck="false" aria-label="Validator handle contains"></th>
+              <th><input type="search" class="admin-stats-filter" data-stats-filter="email" placeholder="Contains…" autocomplete="off" spellcheck="false" aria-label="Email contains"></th>
+              <th>
+                <select class="admin-stats-filter" data-stats-filter="tier" aria-label="Level">
+                  <option value="">All</option>
+                  <option value="0">Regular</option>
+                  <option value="1">Trusted</option>
+                  <option value="2">Senior</option>
+                </select>
+              </th>
+              <th></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="records" placeholder="≥" autocomplete="off" spellcheck="false" aria-label="Records: at least this many, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="avg" placeholder="≥ min" autocomplete="off" spellcheck="false" aria-label="Average minutes: at least this, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="median" placeholder="≥ min" autocomplete="off" spellcheck="false" aria-label="Median minutes: at least this, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="min" placeholder="≥ min" autocomplete="off" spellcheck="false" aria-label="Shortest minutes: at least this, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="max" placeholder="≥ min" autocomplete="off" spellcheck="false" aria-label="Longest minutes: at least this, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="flagged" placeholder="≥" autocomplete="off" spellcheck="false" aria-label="Flagged: at least this many, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="approved" placeholder="≥" autocomplete="off" spellcheck="false" aria-label="Approved: at least this many, or start with <=, <, =, >= or >"></th>
+              <th><input type="text" class="admin-stats-filter is-number" data-stats-filter="approved_unflagged" placeholder="≥" autocomplete="off" spellcheck="false" aria-label="Approved unflagged: at least this many, or start with <=, <, =, >= or >"></th>
+              <th>
+                <select class="admin-stats-filter" data-stats-filter="contributor" aria-label="FLoRA contributor">
+                  <option value="">All</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </th>
+              <th></th>
+              <th></th>
             </tr>
           </thead>
           <tbody id="admin-stats-body"></tbody>
         </table>
         <p class="admin-empty hidden" id="admin-stats-empty">No data yet.</p>
+        <p class="admin-empty hidden" id="admin-stats-nomatch">No validator matches these filters.</p>
       </div>
     </div>
 

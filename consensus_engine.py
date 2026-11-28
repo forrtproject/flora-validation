@@ -74,14 +74,27 @@ EXPERIENCED_MAX_FLAGS = 2
 # Entries a validator (alias `v`) judged that an admin approved. Auto-validated
 # entries do not count, or the rules would feed themselves. Also the "approved"
 # figure on the validators table and the approval card (app._APPROVED_COUNT_SQL).
-APPROVED_BY_ADMIN_SQL = """(SELECT COUNT(DISTINCT aq.record_id)
-                 FROM validation_queue aq
+# Both counts below are built from this one fragment, so they cannot drift apart.
+_APPROVED_BY_ADMIN_WHERE = """FROM validation_queue aq
                  JOIN unvalidated au ON au.record_id = aq.record_id
                  WHERE aq.validator_id   = v.id
                    AND aq.is_validated   = TRUE
                    AND aq.validator_slot IN ('human_1', 'human_2')
                    AND au.validation_status = 'validated'
-                   AND au.admin_checked  = TRUE)"""
+                   AND au.admin_checked  = TRUE"""
+APPROVED_BY_ADMIN_SQL = f"""(SELECT COUNT(DISTINCT aq.record_id)
+                 {_APPROVED_BY_ADMIN_WHERE})"""
+
+# The same approved entries, less those with a flag: "unflagged" means none of this
+# validator's judgements on that record is flagged. The validators table shows it
+# beside "approved"; 20 of them is the bar for inviting a FLoRA contributor. The
+# auto-validation rules keep APPROVED_BY_ADMIN_SQL and count flags separately.
+APPROVED_UNFLAGGED_BY_ADMIN_SQL = f"""(SELECT COUNT(DISTINCT aq.record_id)
+                 {_APPROVED_BY_ADMIN_WHERE}
+                   AND NOT EXISTS (SELECT 1 FROM validation_queue fq
+                                   WHERE fq.record_id = aq.record_id
+                                     AND fq.validator_id = v.id
+                                     AND fq.flagged))"""
 
 # Per record: how many of its two human validators are Trusted or Senior, and how
 # many are experienced. One row, so the rule reads it with a single fetchone.

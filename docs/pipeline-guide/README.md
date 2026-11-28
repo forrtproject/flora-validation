@@ -91,7 +91,7 @@ The prepared view of the current source records: cleaned identifiers, derived ou
 
 ### [Validator Stats](readmes/admin-stats.md)
 
-Shows how contributors are progressing, their judgement timing and flags, and their review tier.
+Shows how contributors are progressing, their judgement timing and flags, their review tier, and who is ready to be invited as a FLoRA contributor.
 
 - [Level / tier button](readmes/admin-stats--level-tier-button.md)
 - [Flagged count](readmes/admin-stats--flagged-count.md)

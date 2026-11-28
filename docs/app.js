@@ -6481,6 +6481,8 @@ async function signOutAdmin() {
   // Revoke server-side, not just locally: the whole point of a session store is
   // that signing out ends it everywhere immediately.
   try { await api("/logout", "POST"); } catch {}
+  // The Validator Stats filters belong to this admin, not to the next one here.
+  try { localStorage.removeItem(_STATS_FILTER_KEY); } catch { /* nothing to clear */ }
   _adminHandle  = null;
   _adminTrusted = false;
   location.reload();
@@ -11246,13 +11248,17 @@ function renderRestricted(records) {
 
 async function fetchAdminStats() {
   const body = $("#admin-stats-body");
-  body.innerHTML = '<tr><td colspan="13" class="admin-loading">Loading…</td></tr>';
+  // Spans the header, whatever columns it has.
+  const cols = $("#admin-stats-head").children.length;
+  $("#admin-stats-empty").classList.add("hidden");
+  $("#admin-stats-nomatch").classList.add("hidden");
+  body.innerHTML = `<tr><td colspan="${cols}" class="admin-loading">Loading…</td></tr>`;
   try {
     const data = await adminApi("/stats");
     renderAdminSummary(data.summary);
-    renderAdminStats(data.validators);
+    renderAdminStats(data.validators, data.invite_min_approved_unflagged);
   } catch (e) {
-    body.innerHTML = `<tr><td colspan="13" class="admin-loading">Error: ${e.message}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="${cols}" class="admin-loading">Error: ${escapeHtml(e.message)}</td></tr>`;
   }
 }
 
@@ -11670,43 +11676,179 @@ function fmtMin(val) {
   return val < 1 ? `${Math.round(val * 60)}s` : `${val}m`;
 }
 
-function renderAdminStats(validators) {
-  const body = $("#admin-stats-body");
-  if (!validators.length) {
-    body.innerHTML = "";
-    $("#admin-stats-empty").classList.remove("hidden");
-    return;
+/* Validator Stats. The rows are kept so the filters in the second header row
+   redraw the table without asking the server again. The filters are remembered in
+   this browser only; the contributor tick is saved on the server for every admin. */
+const _STATS_FILTER_KEY = "flora.admin.statsFilters.v1";
+const _STATS_TIER_LABELS = ["—", "⭐ Trusted", "★★ Senior"];
+const _STATS_TIER_TITLES = ["Click to promote to Trusted", "Click to promote to Senior", "Click to reset to Regular"];
+// Each filter control (data-stats-filter): its kind, and what it reads from a row.
+const _STATS_FILTERS = {
+  handle:             ["text",   v => v.handle],
+  email:              ["text",   v => v.email],
+  tier:               ["select", v => String(v.validator_tier)],
+  records:            ["number", v => v.total_judgements],
+  avg:                ["number", v => v.avg_min],
+  median:             ["number", v => v.median_min],
+  min:                ["number", v => v.min_min],
+  max:                ["number", v => v.max_min],
+  flagged:            ["number", v => v.flagged_count],
+  approved:           ["number", v => v.approved_count],
+  approved_unflagged: ["number", v => v.approved_unflagged_count],
+  contributor:        ["select", v => (v.flora_contributor ? "yes" : "no")],
+};
+let _adminStatsRows = null;             // null until the first answer
+let _adminStatsShown = 0;
+let _adminStatsInviteMin = 20;          // the server's bar, from the payload
+const _adminStatsPending = new Map();   // validator id -> the tick waiting for the server
+
+function _statsFilterControls() {
+  return [...document.querySelectorAll("#admin-stats-table [data-stats-filter]")];
+}
+
+function _statsFilterState() {
+  const state = {};
+  for (const el of _statsFilterControls()) if (el.value.trim()) state[el.dataset.statsFilter] = el.value.trim();
+  return state;
+}
+
+// "20" means at least 20; a leading <=, <, =, >= or > (or ≤, ≥) says otherwise. A
+// row without the value (no timed records) matches no number.
+function _statsNumberTest(text) {
+  const m = /^(<=|>=|<|>|=|≤|≥)?\s*(-?\d+(?:[.,]\d+)?)$/.exec(text);
+  if (!m) return null;
+  const n = Number(m[2].replace(",", "."));
+  const op = { "≤": "<=", "≥": ">=" }[m[1]] || m[1] || ">=";
+  return (x) => {
+    if (x === null || x === undefined || x === "") return false;
+    const y = Number(x);
+    return op === "<=" ? y <= n : op === "<" ? y < n : op === "=" ? y === n : op === ">" ? y > n : y >= n;
+  };
+}
+
+// The tests the filled-in controls ask for. A number the field cannot read is marked
+// invalid and left out, so a half-typed "<" does not empty the table.
+function _statsFilterTests() {
+  const tests = [];
+  for (const el of _statsFilterControls()) {
+    const [kind, read] = _STATS_FILTERS[el.dataset.statsFilter] || [];
+    const text = el.value.trim();
+    let test = null;
+    if (kind && text) {
+      if (kind === "text") {
+        const needle = text.toLowerCase();
+        test = (v) => String(read(v) ?? "").toLowerCase().includes(needle);
+      } else if (kind === "select") {
+        test = (v) => read(v) === text;
+      } else {
+        const matches = _statsNumberTest(text);
+        if (matches) test = (v) => matches(read(v));
+      }
+    }
+    const invalid = kind === "number" && text !== "" && !test;
+    el.classList.toggle("is-invalid", invalid);
+    if (invalid) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+    if (test) tests.push(test);
   }
-  $("#admin-stats-empty").classList.add("hidden");
-  body.innerHTML = validators.map((v, i) => `
-    <tr>
+  return tests;
+}
+
+function _saveStatsFilters() {
+  try { localStorage.setItem(_STATS_FILTER_KEY, JSON.stringify(_statsFilterState())); } catch { /* the filters still work */ }
+}
+
+// Only known filters with string values, and only options a select has.
+function _restoreStatsFilters() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(_STATS_FILTER_KEY) || "null"); } catch { return; }
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
+  for (const el of _statsFilterControls()) {
+    const key = el.dataset.statsFilter;
+    if (!Object.prototype.hasOwnProperty.call(saved, key) || typeof saved[key] !== "string") continue;
+    if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === saved[key])) continue;
+    el.value = saved[key];
+  }
+}
+
+function _applyStatsFilters(state) {
+  for (const el of _statsFilterControls()) el.value = state[el.dataset.statsFilter] || "";
+  _saveStatsFilters();
+  _renderAdminStatsRows();
+}
+
+function _statsReadyPreset() {
+  return { approved_unflagged: String(_adminStatsInviteMin), contributor: "no" };
+}
+
+function _statsReadyToInvite(v) {
+  return !v.flora_contributor && Number(v.approved_unflagged_count) >= _adminStatsInviteMin;
+}
+
+function _updateAdminStatsCounts() {
+  const rows = _adminStatsRows || [];
+  $("#admin-stats-ready-count").textContent = String(rows.filter(_statsReadyToInvite).length);
+  $("#admin-stats-showing").textContent = `Showing ${_adminStatsShown} of ${rows.length}`;
+}
+
+function _contributorTitle(v) {
+  if (!v.flora_contributor) return "";
+  const when = v.flora_contributor_at
+    ? new Date(v.flora_contributor_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "";
+  return "Marked" + (v.flora_contributor_by ? ` by ${v.flora_contributor_by}` : "") + (when ? ` on ${when}` : "");
+}
+
+function _adminStatsRowHtml(v, i) {
+  const e = escapeHtml;
+  const tier = [0, 1, 2].includes(v.validator_tier) ? v.validator_tier : 0;
+  const ticked = _adminStatsPending.has(v.id) ? _adminStatsPending.get(v.id) : !!v.flora_contributor;
+  const tickTitle = _contributorTitle(v);
+  return `
+    <tr data-id="${e(v.id)}">
       <td class="admin-cell-num">${i + 1}</td>
-      <td><strong class="validator-name-cell" title="${v.email ? escapeHtml(v.email) : ""}" style="${v.email ? "cursor:help" : ""}">${escapeHtml(v.handle)}</strong></td>
+      <td><strong class="validator-name-cell">${e(v.handle)}</strong></td>
+      <td class="admin-email-cell"${v.email ? ` title="${e(v.email)}"` : ""}>${v.email ? e(v.email) : '<span class="admin-email-none">—</span>'}</td>
       <td>
-        <button class="tier-cycle-btn" data-id="${v.id}" data-tier="${v.validator_tier}"
-                title="${["Click to promote to Trusted","Click to promote to Senior","Click to reset to Regular"][v.validator_tier]}">
-          ${["—","⭐ Trusted","★★ Senior"][v.validator_tier]}
+        <button class="tier-cycle-btn" data-id="${e(v.id)}" data-tier="${tier}" title="${e(_STATS_TIER_TITLES[tier])}">
+          ${e(_STATS_TIER_LABELS[tier])}
         </button>
       </td>
-      <td style="color:var(--muted);font-size:0.8rem">${v.joined ? new Date(v.joined).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"}) : "—"}</td>
-      <td>${v.total_judgements}</td>
-      <td class="admin-time-cell">${fmtMin(v.avg_min)}</td>
-      <td class="admin-time-cell">${fmtMin(v.median_min)}</td>
-      <td class="admin-time-cell" style="color:var(--green)">${fmtMin(v.min_min)}</td>
-      <td class="admin-time-cell" style="color:var(--muted)">${fmtMin(v.max_min)}</td>
-      <td class="admin-flag-cell">${v.flagged_count > 0 ? `<span class="flag-count-badge" data-validator-id="${v.id}" data-handle="${escapeHtml(v.handle)}">🚩 ${v.flagged_count}</span>` : "—"}</td>
-      <td class="admin-approved-cell" style="color:var(--green);font-weight:600">${v.approved_count > 0 ? v.approved_count : "—"}</td>
-      <td style="font-size:0.78rem;color:var(--muted)">${v.last_login_at ? new Date(v.last_login_at).toLocaleString("en-GB", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "—"}</td>
-      <td><button class="compose-msg-btn ghost-btn" data-id="${v.id}" data-handle="${escapeHtml(v.handle)}" title="Send message to ${escapeHtml(v.handle)}">✉</button></td>
-    </tr>
-  `).join("");
+      <td style="color:var(--muted);font-size:0.8rem">${v.joined ? e(new Date(v.joined).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"})) : "—"}</td>
+      <td>${e(v.total_judgements)}</td>
+      <td class="admin-time-cell">${e(fmtMin(v.avg_min))}</td>
+      <td class="admin-time-cell">${e(fmtMin(v.median_min))}</td>
+      <td class="admin-time-cell" style="color:var(--green)">${e(fmtMin(v.min_min))}</td>
+      <td class="admin-time-cell" style="color:var(--muted)">${e(fmtMin(v.max_min))}</td>
+      <td class="admin-flag-cell">${v.flagged_count > 0 ? `<span class="flag-count-badge" data-validator-id="${e(v.id)}" data-handle="${e(v.handle)}">🚩 ${e(v.flagged_count)}</span>` : "—"}</td>
+      <td class="admin-approved-cell" style="color:var(--green);font-weight:600">${v.approved_count > 0 ? e(v.approved_count) : "—"}</td>
+      <td class="admin-approved-cell" style="color:var(--green);font-weight:600">${v.approved_unflagged_count > 0 ? e(v.approved_unflagged_count) : "—"}</td>
+      <td class="admin-contrib-cell"><input type="checkbox" class="contributor-toggle" data-id="${e(v.id)}"${ticked ? " checked" : ""}${_adminStatsPending.has(v.id) ? " disabled" : ""} aria-label="${e(v.handle)} is a FLoRA contributor"${tickTitle ? ` title="${e(tickTitle)}"` : ""}></td>
+      <td style="font-size:0.78rem;color:var(--muted)">${v.last_login_at ? e(new Date(v.last_login_at).toLocaleString("en-GB", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})) : "—"}</td>
+      <td><button class="compose-msg-btn ghost-btn" data-id="${e(v.id)}" data-handle="${e(v.handle)}" title="Send message to ${e(v.handle)}">✉</button></td>
+    </tr>`;
+}
 
-  const TIER_LABELS = ["—", "⭐ Trusted", "★★ Senior"];
-  const TIER_TITLES = [
-    "Click to promote to Trusted",
-    "Click to promote to Senior",
-    "Click to reset to Regular",
-  ];
+function renderAdminStats(validators, inviteMin) {
+  _adminStatsRows = Array.isArray(validators) ? validators : [];
+  if (Number.isFinite(inviteMin)) _adminStatsInviteMin = inviteMin;
+  _renderAdminStatsRows();
+}
+
+// Redraws the body from the kept rows through the filters. The filters sit in the
+// static header, so typing in one keeps its focus.
+function _renderAdminStatsRows() {
+  if (!_adminStatsRows) return;
+  const body = $("#admin-stats-body");
+  const all = _adminStatsRows;
+  const tests = _statsFilterTests();
+  const shown = all.filter((v) => tests.every((t) => t(v)));
+  $("#admin-stats-empty").classList.toggle("hidden", all.length > 0);
+  $("#admin-stats-nomatch").classList.toggle("hidden", !all.length || shown.length > 0);
+  $("#admin-stats-ready").classList.toggle("active",
+    JSON.stringify(_statsFilterState()) === JSON.stringify(_statsReadyPreset()));
+  body.innerHTML = shown.map(_adminStatsRowHtml).join("");
+  _adminStatsShown = shown.length;
+  _updateAdminStatsCounts();
 
   body.querySelectorAll(".tier-cycle-btn").forEach((btn) => {
     btn.onclick = async () => {
@@ -11714,9 +11856,11 @@ function renderAdminStats(validators) {
       const next = (parseInt(btn.dataset.tier) + 1) % 3;
       try {
         const data = await adminApi(`/validators/${btn.dataset.id}/set-tier`, "POST", { tier: next });
+        const row = (_adminStatsRows || []).find((v) => v.id === Number(btn.dataset.id));
+        if (row) row.validator_tier = data.validator_tier;
         btn.dataset.tier = data.validator_tier;
-        btn.textContent  = TIER_LABELS[data.validator_tier];
-        btn.title        = TIER_TITLES[data.validator_tier];
+        btn.textContent  = _STATS_TIER_LABELS[data.validator_tier];
+        btn.title        = _STATS_TIER_TITLES[data.validator_tier];
       } catch (e) { await showAlert(e.message); }
       btn.disabled = false;
     };
@@ -11731,6 +11875,61 @@ function renderAdminStats(validators) {
     badge.onclick = () => openValidatorFlagsModal(parseInt(badge.dataset.validatorId), badge.dataset.handle);
   });
 }
+
+// Saves the tick as it stands. The table is not filtered again afterwards, so a
+// row ticked by mistake under "Ready to invite" stays to be unticked; the counts move.
+async function _setContributor(box) {
+  const id = Number(box.dataset.id);
+  const wanted = box.checked;
+  _adminStatsPending.set(id, wanted);
+  // Disabling drops keyboard focus; it is put back below unless the admin moved on.
+  const hadFocus = document.activeElement === box;
+  box.disabled = true;
+  let failure = null;
+  try {
+    const data = await adminApi(`/validators/${id}/contributor`, "POST", { contributor: wanted });
+    const saved = (_adminStatsRows || []).find((v) => v.id === id);
+    if (saved) {
+      saved.flora_contributor    = !!data.flora_contributor;
+      saved.flora_contributor_at = data.flora_contributor_at || null;
+      saved.flora_contributor_by = data.flora_contributor_by || null;
+    }
+  } catch (e) { failure = e; }
+  _adminStatsPending.delete(id);
+  // The filters may have redrawn the table meanwhile: update the box it shows now.
+  const row = (_adminStatsRows || []).find((v) => v.id === id);
+  const current = $(`#admin-stats-body .contributor-toggle[data-id="${id}"]`);
+  if (current) {
+    current.checked = row ? !!row.flora_contributor : (failure ? !wanted : wanted);
+    const title = row ? _contributorTitle(row) : "";
+    if (title) current.title = title; else current.removeAttribute("title");
+    current.disabled = false;
+    if (hadFocus && (document.activeElement === document.body || !document.activeElement)) current.focus();
+  }
+  _updateAdminStatsCounts();
+  if (failure) await showAlert(failure.message);
+}
+
+// Bound once: the controls and the body are static, only the rows are redrawn.
+(() => {
+  const table = $("#admin-stats-table");
+  if (!table) return;
+  _restoreStatsFilters();
+  const onFilter = (e) => {
+    if (!e.target.matches("[data-stats-filter]")) return;
+    // A select answers on change, a text box on every keystroke.
+    if ((e.type === "change") !== (e.target.tagName === "SELECT")) return;
+    _saveStatsFilters();
+    _renderAdminStatsRows();
+  };
+  table.tHead.addEventListener("input", onFilter);
+  table.tHead.addEventListener("change", onFilter);
+  $("#admin-stats-body").addEventListener("change", (e) => {
+    if (e.target.matches(".contributor-toggle")) _setContributor(e.target);
+  });
+  $("#admin-stats-clear").addEventListener("click", () => _applyStatsFilters({}));
+  $("#admin-stats-ready").addEventListener("click", () => _applyStatsFilters(_statsReadyPreset()));
+})();
 
 async function openValidatorFlagsModal(validatorId, handle) {
   const modal = $("#validator-flags-modal");

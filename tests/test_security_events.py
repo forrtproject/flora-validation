@@ -73,6 +73,7 @@ def test_the_actor_is_the_server_s_view_not_a_request_claim():
     security_events.ADMIN_PASSWORD_SET,
     security_events.ADMIN_BOOTSTRAPPED,
     security_events.VALIDATOR_TIER_CHANGED,
+    security_events.VALIDATOR_CONTRIBUTOR_CHANGED,
     security_events.VALIDATOR_CODE_CLAIMED,
     security_events.VALIDATOR_ASSIGNED,
     security_events.MAINTENANCE_STARTED,

@@ -3592,6 +3592,13 @@ def forgot_handle(req: ForgotHandleRequest):
 # track record and the auto-validation rules, so the three agree. Auto-validated
 # records are not approvals: counting them would let the rules feed themselves.
 from consensus_engine import APPROVED_BY_ADMIN_SQL as _APPROVED_COUNT_SQL  # noqa: E402
+# The same, less records where any of the validator's judgements is flagged: the
+# Validator Stats column an admin reads when choosing whom to invite as a contributor.
+from consensus_engine import APPROVED_UNFLAGGED_BY_ADMIN_SQL as _APPROVED_UNFLAGGED_COUNT_SQL  # noqa: E402
+
+# Approved-and-unflagged records a validator needs before the Validator Stats
+# "Ready to invite" preset lists them. The page reads it from the payload.
+INVITE_MIN_APPROVED_UNFLAGGED = 20
 
 
 # ── Self-approval ─────────────────────────────────────────────────────────────
@@ -3740,6 +3747,9 @@ def admin_stats(admin: dict = Depends(current_admin)):
                 v.total_points,
                 v.created_at::date AS joined,
                 v.last_login_at,
+                v.flora_contributor_at IS NOT NULL AS flora_contributor,
+                v.flora_contributor_at,
+                v.flora_contributor_by,
                 COUNT(vq.queue_id)  AS timed_count,
                 ROUND(AVG(
                     EXTRACT(EPOCH FROM (vq.validated_at - vq.shown_at)) / 60
@@ -3755,7 +3765,8 @@ def admin_stats(admin: dict = Depends(current_admin)):
                 )::numeric, 1)     AS max_min,
                 (SELECT COUNT(*) FROM validation_queue fq
                  WHERE fq.validator_id = v.id AND fq.flagged = TRUE) AS flagged_count,
-                {_APPROVED_COUNT_SQL} AS approved_count
+                {_APPROVED_COUNT_SQL} AS approved_count,
+                {_APPROVED_UNFLAGGED_COUNT_SQL} AS approved_unflagged_count
             FROM validators v
             LEFT JOIN validation_queue vq
                 ON  vq.validator_id   = v.id
@@ -3764,7 +3775,8 @@ def admin_stats(admin: dict = Depends(current_admin)):
                 AND vq.shown_at       IS NOT NULL
                 AND vq.validated_at   IS NOT NULL
                 AND EXTRACT(EPOCH FROM (vq.validated_at - vq.shown_at)) BETWEEN 10 AND 5400
-            GROUP BY v.id, v.handle, v.email, v.validator_tier, v.total_judgements, v.total_points, v.created_at, v.last_login_at
+            GROUP BY v.id, v.handle, v.email, v.validator_tier, v.total_judgements, v.total_points,
+                     v.created_at, v.last_login_at, v.flora_contributor_at, v.flora_contributor_by
             ORDER BY v.validator_tier DESC, v.total_judgements DESC
             """
         )
@@ -3774,6 +3786,8 @@ def admin_stats(admin: dict = Depends(current_admin)):
                 r["joined"] = str(r["joined"])
             if r["last_login_at"]:
                 r["last_login_at"] = r["last_login_at"].isoformat()
+            if r["flora_contributor_at"]:
+                r["flora_contributor_at"] = r["flora_contributor_at"].isoformat()
 
         # Overall summary
         cur.execute(
@@ -3792,7 +3806,8 @@ def admin_stats(admin: dict = Depends(current_admin)):
         )
         summary = dict(cur.fetchone())
 
-    return {"validators": rows, "summary": summary}
+    return {"validators": rows, "summary": summary,
+            "invite_min_approved_unflagged": INVITE_MIN_APPROVED_UNFLAGGED}
 
 
 def _sql_reworded(edited: str, extracted: str) -> str:
@@ -4275,6 +4290,10 @@ class SetTierRequest(BaseModel):
     tier: int
 
 
+class SetContributorRequest(BaseModel):
+    contributor: bool
+
+
 @app.get("/api/admin/validators")
 def admin_list_validators(admin: dict = Depends(current_admin)):
     with db() as cur:
@@ -4408,6 +4427,38 @@ def admin_set_tier(validator_id: int, req: SetTierRequest, request: Request,
                target_kind="validator", target_id=validator_id,
                target_label=row["handle"], detail={"tier": row["validator_tier"]})
     return {"handle": row["handle"], "validator_tier": row["validator_tier"]}
+
+
+@app.post("/api/admin/validators/{validator_id}/contributor")
+def admin_set_contributor(validator_id: int, req: SetContributorRequest, request: Request,
+                          admin: dict = Depends(current_admin)):
+    """Mark a validator as a FLoRA contributor, or clear the mark. It sets the value
+    asked for rather than toggling, so a repeated request changes nothing, and a
+    repeated "yes" keeps the first date and admin. Nothing is emailed."""
+    with db() as cur:
+        cur.execute(
+            """
+            UPDATE validators
+               SET flora_contributor_by = CASE WHEN %(on)s
+                                               THEN COALESCE(flora_contributor_by, %(by)s) END,
+                   flora_contributor_at = CASE WHEN %(on)s
+                                               THEN COALESCE(flora_contributor_at, NOW()) END
+             WHERE id = %(id)s
+            RETURNING id, handle, flora_contributor_at, flora_contributor_by
+            """,
+            {"on": req.contributor, "by": admin.get("handle"), "id": validator_id},
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(404, "Validator not found")
+        # The handle only: the audit trail never carries the validator's email.
+        _audit(cur, security_events.VALIDATOR_CONTRIBUTOR_CHANGED, request, actor=admin,
+               target_kind="validator", target_id=validator_id,
+               target_label=row["handle"], detail={"contributor": req.contributor})
+    at = row["flora_contributor_at"]
+    return {"id": row["id"], "handle": row["handle"], "flora_contributor": at is not None,
+            "flora_contributor_at": at.isoformat() if at else None,
+            "flora_contributor_by": row["flora_contributor_by"]}
 
 
 @app.get("/api/admin/security-events")

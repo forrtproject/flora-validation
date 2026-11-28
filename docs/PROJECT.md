@@ -743,7 +743,7 @@ Eight tabs:
 |---|---|
 | **Entries** | Every record, filterable by All / Pending Approval / Needs Review / Skipped / Admin comments / Validated / Excluded. Shows which validators have judged the entry (handles in tooltips), distinct skip counts, human agreement % (with an LLM-dissent marker — see below), LLM errors, and who approved it (on the Validated filter only). Long outcomes and handles are cut, with the full text in a tooltip. Approve, flag for review and add notes in the Pending Approval filter, whose rows open in place; on the other filters the Pending approval status pill links to that row. Resolve conflicts, or withdraw an entry still open for validation, in the full review. |
 | **Source Records** | The entry-sheet table — see [SOURCE_RECORDS.md](SOURCE_RECORDS.md) |
-| **Validator Stats** | Per-validator throughput, accuracy, flagged judgements; set tier |
+| **Validator Stats** | Per-validator throughput, email, flagged judgements, approved and approved-unflagged records; set tier. A filter under each column (text contains; a number means at least, or start it with `<=`, `<`, `=`, `>=` or `>`), remembered in the browser. **Ready to invite** lists validators with 20+ approved, unflagged records who are not FLoRA contributors yet; the **Contributor** tick saves `validators.flora_contributor_at`/`_by` and a `security_events` row. Nothing is emailed |
 | **Admins** | Add/remove admins, toggle trusted, set the site banner |
 | **Dashboard** | Aggregate progress and throughput |
 | **Pool Priority** | Edit `serving_config` with a live preview of how many records match |
@@ -1103,7 +1103,7 @@ POST   /api/admin/entries/{record_id}/extra-original/remove
 POST   /api/admin/queue/{queue_id}/flag
 GET    /api/admin/serving-config · PUT · GET /preview
 GET    /api/admin/restricted · POST /api/admin/assign
-GET    /api/admin/validators/{id}/flagged · POST /{id}/set-tier
+GET    /api/admin/validators/{id}/flagged · POST /{id}/set-tier · POST /{id}/contributor
 GET    /api/admin/admins · POST · DELETE /{id} · POST /{id}/toggle-trusted
 POST   /api/admin/banner
 GET    /api/admin/messages · /thread/{id} · POST /thread/{id}/reply · /message

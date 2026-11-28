@@ -4324,6 +4324,44 @@ details[open] > .chk-collapsible-summary::before { transform: rotate(90deg); }
 .tier-cycle-btn[data-tier="2"] { border-color: var(--green);  background: #eef4ec;  color: var(--green);  font-weight: 600; }
 .tier-cycle-btn:disabled { opacity: 0.5; cursor: default; }
 
+/* Validator Stats: the preset bar, the filter row under the header, and the email
+   and contributor cells. */
+.admin-stats-toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.admin-stats-showing { margin-left: auto; font-size: 0.78rem; color: var(--muted); }
+.admin-table thead tr.admin-stats-filters th {
+  padding-top: 0.3rem;
+  padding-bottom: 0.4rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.admin-stats-filter {
+  width: 100%;
+  min-width: 3.2rem;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.35rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+input.admin-stats-filter[type="search"] { min-width: 6.5rem; }
+.admin-stats-filter.is-number { max-width: 4.5rem; font-family: 'JetBrains Mono', monospace; }
+.admin-stats-filter:focus { outline: none; border-color: var(--accent-soft); }
+.admin-stats-filter.is-invalid { border-color: var(--red); }
+.admin-email-cell {
+  color: var(--muted);
+  font-size: 0.78rem;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-email-none { color: var(--muted); }
+.admin-contrib-cell { text-align: center; }
+.contributor-toggle { cursor: pointer; accent-color: var(--green); }
+.contributor-toggle:disabled { cursor: progress; }
+
 .col-help {
   display: inline-flex;
   align-items: center;

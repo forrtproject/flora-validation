@@ -212,6 +212,17 @@ def test_the_card_shows_approved_and_flagged_not_the_total():
     assert "chip.textContent = _trackRecordText(stats);" in APP_JS   # kept after a flag toggle
 
 
+def test_the_validators_table_escapes_the_email_and_sizes_its_messages_from_the_header():
+    row = _js_function("function _adminStatsRowHtml(v, i)")
+    assert "const e = escapeHtml;" in row
+    assert "v.email ? e(v.email) :" in row
+    assert "${v.email}" not in row and "cursor:help" not in row      # no raw email, no old tooltip
+    fetch = _js_function("async function fetchAdminStats()")
+    assert 'colspan="13"' not in fetch
+    assert '$("#admin-stats-head").children.length' in fetch
+    assert "escapeHtml(e.message)" in fetch
+
+
 def test_the_card_and_the_validators_table_count_approved_the_same_way():
     source = (ROOT / "app.py").read_text(encoding="utf-8")
     assert source.count("{_APPROVED_COUNT_SQL} AS approved") == 2
@@ -262,6 +273,105 @@ def test_the_approval_card_counts_what_the_validators_table_counts(admin_api, lo
     assert table.status_code == 200, table.text
     row = next(v for v in table.json()["validators"] if v["id"] == vid)
     assert (row["approved_count"], row["flagged_count"]) == (stats["approved"], stats["flags"])
+
+
+# ── Validator Stats: approved unflagged, and the contributor tick ─────────────
+
+def _validator(cur, handle, email=None):
+    cur.execute("INSERT INTO validators (handle, email, total_judgements) VALUES (%s, %s, 1) "
+                "RETURNING id", (handle, email))
+    return cur.fetchone()["id"]
+
+
+def _judged_record(cur, judgements, status="validated", by_admin=True):
+    """A record and one human judgement per (validator id, flagged) pair."""
+    cur.execute("INSERT INTO unvalidated (doi_r, type, outcome, validation_status, admin_checked) "
+                "VALUES ('10.9/s', 'replication', 'failed', %s, %s) RETURNING record_id::text AS id",
+                (status, by_admin))
+    record_id = cur.fetchone()["id"]
+    for slot, (vid, flagged) in zip(("human_1", "human_2"), judgements):
+        cur.execute("INSERT INTO validation_queue (record_id, validator_slot, is_shown, is_validated, "
+                    "validator_id, flagged) VALUES (%s, %s, TRUE, TRUE, %s, %s)",
+                    (record_id, slot, vid, flagged))
+    return record_id
+
+
+def test_approved_unflagged_leaves_out_records_whose_judgement_was_flagged(admin_api, local_database):
+    """Approved counts an approved record whose judgement was flagged; approved
+    unflagged does not. Another validator's flag on the same record is theirs."""
+    with local_database, local_database.cursor(cursor_factory=RealDictCursor) as cur:
+        vid = _validator(cur, "j.candidate")
+        other = _validator(cur, "k.other")
+        _judged_record(cur, [(vid, False), (other, True)])           # approved, unflagged
+        _judged_record(cur, [(vid, True)])                           # approved, flagged
+        _judged_record(cur, [(vid, True)], status="need_review", by_admin=False)   # flagged only
+        _judged_record(cur, [(vid, False)], by_admin=False)          # auto-validated: neither
+    table = admin_api.get("/api/admin/stats")
+    assert table.status_code == 200, table.text
+    payload = table.json()
+    row = next(v for v in payload["validators"] if v["id"] == vid)
+    assert (row["approved_count"], row["approved_unflagged_count"], row["flagged_count"]) == (2, 1, 2)
+    other_row = next(v for v in payload["validators"] if v["id"] == other)
+    assert (other_row["approved_count"], other_row["approved_unflagged_count"]) == (1, 0)
+    assert payload["invite_min_approved_unflagged"] == 20
+    assert (row["flora_contributor"], row["flora_contributor_at"], row["flora_contributor_by"]) == (False, None, None)
+
+
+def test_the_unflagged_count_is_the_approved_count_with_one_condition_more():
+    import consensus_engine
+    approved = consensus_engine.APPROVED_BY_ADMIN_SQL
+    unflagged = consensus_engine.APPROVED_UNFLAGGED_BY_ADMIN_SQL
+    assert unflagged.startswith(approved[:-1]) and "fq.flagged" in unflagged
+    assert "flagged" not in approved          # the auto-validation rule's count is unchanged
+
+
+def test_the_contributor_tick_sets_rather_than_toggles_and_is_audited(admin_api, local_database):
+    with local_database, local_database.cursor(cursor_factory=RealDictCursor) as cur:
+        vid = _validator(cur, "j.candidate", "candidate@example.org")
+
+    def tick(on, validator_id=vid):
+        return admin_api.post(f"/api/admin/validators/{validator_id}/contributor", json={"contributor": on})
+
+    def stats_row():
+        return next(v for v in admin_api.get("/api/admin/stats").json()["validators"] if v["id"] == vid)
+
+    first = tick(True)
+    assert first.status_code == 200, first.text
+    marked = first.json()
+    assert (marked["id"], marked["handle"], marked["flora_contributor"], marked["flora_contributor_by"]) \
+        == (vid, "j.candidate", True, "admin")
+    assert marked["flora_contributor_at"]
+    row = stats_row()
+    assert (row["flora_contributor"], row["flora_contributor_at"], row["flora_contributor_by"]) \
+        == (True, marked["flora_contributor_at"], "admin")
+
+    # A second "yes", from another admin, keeps the first date and admin.
+    flora.app.dependency_overrides[flora.current_admin] = lambda: {"handle": "luke", "id": 2}
+    again = tick(True)
+    assert again.status_code == 200, again.text
+    assert (again.json()["flora_contributor_at"], again.json()["flora_contributor_by"]) \
+        == (marked["flora_contributor_at"], "admin")
+    assert stats_row()["flora_contributor_at"] == marked["flora_contributor_at"]
+
+    cleared = tick(False)
+    assert cleared.status_code == 200, cleared.text
+    assert {k: cleared.json()[k] for k in ("flora_contributor", "flora_contributor_at", "flora_contributor_by")} \
+        == {"flora_contributor": False, "flora_contributor_at": None, "flora_contributor_by": None}
+    row = stats_row()
+    assert (row["flora_contributor"], row["flora_contributor_at"], row["flora_contributor_by"]) == (False, None, None)
+
+    assert tick(True, vid + 1000).status_code == 404
+
+    with local_database, local_database.cursor(cursor_factory=RealDictCursor) as cur:
+        cur.execute("SELECT actor_handle, target_kind, target_id, target_label, detail::text AS detail "
+                    "FROM security_events WHERE action = 'validator.contributor_changed' ORDER BY event_id")
+        events = cur.fetchall()
+    assert [(e["actor_handle"], e["target_id"], e["target_label"], json.loads(e["detail"]))
+            for e in events] == [("admin", str(vid), "j.candidate", {"contributor": True}),
+                                 ("luke", str(vid), "j.candidate", {"contributor": True}),
+                                 ("luke", str(vid), "j.candidate", {"contributor": False})]
+    assert {e["target_kind"] for e in events} == {"validator"}
+    assert not any("candidate@example.org" in str(e) for e in events)     # never the email
 
 
 def test_outcome_corrections_leave_out_only_a_pure_cant_tell(admin_api, local_database):
