@@ -649,6 +649,7 @@ decided **from one row** and its answer **never changes on its own**:
 | URLs start with `http` | DOIs registered at doi.org (time-varying, network) |
 | Type and outcome vocabularies | Links reachable (time-varying, network) |
 | Year range, and `year_r >= year_o` | A DOI for an original without one (network) |
+| A Published DOI that will not be used | |
 
 Retractions and link rot are the important half of that split: a paper can be
 retracted, and a link can rot, long after a record was validated. Checking them
@@ -670,6 +671,15 @@ changes; `flora_check_runs` records each run. Both only report: neither changes 
 record. The FLoRA tab shows the findings: Problems and Possible problems filters,
 and a Check findings section in each record, where a person can mark one "Not a
 problem" with a comment. See [SOURCE_RECORDS.md §9.5](SOURCE_RECORDS.md#95-entry-checks-on-the-stored-dataset-entry_checkspy).
+
+`published_doi_not_used` is this app's own check. The publication step
+(`preprint_identifiers.validated_identifiers`) puts a Published DOI in place of `doi_r`
+only when `doi_r` is a preprint server's DOI and the Published DOI is not. On an OSF
+project or registration (`10.17605/…`), or a `doi_r` that is already a journal's, the
+Published DOI is kept in `validated` and the daily export but never reaches FLoRA. In
+November 2026 that published five replications twice, once under the OSF DOI and once
+under the journal's. The flag tells the admin to put the journal DOI in Replication
+DOI at resolve instead. A link-only replication (no `doi_r`) is not flagged.
 
 Two adaptations to this app's data model, without which the checks would be mostly
 noise: a blank `doi_o` is legitimate for DOI-less originals and is only flagged when

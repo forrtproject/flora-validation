@@ -3,7 +3,8 @@
 These are the half of the FLoRA pipeline's `validate_flora.R` that can be
 decided from a single record and whose answer never changes on its own:
 required fields, DOI shape, literal 'NA' strings, URL shape, the type and
-outcome vocabularies, and the two year checks.
+outcome vocabularies, and the two year checks. One more is this app's own: a
+Published DOI that the publication step would not use.
 
 The other half deliberately stays on the pipeline's cron job, because it cannot
 be answered here:
@@ -37,6 +38,9 @@ import re
 from datetime import date
 
 from extractor_vocab import OUTCOME_AXES, REPLICATION_OUTCOMES
+from preprint_dedup import normalize_doi
+# The publication rule itself, so this check cannot drift from what is published.
+from preprint_identifiers import is_preprint_identifier
 
 # Mirrors is_doi() in validate_flora.R.
 _DOI_RE = re.compile(r"^10\.[0-9]{4,}/\S+$")
@@ -218,5 +222,33 @@ def check_record(record: dict, final: dict | None = None) -> list[dict]:
             "Replication predates the original",
             f"year_o={year_o}; year_r={year_r}",
         ))
+
+    # --- A Published DOI that will not be published ---------------------------
+    # preprint_identifiers.validated_identifiers puts doi_r_published in place of
+    # doi_r only when doi_r is a preprint server's DOI and the published one is not.
+    # Anywhere else (an OSF project or registration, 10.17605/…, or a doi_r that is
+    # already a journal's) it stays in `validated` and the daily export but never
+    # reaches FLoRA: the record is published under doi_r, and when the journal
+    # version is already in FLoRA, as a second copy of it. A link-only replication
+    # (no doi_r) is left out: its DOI is settled elsewhere.
+    published = normalize_doi(r.get("doi_r_published"))
+    current = normalize_doi(doi_r)
+    aliases = {normalize_doi(part) for part in _s(r.get("alt_identifier_r")).split(",")}
+    if published and current and published != current and published not in aliases \
+            and not (is_preprint_identifier(current) and not is_preprint_identifier(published)):
+        if is_preprint_identifier(published):
+            detail = (f"Published DOI {published} is a preprint's too, so it is not used and "
+                      f"FLoRA keeps {current}. Give the journal article's DOI, or clear it.")
+        elif not current.startswith("10.17605/"):
+            # doi_r is a journal's already: the other DOI may be an erratum or a version.
+            detail = (f"Published DOI {published} will not reach FLoRA, which keeps {current}. "
+                      f"If {published} is the article, put it in Replication DOI at resolve; "
+                      "if it is a correction or another version, clear it or move it to "
+                      "Alternative Identifiers.")
+        else:
+            detail = (f"Published DOI {published} will not reach FLoRA: {current} is not a "
+                      "preprint server's DOI (an OSF record is 10.17605/…). At resolve, put "
+                      f"{published} in Replication DOI and {current} in Alternative Identifiers.")
+        flags.append(_flag("published_doi_not_used", "Published DOI will not be used", detail))
 
     return flags

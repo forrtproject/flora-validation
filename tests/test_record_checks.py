@@ -321,3 +321,80 @@ def test_the_backfill_can_print_its_own_output_on_a_windows_console():
     """Flag labels and this script's help carry non-ASCII glyphs; a cp1252 console
     cannot encode them and print() would abort a run that had already committed."""
     assert "use_utf8_output()" in BACKFILL
+
+
+# ---------------------------------------------------------------------------
+# A Published DOI the publication step would drop
+# ---------------------------------------------------------------------------
+
+def test_a_published_doi_on_an_osf_record_is_flagged():
+    """validated_identifiers swaps doi_r_published in only for a preprint server's
+    doi_r. On an OSF project (10.17605/) it never reached FLoRA, which published five
+    replications twice (once under the OSF DOI, once under the journal's)."""
+    flags = check_record(_clean(doi_r="10.17605/osf.io/7xupr",
+                                doi_r_published="10.1027/1864-9335/a000186"))
+    flag = next(f for f in flags if f["code"] == "published_doi_not_used")
+    assert "10.1027/1864-9335/a000186 in Replication DOI" in flag["detail"]
+    assert "10.17605/osf.io/7xupr in Alternative Identifiers" in flag["detail"]
+
+
+def test_a_published_doi_on_a_preprint_is_used_so_not_flagged():
+    assert "published_doi_not_used" not in _codes(_clean(
+        doi_r="10.31234/osf.io/qzspr", doi_r_published="10.1177/2515245920925750"))
+
+
+def test_a_published_doi_that_is_another_preprint_is_flagged():
+    flags = check_record(_clean(doi_r="10.31234/osf.io/qzspr",
+                                doi_r_published="10.1101/2020.01.01.000001"))
+    flag = next(f for f in flags if f["code"] == "published_doi_not_used")
+    assert "is a preprint's too" in flag["detail"]
+
+
+def test_the_same_doi_in_another_spelling_is_not_flagged():
+    assert "published_doi_not_used" not in _codes(_clean(
+        doi_r="10.1037/xhp0000181", doi_r_published="https://doi.org/10.1037/XHP0000181"))
+
+
+def test_a_published_doi_already_held_as_an_alias_is_not_flagged():
+    assert "published_doi_not_used" not in _codes(_clean(
+        doi_r="10.17605/osf.io/7xupr", doi_r_published="10.1027/1864-9335/a000186",
+        alt_identifier_r="10.31234/osf.io/x, 10.1027/1864-9335/a000186"))
+
+
+def test_a_link_only_replication_is_not_flagged():
+    assert "published_doi_not_used" not in _codes(_clean(
+        doi_r="", url_r="https://osf.io/tj4sh", doi_r_published="10.1027/1618-3169/a000486"))
+
+
+def test_the_consensus_published_doi_is_the_one_checked():
+    """consensus_engine's `final` carries the winning validator's Published DOI."""
+    rec = _clean(doi_r="10.17605/osf.io/ghb62")
+    assert "published_doi_not_used" not in _codes(rec)
+    assert "published_doi_not_used" in _codes(rec, {"doi_r_published": "10.1177/09567976211040745"})
+
+
+def test_the_flag_agrees_with_what_is_published():
+    """Flagged exactly when validated_identifiers would not publish the DOI."""
+    from preprint_identifiers import validated_identifiers
+    cases = [
+        ("10.17605/osf.io/7xupr", "10.1027/1864-9335/a000186"),
+        ("10.31234/osf.io/qzspr", "10.1177/2515245920925750"),
+        ("10.31234/osf.io/qzspr", "10.31219/osf.io/fd6k8"),
+        ("10.1101/560623", "10.1038/s41380-020-0754-0"),
+        ("10.21203/rs.3.rs-2972638/v1", "10.1136/bmjopen-2024-088098"),
+        ("10.12688/f1000research.27169.2", "10.12688/f1000research.27169.1"),
+        ("10.2196/preprints.12345", "10.2196/12345"),
+    ]
+    for doi_r, published in cases:
+        row = {"doi_r": doi_r, "doi_o": "10.1234/orig", "doi_r_published": published,
+               "alt_identifier_r": None, "alt_identifier_o": None}
+        used = validated_identifiers(row)["doi_r"] == published
+        flagged = "published_doi_not_used" in _codes(_clean(doi_r=doi_r, doi_r_published=published))
+        assert flagged == (not used), (doi_r, published)
+
+
+def test_a_second_journal_doi_is_not_advised_as_the_replacement():
+    """doi_r already a journal's: the other DOI may be an erratum or another version."""
+    flags = check_record(_clean(doi_r="10.1037/xge0000348", doi_r_published="10.1037/xge0000636"))
+    detail = next(f for f in flags if f["code"] == "published_doi_not_used")["detail"]
+    assert "If 10.1037/xge0000636 is the article" in detail and "correction" in detail
