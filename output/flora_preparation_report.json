@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-28T03:08:54+00:00",
+  "generated_at": "2026-11-29T03:06:46+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
-  "rows": 3025,
+  "rows": 3022,
   "stages": [
     {
       "name": "build flora.csv and check IDs",
@@ -12,7 +12,7 @@
     {
       "name": "structural validation",
       "status": "needs_attention",
-      "detail": "32 problems and 11 possible problems"
+      "detail": "34 problems and 11 possible problems"
     },
     {
       "name": "network validation",
@@ -25,7 +25,7 @@
     {
       "name": "store dataset",
       "status": "passed",
-      "detail": "3,025 rows in flora_data"
+      "detail": "3,022 rows in flora_data"
     },
     {
       "name": "write output files",
@@ -35,8 +35,8 @@
   "warnings": [
     "59 records left out for a missing title; see flora_export_log.csv.",
     "65 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.",
-    "25 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.",
-    "Structural validation found 32 problems and 11 possible problems.",
+    "24 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.",
+    "Structural validation found 34 problems and 11 possible problems.",
     "Network validation needs review: 19 problems and 72 possible problems. Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory.."
   ],
   "errors": [],
@@ -1297,7 +1297,7 @@
     },
     "preprint_dedup_candidates.csv": {
       "description": "preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates)",
-      "rows": 25,
+      "rows": 24,
       "records": [
         {
           "side": "replication",
@@ -1326,34 +1326,6 @@
           "url_2": "",
           "doi_remove": "10.31234/osf.io/gzy26",
           "doi_keep": "10.1098/rsos.210190"
-        },
-        {
-          "side": "replication",
-          "doi_1": "10.17605/osf.io/82bwv",
-          "doi_2": "10.17605/osf.io/hsntd",
-          "applied_action": "needs_review",
-          "resolution": "review: both are preprints or repository records",
-          "title_1": "Replication of Hajcak & Foti  (2008, PS, Study 1)",
-          "title_2": "Replication of Hajcak &amp; Foti (2008, PS, Study 1)",
-          "title_sim": "0.913",
-          "first_author_1": "lewis",
-          "first_author_2": "lewis",
-          "year_1": "2023",
-          "year_2": "2015",
-          "is_preprint_1": "False",
-          "is_preprint_2": "False",
-          "group_key": "doi_o: 10.1111/j.1467-9280.2008.02053.x",
-          "doi_o_group": "10.1111/j.1467-9280.2008.02053.x",
-          "source_display_id_1": "FRED-000603",
-          "type_1": "replication",
-          "outcome_1": "failed",
-          "url_1": "https://osf.io/82bwv",
-          "source_display_id_2": "VAL-000544",
-          "type_2": "replication",
-          "outcome_2": "failed",
-          "url_2": "",
-          "doi_remove": "",
-          "doi_keep": ""
         },
         {
           "side": "replication",
@@ -2004,8 +1976,8 @@
   },
   "identity": {
     "status": "passed",
-    "rows": 3025,
-    "unique_ids": 3025
+    "rows": 3022,
+    "unique_ids": 3022
   },
   "columns": [
     "id",
@@ -2262,6 +2234,19 @@
           {
             "check": "duplicate_record",
             "flora_ids": [
+              "FRED-000283",
+              "REPL-000361"
+            ],
+            "column": "",
+            "value": "replication|10.1111/j.1467-9280.2008.02227.x|10.1027/1864-9335/a000186|",
+            "detail": "2 rows the build would make one record",
+            "label": "10.1111/j.1467-9280.2008.02227.x | 10.1027/1864-9335/a000186",
+            "key": "duplicate_record|FRED-000283,REPL-000361||replication|10.1111/j.1467-9280.2008.02227.x|10.1027/1864-9335/a000186|",
+            "level": "problem"
+          },
+          {
+            "check": "duplicate_record",
+            "flora_ids": [
               "REPL-000933",
               "REPL-001497"
             ],
@@ -2270,6 +2255,19 @@
             "detail": "2 rows the build would make one record",
             "label": "10.1007/s10683-015-9437-0 | 10.1007/s40881-022-00118-y",
             "key": "duplicate_record|REPL-000933,REPL-001497||replication|10.1007/s10683-015-9437-0|10.1007/s40881-022-00118-y|",
+            "level": "problem"
+          },
+          {
+            "check": "duplicate_record",
+            "flora_ids": [
+              "REPL-001150",
+              "VAL-000111"
+            ],
+            "column": "",
+            "value": "replication|10.1073/pnas.1421435112|10.1111/ejn.14347|",
+            "detail": "2 rows the build would make one record",
+            "label": "10.1073/pnas.1421435112 | 10.1111/ejn.14347",
+            "key": "duplicate_record|REPL-001150,VAL-000111||replication|10.1073/pnas.1421435112|10.1111/ejn.14347|",
             "level": "problem"
           },
           {
@@ -2781,11 +2779,11 @@
       }
     ],
     "suppressed": 0,
-    "problems": 32,
+    "problems": 34,
     "possible_problems": 11,
     "has_problems": true,
     "has_issues": true,
-    "rows": 3025
+    "rows": 3022
   },
   "network": {
     "status": "needs_attention",
@@ -3984,16 +3982,6 @@
           ]
         },
         {
-          "target": "https://edoc.unibas.ch/30945/3/Reinhard-Greifeneder-Scharmach_2013_Unconscious_processes_improve_lie_detection_manuscript.pdf",
-          "columns": [
-            "oa_url_o"
-          ],
-          "reason": "timed out",
-          "flora_ids": [
-            "FRED-000652"
-          ]
-        },
-        {
           "target": "https://polipapers.upv.es/index.php/MUSE/article/download/10390/11334",
           "columns": [
             "oa_url_r"
@@ -4044,7 +4032,18 @@
           ]
         }
       ],
-      "originals": []
+      "originals": [
+        {
+          "target": "Tutorials in introductory physics",
+          "columns": [
+            "title_o"
+          ],
+          "reason": "HTTP 429",
+          "flora_ids": [
+            "REPL-000241"
+          ]
+        }
+      ]
     },
     "notices": [
       "Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory."
@@ -4062,43 +4061,43 @@
         "status": "checked"
       },
       "dois": {
-        "targets": 5082,
-        "cached": 5028,
-        "checked": 54,
+        "targets": 5076,
+        "cached": 5054,
+        "checked": 22,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
-        "targets": 3563,
-        "cached": 3504,
-        "checked": 59,
+        "targets": 3560,
+        "cached": 3533,
+        "checked": 27,
         "deferred": 0,
-        "unchecked": 8
+        "unchecked": 7
       },
       "originals": {
         "targets": 31,
-        "cached": 28,
-        "checked": 3,
+        "cached": 29,
+        "checked": 2,
         "deferred": 0,
-        "unchecked": 0
+        "unchecked": 1
       }
     },
     "suppressed": 0,
     "problems": 19,
     "possible_problems": 72,
     "issue_count": 91,
-    "rows": 3025
+    "rows": 3022
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-11-28T03:14:46+00:00",
+    "generated_at": "2026-11-29T03:11:34+00:00",
     "filename": "flora.csv",
-    "bytes": 15116572,
-    "sha256": "ec14164dc8bce41cc6bc41f6e3b184e32452ae92db4d6b36721e960de6689806",
-    "md5": "7358159a5ba9cef101a2362925bfc493",
-    "rows": 3025,
+    "bytes": 15097989,
+    "sha256": "851daff75d7d03bb9025f37baa636bd32a2bd12d96700a5f751f015e9f4093bf",
+    "md5": "475dbe942394a90c343e0d76fb5adba7",
+    "rows": 3022,
     "columns": [
       "id",
       "id_md5",
@@ -4159,22 +4158,22 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-11-28T03:14:47.605697+00:00",
-      "change_watermark": 1412
+      "stored_at": "2026-11-29T03:11:35.408264+00:00",
+      "change_watermark": 1418
     }
   },
   "storage": {
-    "rows": 3025,
-    "inserted": 21,
-    "updated": 0,
-    "unchanged": 3004,
-    "retired": 0,
+    "rows": 3022,
+    "inserted": 2,
+    "updated": 2,
+    "unchanged": 3018,
+    "retired": 5,
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "ec14164dc8bce41cc6bc41f6e3b184e32452ae92db4d6b36721e960de6689806",
-    "stored_at": "2026-11-28T03:14:47.605697+00:00",
+    "snapshot_sha256": "851daff75d7d03bb9025f37baa636bd32a2bd12d96700a5f751f015e9f4093bf",
+    "stored_at": "2026-11-29T03:11:35.408264+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-11-28T03:14:52+00:00"
+  "finished_at": "2026-11-29T03:11:39+00:00"
 }
