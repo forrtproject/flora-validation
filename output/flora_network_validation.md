@@ -1,6 +1,6 @@
 ## FLoRA network validation
 
-_Generated: 2026-11-29 03:11:34 UTC | Dataset: 3,022 rows_
+_Generated: 2026-12-01 03:11:53 UTC | Dataset: 3,025 rows_
 
 **Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -126,9 +126,9 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (2 original work types, 7 links, 1 original without a DOI)</summary>
+<details><summary><b>Could not check</b> (2 original work types, 7 links)</summary>
 
-_Not findings: no answer could be had for these 10, and they are checked again on the next run._
+_Not findings: no answer could be had for these 9, and they are checked again on the next run._
 
 **Original work types (advisory)** (2):
 
@@ -145,16 +145,12 @@ _Not findings: no answer could be had for these 10, and they are checked again o
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
 
-**Originals without a DOI** (1):
-
-- REPL-000241, title_o: HTTP 429 — `Tutorials in introductory physics`
-
 </details>
 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,703 distinct; 2,701 cached, 2,703 checked (2 could not be checked), 0 deferred.
-- DOIs: 5,076 distinct; 5,054 cached, 22 checked, 0 deferred.
-- Links: 3,560 distinct; 3,533 cached, 27 checked (7 could not be checked), 0 deferred.
-- Originals without a DOI: 31 distinct; 29 cached, 2 checked (1 could not be checked), 0 deferred.
+- Original work types (advisory): 2,705 distinct; 2,703 cached, 2,705 checked (2 could not be checked), 0 deferred.
+- DOIs: 5,081 distinct; 5,061 cached, 20 checked, 0 deferred.
+- Links: 3,563 distinct; 3,540 cached, 23 checked (7 could not be checked), 0 deferred.
+- Originals without a DOI: 32 distinct; 31 cached, 1 checked, 0 deferred.

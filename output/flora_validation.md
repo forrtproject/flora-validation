@@ -1,6 +1,6 @@
 ## FLoRA structural validation
 
-_Generated: 2026-11-29 03:09:26 UTC | Dataset: 3,022 rows_
+_Generated: 2026-12-01 03:09:49 UTC | Dataset: 3,025 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 

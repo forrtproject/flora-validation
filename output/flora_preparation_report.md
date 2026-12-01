@@ -1,12 +1,12 @@
 # FLoRA preparation report
 
-Generated: 2026-11-29T03:06:46+00:00
+Generated: 2026-12-01T03:08:02+00:00
 
 Status: **needs review**
 
 Mode: built from the database
 
-Rows: 3,022
+Rows: 3,025
 
 ## Stages
 
@@ -14,7 +14,7 @@ Rows: 3,022
 - structural validation: needs review — 34 problems and 11 possible problems
 - network validation: needs review
 - release files and history: passed
-- store dataset: passed — 3,022 rows in flora_data
+- store dataset: passed — 3,025 rows in flora_data
 - write output files: passed
 
 ## Warnings
@@ -27,7 +27,7 @@ Rows: 3,022
 
 ## Stored dataset
 
-- 3,022 rows stored in `flora_data`, which Download full CSV and the public API serve.
+- 3,025 rows stored in `flora_data`, which Download full CSV and the public API serve.
 
 ## Diagnostic files
 
@@ -39,7 +39,7 @@ The JSON report lists the affected records.
 
 ## FLoRA structural validation
 
-_Generated: 2026-11-29 03:11:39 UTC | Dataset: 3,022 rows_
+_Generated: 2026-12-01 03:11:58 UTC | Dataset: 3,025 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -150,7 +150,7 @@ _One row's doi_o and doi_r are another row's doi_r and doi_o._
 
 ## FLoRA network validation
 
-_Generated: 2026-11-29 03:11:39 UTC | Dataset: 3,022 rows_
+_Generated: 2026-12-01 03:11:58 UTC | Dataset: 3,025 rows_
 
 **Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -276,9 +276,9 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (2 original work types, 7 links, 1 original without a DOI)</summary>
+<details><summary><b>Could not check</b> (2 original work types, 7 links)</summary>
 
-_Not findings: no answer could be had for these 10, and they are checked again on the next run._
+_Not findings: no answer could be had for these 9, and they are checked again on the next run._
 
 **Original work types (advisory)** (2):
 
@@ -295,23 +295,19 @@ _Not findings: no answer could be had for these 10, and they are checked again o
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
 
-**Originals without a DOI** (1):
-
-- REPL-000241, title_o: HTTP 429 — `Tutorials in introductory physics`
-
 </details>
 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,703 distinct; 2,701 cached, 2,703 checked (2 could not be checked), 0 deferred.
-- DOIs: 5,076 distinct; 5,054 cached, 22 checked, 0 deferred.
-- Links: 3,560 distinct; 3,533 cached, 27 checked (7 could not be checked), 0 deferred.
-- Originals without a DOI: 31 distinct; 29 cached, 2 checked (1 could not be checked), 0 deferred.
+- Original work types (advisory): 2,705 distinct; 2,703 cached, 2,705 checked (2 could not be checked), 0 deferred.
+- DOIs: 5,081 distinct; 5,061 cached, 20 checked, 0 deferred.
+- Links: 3,563 distinct; 3,540 cached, 23 checked (7 could not be checked), 0 deferred.
+- Originals without a DOI: 32 distinct; 31 cached, 1 checked, 0 deferred.
 
 
 ## Release files
 
-- flora.csv: 3,022 rows, SHA-256 `851daff75d7d03bb9025f37baa636bd32a2bd12d96700a5f751f015e9f4093bf`.
+- flora.csv: 3,025 rows, SHA-256 `8f69042de99caeee46e1007e0791183d796ba5a75d27a515a3e82c099d7b9098`.
 - Also written: the release manifest and notes, and today's counts in flora_history.csv and flora_dataset_summary.md.
 - Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.
