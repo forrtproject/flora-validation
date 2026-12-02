@@ -1,12 +1,12 @@
 # FLoRA preparation report
 
-Generated: 2026-12-01T03:08:02+00:00
+Generated: 2026-12-02T03:09:27+00:00
 
 Status: **needs review**
 
 Mode: built from the database
 
-Rows: 3,025
+Rows: 3,035
 
 ## Stages
 
@@ -14,7 +14,7 @@ Rows: 3,025
 - structural validation: needs review — 34 problems and 11 possible problems
 - network validation: needs review
 - release files and history: passed
-- store dataset: passed — 3,025 rows in flora_data
+- store dataset: passed — 3,035 rows in flora_data
 - write output files: passed
 
 ## Warnings
@@ -27,7 +27,7 @@ Rows: 3,025
 
 ## Stored dataset
 
-- 3,025 rows stored in `flora_data`, which Download full CSV and the public API serve.
+- 3,035 rows stored in `flora_data`, which Download full CSV and the public API serve.
 
 ## Diagnostic files
 
@@ -39,7 +39,7 @@ The JSON report lists the affected records.
 
 ## FLoRA structural validation
 
-_Generated: 2026-12-01 03:11:58 UTC | Dataset: 3,025 rows_
+_Generated: 2026-12-02 03:14:34 UTC | Dataset: 3,035 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -150,7 +150,7 @@ _One row's doi_o and doi_r are another row's doi_r and doi_o._
 
 ## FLoRA network validation
 
-_Generated: 2026-12-01 03:11:58 UTC | Dataset: 3,025 rows_
+_Generated: 2026-12-02 03:14:34 UTC | Dataset: 3,035 rows_
 
 **Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -300,14 +300,14 @@ _Not findings: no answer could be had for these 9, and they are checked again on
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,705 distinct; 2,703 cached, 2,705 checked (2 could not be checked), 0 deferred.
-- DOIs: 5,081 distinct; 5,061 cached, 20 checked, 0 deferred.
-- Links: 3,563 distinct; 3,540 cached, 23 checked (7 could not be checked), 0 deferred.
-- Originals without a DOI: 32 distinct; 31 cached, 1 checked, 0 deferred.
+- Original work types (advisory): 2,712 distinct; 2,710 cached, 2,712 checked (2 could not be checked), 0 deferred.
+- DOIs: 5,097 distinct; 5,070 cached, 27 checked, 0 deferred.
+- Links: 3,573 distinct; 3,536 cached, 37 checked (7 could not be checked), 0 deferred.
+- Originals without a DOI: 32 distinct; 32 cached, 0 checked, 0 deferred.
 
 
 ## Release files
 
-- flora.csv: 3,025 rows, SHA-256 `8f69042de99caeee46e1007e0791183d796ba5a75d27a515a3e82c099d7b9098`.
+- flora.csv: 3,035 rows, SHA-256 `886d1a3ff5794e519bcefca2918e69e8ce4a157d1d353514b429e21d1213dd71`.
 - Also written: the release manifest and notes, and today's counts in flora_history.csv and flora_dataset_summary.md.
 - Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.
