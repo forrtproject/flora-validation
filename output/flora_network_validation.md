@@ -1,6 +1,6 @@
 ## FLoRA network validation
 
-_Generated: 2026-12-02 03:14:29 UTC | Dataset: 3,035 rows_
+_Generated: 2026-12-03 03:34:10 UTC | Dataset: 3,041 rows_
 
 **Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -126,16 +126,16 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (2 original work types, 7 links)</summary>
+<details><summary><b>Could not check</b> (2 original work types, 8 links)</summary>
 
-_Not findings: no answer could be had for these 9, and they are checked again on the next run._
+_Not findings: no answer could be had for these 10, and they are checked again on the next run._
 
 **Original work types (advisory)** (2):
 
 - REPL-000806, doi_o: Original work type unavailable or stale; previous review retained — `10.1026/0949-3946.48.2.94`
 - REPL-000025, doi_o: Original work type unavailable or stale; previous review retained — `10.6129/cjp.2003.4501.07`
 
-**Links** (7):
+**Links** (8):
 
 - REPL-001176, oa_url_r: timed out — `https://cdr.lib.unc.edu/downloads/7w62fg56x`
 - REPL-001436, oa_url_o: timed out — `http://hdl.handle.net/2328/35450`
@@ -144,13 +144,14 @@ _Not findings: no answer could be had for these 9, and they are checked again on
 - REPL-001618, url_o: redirect loop — `https://www.proquest.com/docview/1470800730`
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
+- VAL-000676, oa_url_o: redirect loop — `https://clutejournals.com/index.php/IBER/article/download/7150/7223`
 
 </details>
 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,712 distinct; 2,710 cached, 2,712 checked (2 could not be checked), 0 deferred.
-- DOIs: 5,097 distinct; 5,070 cached, 27 checked, 0 deferred.
-- Links: 3,573 distinct; 3,536 cached, 37 checked (7 could not be checked), 0 deferred.
+- Original work types (advisory): 2,718 distinct; 2,716 cached, 2,718 checked (2 could not be checked), 0 deferred.
+- DOIs: 5,108 distinct; 5,073 cached, 35 checked, 0 deferred.
+- Links: 3,585 distinct; 3,546 cached, 39 checked (8 could not be checked), 0 deferred.
 - Originals without a DOI: 32 distinct; 32 cached, 0 checked, 0 deferred.

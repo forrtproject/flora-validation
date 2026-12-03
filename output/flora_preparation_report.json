@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T03:09:27+00:00",
+  "generated_at": "2026-12-03T03:28:50+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
-  "rows": 3035,
+  "rows": 3041,
   "stages": [
     {
       "name": "build flora.csv and check IDs",
@@ -25,7 +25,7 @@
     {
       "name": "store dataset",
       "status": "passed",
-      "detail": "3,035 rows in flora_data"
+      "detail": "3,041 rows in flora_data"
     },
     {
       "name": "write output files",
@@ -1976,8 +1976,8 @@
   },
   "identity": {
     "status": "passed",
-    "rows": 3035,
-    "unique_ids": 3035
+    "rows": 3041,
+    "unique_ids": 3041
   },
   "columns": [
     "id",
@@ -2783,7 +2783,7 @@
     "possible_problems": 11,
     "has_problems": true,
     "has_issues": true,
-    "rows": 3035
+    "rows": 3041
   },
   "network": {
     "status": "needs_attention",
@@ -4030,6 +4030,16 @@
           "flora_ids": [
             "VAL-000666"
           ]
+        },
+        {
+          "target": "https://clutejournals.com/index.php/IBER/article/download/7150/7223",
+          "columns": [
+            "oa_url_o"
+          ],
+          "reason": "redirect loop",
+          "flora_ids": [
+            "VAL-000676"
+          ]
         }
       ],
       "originals": []
@@ -4039,9 +4049,9 @@
     ],
     "coverage": {
       "work_types": {
-        "targets": 2712,
-        "cached": 2710,
-        "checked": 2712,
+        "targets": 2718,
+        "cached": 2716,
+        "checked": 2718,
         "unchecked": 2,
         "deferred": 0,
         "advisory": true
@@ -4050,18 +4060,18 @@
         "status": "checked"
       },
       "dois": {
-        "targets": 5097,
-        "cached": 5070,
-        "checked": 27,
+        "targets": 5108,
+        "cached": 5073,
+        "checked": 35,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
-        "targets": 3573,
-        "cached": 3536,
-        "checked": 37,
+        "targets": 3585,
+        "cached": 3546,
+        "checked": 39,
         "deferred": 0,
-        "unchecked": 7
+        "unchecked": 8
       },
       "originals": {
         "targets": 32,
@@ -4075,18 +4085,18 @@
     "problems": 19,
     "possible_problems": 72,
     "issue_count": 91,
-    "rows": 3035
+    "rows": 3041
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-12-02T03:14:29+00:00",
+    "generated_at": "2026-12-03T03:34:10+00:00",
     "filename": "flora.csv",
-    "bytes": 15157706,
-    "sha256": "886d1a3ff5794e519bcefca2918e69e8ce4a157d1d353514b429e21d1213dd71",
-    "md5": "aa6015d72781ae1d205b5c268247f94c",
-    "rows": 3035,
+    "bytes": 15195337,
+    "sha256": "1322093794d205f80d89e8e0e5378797b3f8e88a34594528f423644b02443508",
+    "md5": "95f6594635d544602562eeb54428da8d",
+    "rows": 3041,
     "columns": [
       "id",
       "id_md5",
@@ -4147,22 +4157,22 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-12-02T03:14:30.219521+00:00",
+      "stored_at": "2026-12-03T03:34:11.973097+00:00",
       "change_watermark": 1418
     }
   },
   "storage": {
-    "rows": 3035,
-    "inserted": 10,
-    "updated": 0,
-    "unchanged": 3025,
+    "rows": 3041,
+    "inserted": 6,
+    "updated": 2,
+    "unchanged": 3033,
     "retired": 0,
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "886d1a3ff5794e519bcefca2918e69e8ce4a157d1d353514b429e21d1213dd71",
-    "stored_at": "2026-12-02T03:14:30.219521+00:00",
+    "snapshot_sha256": "1322093794d205f80d89e8e0e5378797b3f8e88a34594528f423644b02443508",
+    "stored_at": "2026-12-03T03:34:11.973097+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-12-02T03:14:34+00:00"
+  "finished_at": "2026-12-03T03:34:17+00:00"
 }
