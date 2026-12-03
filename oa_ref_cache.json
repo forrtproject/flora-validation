@@ -1447,6 +1447,12 @@
   "10.1080/02699930125941": {
     "ref": "Jason Tipples (2001) A conceptual replication and extension of the Affective Simon Effect. Cognition & Emotion."
   },
+  "10.1080/02699931.2012.711744": {
+    "ref": "Benedikt Werner, Klaus Rothermund (2012) Attention please: No affective priming effects in a valent/neutral-categorisation task. Cognition & Emotion."
+  },
+  "10.1080/02699931.2013.832653": {
+    "ref": "Adriaan Spruyt (2013) Attention please: Evaluative priming effects in a valent/non-valent categorisation task (reply to Werner & Rothermund, 2013). Cognition & Emotion."
+  },
   "10.1080/02699931.2017.1279591": {
     "ref": "Dalya Samur, Mattie Tops, Sander Leon Koole (2017) Does a single session of reading literary fiction prime enhanced mentalising performance? Four replication experiments of Kidd and Castano (2013). Cognition & Emotion."
   },
@@ -1678,6 +1684,9 @@
   },
   "10.1093/hmg/ddn257": {
     "ref": "Rosa Rademakers, Jason L. Eriksen, Matt C. Baker, Todd Robinson, Zeshan Ahmed, Sarah Lincoln, NiCole A. Finch, Nicola J. Rutherford, Richard Crook, Keith A. Josephs, Bradley F. Boeve, David S. Knopman, Ronald Carl Petersen, Joseph E. Parisi, Richard J. Caselli et al. (2008) Common variation in the miR-659 binding-site of GRN is a major risk factor for TDP43-positive frontotemporal dementia. Human Molecular Genetics."
+  },
+  "10.1093/hmg/ddr460": {
+    "ref": "Xiaohui Li, Yelena Bykhovskaya, Talin Haritunians, David S. Siscovick, Anthony John Aldave, Loretta B. Szczotka\u2010Flynn, Sudha K. Iyengar, Jerome I. Rotter, Kent D. Taylor, Yaron S. Rabinowitz (2011) A genome-wide association study identifies a potential novel gene locus for keratoconus, one of the commonest causes for corneal transplantation in developed countries. Human Molecular Genetics."
   },
   "10.1093/infdis/jit520": {
     "ref": "Bryce D. Smith, Amy Jewett, Richard D. Burt, Jon E. Zibbell, Anthony K. Yartel, Elizabeth A. DiNenno (2013) \"To Share or Not to Share?\" Serosorting by Hepatitis C Status in the Sharing of Drug Injection Equipment Among NHBS-IDU2 Participants. The Journal of Infectious Diseases."
@@ -2204,11 +2213,17 @@
   "10.1152/jn.00412.2024": {
     "ref": "Pauline Hermans, Koenraad Vandevoorde, Jean\u2010Jacques Orban de Xivry (2025) Not fleeting but lasting: limited influence of aging on implicit adaptative motor learning and its short-term retention. Journal of Neurophysiology."
   },
+  "10.1158/0008-5472.can-08-2363": {
+    "ref": "Honglin Song, Thibaud Koessler, Shahana Ahmed, Susan J. Ramus, Susanne K. Kj\u00e6r, Richard A. DiCioccio, Eva Wozniak, Estrid Vilma Solyom H\u00f8gdall, Alice S. Whittemore, Valerie M. McGuire, Bruce A.J. Ponder, Clare Turnbull, Sarah T. Hines, Nazneen Rahman, Rosalind A. Eeles et al. (2008) Association Study of Prostate Cancer Susceptibility Variants with Risks of Invasive Ovarian, Breast, and Colorectal Cancer. Cancer Research."
+  },
   "10.1158/1055-9965.EPI-11-0830": {
     "ref": "Valeria Latorre, Sharon J. Diskin, Maura A. Diamond, Haitao Zhang, Hakon H. Hakonarson, John M. Maris, Marcella Devoto (2012) Replication of Neuroblastoma SNP Association at the BARD1 Locus in African-Americans. Cancer Epidemiology Biomarkers & Prevention."
   },
   "10.1158/1055-9965.epi-09-1317": {
     "ref": "Linda E. Kelemen, Marc T. Goodman, Valerie M. McGuire, Mary Anne Rossing, Penelope M. Webb, Martin K\u00f6bel, Hoda Anton\u2010Culver, Jonathan Beesley, Andrew Berchuck, Sony Brar, Michael E. Carney, Jenny C. Chang-Claude, Georgia Chenevix\u2010Trench, Daniel William Cramer, Julie M. Cunningham et al. (2010) Genetic Variation in TYMS in the One-Carbon Transfer Pathway Is Associated with Ovarian Carcinoma Types in the Ovarian Cancer Association Consortium. Cancer Epidemiology Biomarkers & Prevention."
+  },
+  "10.1158/1055-9965.epi-11-0053": {
+    "ref": "Ernest K. Amankwah, Linda E. Kelemen, Qinggang Wang, Honglin Song, Georgia Chenevix\u2010Trench, Jonathan Michael. Beesley, Penelope M. Webb, Celeste Leigh Pearce, Anna H. Wu, Malcolm C. Pike, Daniel O. Stram, Jenny C. Chang-Claude, Shan Wang\u2010Gohrke, Roberta B. Ness, Ellen L. Goode et al. (2011) Prostate Cancer Susceptibility Polymorphism rs2660753 Is Not Associated with Invasive Ovarian Cancer. Cancer Epidemiology Biomarkers & Prevention."
   },
   "10.1159/000068876": {
     "ref": "Alexander Strobel, Frank M. Spinath, Alois Angleitner, Rainer Riemann, Klaus\u2010Peter Lesch (2003) Lack of Association between Polymorphisms of the Dopamine D4 Receptor Gene and Personality. Neuropsychobiology."
@@ -2257,6 +2272,9 @@
   },
   "10.1167/18.10.139": {
     "ref": "Shane Baker, Matt Moran, Derek McClellan, D. Alexander Varakin (2018) Miniature models and immersion: A failed replication. Journal of Vision."
+  },
+  "10.1167/iovs.13-12377": {
+    "ref": "Ha Ae Bae, Richard A. Mills, Richard G. Lindsay, Tony Phillips, Douglas John Coster, Paul Mitchell, Jie Jin Wang, Jamie E. Craig, Kathryn P. Burdon (2013) Replication and Meta-Analysis of Candidate Loci Identified Variation at RAB3GAP1 Associated With Keratoconus. Investigative Ophthalmology & Visual Science."
   },
   "10.1167/jov.20.6.18": {
     "ref": "Florian Hansen, Lisa M. DeBruine, Iris J. Holzleitner, Anthony J. Lee, Kieran J. O\u2019Shea, Vanessa Fasolt (2020) Kin recognition and perceived facial similarity. Journal of Vision."
@@ -2452,6 +2470,9 @@
   "10.1177/09567976211068045": {
     "ref": "Klaus Oberauer (2022) Little Support for Discrete Item Limits in Visual Working Memory. Psychological Science."
   },
+  "10.1177/104012371102300302": {
+    "ref": "Jos\u00e9 de Le\u00f3n, Paula Mallory, Lorraine Maw, Margaret T. Susce, M. Mercedes P\u00e9rez-Rodr\u00edguez, Enrique Baca\u2010Garc\u00eda (2011) Lack of Replication of the Association of Low Serum Cholesterol and Attempted Suicide in Another Country Raises More Questions. Annals of Clinical Psychiatry."
+  },
   "10.1177/1042258720985478": {
     "ref": "Frank M. Fossen, Levent Neyse, Magnus Johannesson, Anna Dreber (2021) 2D:4D and Self-Employment: A Preregistered Replication Study in a Large General Population Sample. Entrepreneurship Theory and Practice."
   },
@@ -2562,6 +2583,9 @@
   },
   "10.1177/2167702620921341": {
     "ref": "Payton J. Jones, Benjamin W. Bellet, Richard J. McNally (2020) Helping or Harming? The Effect of Trigger Warnings on Individuals With Trauma Histories. Clinical Psychological Science."
+  },
+  "10.1177/23312165221136934": {
+    "ref": "Shan Tong, Casper E. Wenner, Chenliang Xu, Zhiyao Duan, Ross K. Maddox (2022) Speech-In-Noise Comprehension is Improved When Viewing a Deep-Neural-Network-Generated Talking Face. Trends in Hearing."
   },
   "10.1177/2515245919885609": {
     "ref": "Charles R. Ebersole, Luca Andrighetto, Erica Casini, Carlo Chiorri, Anna Dalla Rosa, Filippo Domaneschi, Ian R. Ferguson, Emily Fryberger, Mauro Giacomantonio, Jon E. Grahe, Jennifer Alana Joy-Gaba, Eleanor V. Langford, Austin Nichols, Angelo Panno, Kimberly P. Parks et al. (2020) Many Labs 5: Registered Replication of Payne, Burkley, and Stokes (2008), Study 4. Advances in Methods and Practices in Psychological Science."
@@ -2764,6 +2788,9 @@
   "10.1371/journal.pone.0200151": {
     "ref": "Sandra Arranz-Para\u00edso, Ignacio Serrano\u2010Pedraza (2018) Testing the link between visual suppression and intelligence. PLoS ONE."
   },
+  "10.1371/journal.pone.0205903": {
+    "ref": "Theresa Redl, Anita Eerland, Ted J.M. Sanders (2018) The processing of the Dutch masculine generic zijn \u2018his\u2019 across stereotype contexts: An eye-tracking study. PLoS ONE."
+  },
   "10.1371/journal.pone.0220419": {
     "ref": "Carrie A. Bailes, Mary Caldwell, Erin J. Wamsley, Matthew A. Tucker (2020) Does sleep protect memories against interference? A failure to replicate. PLoS ONE."
   },
@@ -2781,6 +2808,9 @@
   },
   "10.1371/journal.pone.0246058": {
     "ref": "Samantha K. Stanley, Anna Klas, Edward John Roy Clarke, Iain A. Walker (2021) The effects of a temporal framing manipulation on environmentalism: A replication and extension. PLoS ONE."
+  },
+  "10.1371/journal.pone.0249309": {
+    "ref": "Theresa Redl, Stefan L. Frank, Peter de Swart, Helen de Hoop (2021) The male bias of a generically-intended masculine pronoun: Evidence from eye-tracking and sentence evaluation. PLoS ONE."
   },
   "10.1371/journal.pone.0253023": {
     "ref": "John-Jose Nu\u00f1ez, Teyden T. Nguyen, Yihan Zhou, Bo Cao, Raymond T. Ng, Jun Chen, Ben\u00edcio N. Frey, Roumen Milev, Daniel J. M\u00fcller, Susan Rotzinger, Cl\u00e1udio N. Soares, Rudolf Uher, Sidney H. Kennedy, Raymond W. Lam (2021) Replication of machine learning methods to predict treatment outcome with antidepressant medications in patients with major depressive disorder from STAR*D and CAN-BIND-1. PLoS ONE."
@@ -3054,6 +3084,12 @@
   },
   "10.1901/jeab.2008.90-257": {
     "ref": "Peter J. Urcuioli (2008) ASSOCIATIVE SYMMETRY, ANTISYMMETRY, AND A THEORY OF PIGEONS' EQUIVALENCE\u2010CLASS FORMATION. Journal of the Experimental Analysis of Behavior."
+  },
+  "10.19030/iber.v10i12.7150": {
+    "ref": "Heng-Hsing Hsieh, Kathleen Hodnett (2012) Do Managers Of Global Equity Funds Outperform Their Respective Style Benchmarks? An Empirical Investigation. International Business & Economics Research Journal (IBER)."
+  },
+  "10.19030/iber.v11i3.7157": {
+    "ref": "Heng-Hsing Hsieh, Kathleen Hodnett, Paul Van Rensburg (2012) Do Managers Of Global Equity Funds Outperform Their Respective Style Benchmarks? Evidence From South Africa. International Business & Economics Research Journal (IBER)."
   },
   "10.20378/irb-49996": {
     "ref": "Daniel Wiswede, Jascha R\u00fcsseler (2021) Intermodal Priming of Cognitive Conflict? : A Failed Replication of Mager et al. (2009)."
@@ -3470,6 +3506,9 @@
   "10.3389/fnins.2021.602798": {
     "ref": "Lydia Barnes, Selene Petit, Nicholas A. Badcock, Christopher J. Whyte, Alexandra Woolgar (2021) Word Detection in Individual Subjects Is Difficult to Probe With Fast Periodic Visual Stimulation. Frontiers in Neuroscience."
   },
+  "10.3389/fnins.2024.1379988": {
+    "ref": "Yingjia Yu, Anastasia Lado, Yue Zhang, John F. Magnotti, Michael S. Beauchamp (2024) Synthetic faces generated with the facial action coding system or deep neural networks improve speech-in-noise perception, but not as much as real faces. Frontiers in Neuroscience."
+  },
   "10.3389/fpsyg.2012.00504": {
     "ref": "Yuki Henselek, Julia Fischer, Christian Schloegl (2012) Does the Stimulus Type Influence Horses\u2019 Performance in a Quantity Discrimination Task?. Frontiers in Psychology."
   },
@@ -3601,6 +3640,9 @@
   },
   "10.3982/ecta6248": {
     "ref": "Nicholas Bloom (2009) The Impact of Uncertainty Shocks. Econometrica."
+  },
+  "10.4088/jcp.v69n1210": {
+    "ref": "M. Mercedes P\u00e9rez-Rodr\u00edguez, Enrique Baca\u2010Garc\u00eda, Carmen D\u00edaz-Sastre, Eloy Garc\u00eda-Resa, Antonio Ceverino, Pilar Alejandra S\u00e1iz, Maria A. Oquendo, Jos\u00e9 de Le\u00f3n (2008) Low Serum Cholesterol May Be Associated With Suicide Attempt History. The Journal of Clinical Psychiatry."
   },
   "10.4172/2471-271x.1000153": {
     "ref": "Lauren Berger, Nava Caluori, Maya Pintar, Samuel Sinemus, Lindsay Conley, Shahwar Salahuddin, Juliana Genovese (2018) College Students\u2019 Attitudes towards Traditional and Nontraditional Parenting Roles: A Replication and Extension. Journal of Mental Disorders and Treatment."
