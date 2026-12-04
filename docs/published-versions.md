@@ -117,11 +117,10 @@ python3 preprint_aliases.py --apply
 
 Statuses in the candidate CSV: `auto` (added on --apply), `review` (renamed,
 another first author or a failed lookup), `deferred` (another record cites the
-preprint as its DOI, so the pair is a duplicate for the published-version
-resolver), and `self_pair` (OpenAlex lists the row's original and replication as
+preprint as its DOI, on either side, so the pair is a duplicate for the
+published-version resolver), and `self_pair` (OpenAlex lists the row's original and replication as
 versions of one paper, including through the other side's aliases or another OSF
-version; the row needs a person's check). A preprint cited as a DOI on either
-side of any record is deferred. Aliases are written with
+version; the row needs a person's check). Aliases are written with
 actor `automation:preprint-aliases` and can be reverted in the FLoRA editor.
 
 In the December 2026 check, 17 of 340 randomly sampled journal DOIs (5%) had a

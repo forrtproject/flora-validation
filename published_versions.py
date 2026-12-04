@@ -71,7 +71,7 @@ class Client:
                 cached = json.loads(path.read_text())
                 if time.time() - cached['at'] < self.ttl:
                     return cached
-            except (ValueError, KeyError):
+            except (TypeError, ValueError, KeyError):
                 pass
         return None
 

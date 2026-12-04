@@ -122,5 +122,5 @@ def test_two_rows_cannot_give_both_sides_one_doi(records):
     """Corrections that pass one at a time are refused if together they merge the sides."""
     records['REPL-001618'].update(doi_o='10.31234/osf.io/aaaaa', doi_r=ONE_NIGHT['old_identifier'])
     rows = [ONE_NIGHT, {**ONE_NIGHT, 'side': 'o', 'old_identifier': '10.31234/osf.io/aaaaa'}]
-    with pytest.raises(ValueError, match="one publication"):
+    with pytest.raises(ValueError, match="^REPL-001618: corrections would make"):
         bulk.plan(Mock(), rows)

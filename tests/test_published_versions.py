@@ -248,3 +248,16 @@ def test_openalex_dois_reads_primary_and_locations():
                           {'id': 'pmh:x', 'landing_page_url': 'https://doi.org/10.2139/ssrn.1'}, None]}
     assert openalex_dois(work) == {'10.1371/journal.pone.0242043', '10.31234/osf.io/e3kcw', '10.2139/ssrn.1'}
     assert openalex_dois({}) == set()
+
+
+def test_malformed_cache_entry_is_refetched(tmp_path, monkeypatch):
+    """A corrupt cache envelope is a miss for get and fresh, not a crash."""
+    monkeypatch.setattr('published_versions.time.sleep', lambda _: None)
+    client = Client(tmp_path)
+    path = client._path('https://example.org/a')[0]
+    path.write_text('[]')
+    assert not client.fresh('https://example.org/a')
+    success = Mock(status_code=200)
+    success.json.return_value = {'ok': True}
+    client.session.get = Mock(return_value=success)
+    assert client.get('https://example.org/a') == {'ok': True}

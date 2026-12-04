@@ -73,7 +73,8 @@ def plan(cur, rows):
         note = (row.get('note') or 'Approved published-version identifier correction').strip()
         if len(note) > flora_edits.NOTE_LIMIT:
             raise ValueError('Correction note is too long')
-        stored[record['export_id']] = {f: record.get(f) for f in ('doi_o', 'doi_r')}
+        stored[record['export_id']] = {**{f: record.get(f) for f in ('doi_o', 'doi_r')},
+                                       'csv_id': row['record_id']}
         plans.append({'record_id': record['export_id'], 'fields': fields,
                       'version': version,
                       'notes': {field: note for field in fields}})
@@ -89,7 +90,7 @@ def plan(cur, rows):
     for record_id, item in combined.items():
         final = {**stored[record_id], **item['fields']}
         if normalize_doi(final['doi_o']) and normalize_doi(final['doi_o']) == normalize_doi(final['doi_r']):
-            raise ValueError(f"{record_id}: corrections would make original and replication one publication")
+            raise ValueError(f"{final['csv_id']}: corrections would make original and replication one publication")
     return list(combined.values())
 
 

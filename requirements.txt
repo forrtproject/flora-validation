@@ -1,5 +1,7 @@
 fastapi>=0.110
-# FastAPI 0.165 telemetry calls get_logger() with arguments opentelemetry-api 1.46 rejects.
+# Temporary upper bound, the one exception to minimum-only versions: FastAPI 0.165's
+# telemetry calls get_logger() with arguments opentelemetry-api 1.46 rejects. Remove
+# once a FastAPI release supports 1.46.
 opentelemetry-api<1.46
 uvicorn[standard]>=0.27
 pydantic[email]>=2.5
