@@ -57,6 +57,10 @@ def plan(cur, rows):
         old = str(row['old_identifier']).strip()
         if not old or not new or not re.fullmatch(r'10\.\d{4,9}/\S+', new) or normalize_doi(old) == new:
             raise ValueError('An old identifier and a distinct new DOI are required')
+        other = normalize_doi(record.get('doi_' + ('o' if side == 'r' else 'r')))
+        if other and new == other:
+            raise ValueError(f"{row['record_id']}: the new DOI is the record's other paper; "
+                             "original and replication would be one publication")
         current = record.get(doi_field) or record.get('url_' + side) or ''
         if normalize_doi(current) not in (normalize_doi(old), new):
             raise ValueError(f"Stale identifier for {row['record_id']}: reload and review")

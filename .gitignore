@@ -23,7 +23,9 @@ snapshots/
 /release-bundles
 # Expiring API responses; persisted by the scheduled workflow cache
 /cache/published_versions/
+/cache/preprint_aliases/
 /output/published_version_candidates*
+/output/preprint_alias_candidates*
 
 # Archived exploratory release review material
 /review-artifacts

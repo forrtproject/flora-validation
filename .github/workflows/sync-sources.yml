@@ -95,6 +95,28 @@ jobs:
           OPENALEX_MAILTO: ${{ secrets.OPENALEX_MAILTO }}
         run: python resolve_publication_versions.py --apply
 
+      - name: Restore preprint-alias lookup cache
+        if: success()
+        uses: actions/cache@v4
+        with:
+          path: cache/preprint_aliases
+          key: preprint-aliases-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: preprint-aliases-${{ runner.os }}-
+
+      # Preprint versions that OpenAlex lists for FLoRA's journal DOIs become
+      # alt_identifier aliases when the preprint's title and first author match.
+      # Lookups are cached for 30 days and capped per run, so the first pass over
+      # FLoRA spreads over a few nights. Others stay in the review artifact.
+      - name: Record verified preprint aliases
+        id: preprint_aliases
+        continue-on-error: true
+        timeout-minutes: 40
+        if: success()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          OPENALEX_MAILTO: ${{ secrets.OPENALEX_MAILTO }}
+        run: python preprint_aliases.py --apply --max-lookups 1000
+
       # Same final command as the website's Run pipeline button. Validation reads
       # the exact CSV snapshot, and the manifest fingerprints its downloaded bytes.
       # Written straight into output/, where the release files are tracked. The
@@ -122,6 +144,18 @@ jobs:
             output/published_version_candidates.csv
             output/published_version_candidates.status.json
             output/published_version_candidates.corrections.csv
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Upload preprint-alias candidates
+        continue-on-error: true
+        if: always() && steps.preprint_aliases.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: preprint-alias-candidates-${{ github.run_id }}
+          path: |
+            output/preprint_alias_candidates.csv
+            output/preprint_alias_candidates.status.json
           retention-days: 90
           if-no-files-found: warn
 

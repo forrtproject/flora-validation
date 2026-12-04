@@ -2,8 +2,10 @@
 
 Run after preparation: python3 published_versions.py. Review the companion
 .corrections.csv and approve identifier corrections through
-correct_publication_identifiers.py / flora_edits. No title-only search is used; an
-OpenAlex DOI merge requires relation evidence or title + first-author confirmation. Missing API records expire after seven days;
+correct_publication_identifiers.py / flora_edits. No title-only search is used. Any
+link (OSF, Crossref relation or OpenAlex DOI merge) becomes eligible for automatic
+resolution only with title + first-author confirmation against the registered
+journal bibliography. Missing API records expire after seven days;
 transient failures are reported and never cached as absence.
 """
 import argparse
@@ -57,18 +59,32 @@ class Client:
         self.session.headers['User-Agent'] = 'flora-validation/1.0' + (f' (mailto:{contact})' if contact else '')
         self.errors = {}
 
-    def get(self, url, params=None):
-        """Return a cached/API response; report bounded lookup failures without caching them."""
+    def _path(self, url, params=None):
+        """The cache file and full request URL for one lookup."""
         request = requests.Request('GET', url, params=params).prepare()
-        key = hashlib.sha256(request.url.encode()).hexdigest()
-        path = self.cache / (key + '.json')
+        return self.cache / (hashlib.sha256(request.url.encode()).hexdigest() + '.json'), request
+
+    def _cached(self, path):
+        """The unexpired cached response at path, or None."""
         if path.exists():
             try:
                 cached = json.loads(path.read_text())
                 if time.time() - cached['at'] < self.ttl:
-                    return cached['data']
+                    return cached
             except (ValueError, KeyError):
                 pass
+        return None
+
+    def fresh(self, url, params=None):
+        """Whether a lookup would be answered from the cache, without a request."""
+        return self._cached(self._path(url, params)[0]) is not None
+
+    def get(self, url, params=None):
+        """Return a cached/API response; report bounded lookup failures without caching them."""
+        path, request = self._path(url, params)
+        cached = self._cached(path)
+        if cached is not None:
+            return cached['data']
         for attempt in range(3):
             response = None
             time.sleep(.5)
@@ -140,6 +156,34 @@ def datacite_article(response):
                        for c in attrs.get('creators', [])]}
 
 
+def openalex_work(doi, client):
+    """The OpenAlex work a DOI resolves to, with every DOI-bearing location.
+
+    OpenAlex merges a preprint and its journal article into one work and lists
+    each copy as a location. Singleton lookups are free under OpenAlex pricing.
+    """
+    url, params = openalex_request(doi)
+    return url, client.get(url, params)
+
+
+def openalex_request(doi):
+    """The OpenAlex singleton request for one DOI (also the cache key)."""
+    return ('https://api.openalex.org/works/https://doi.org/' + doi,
+            {'select': 'id,doi,title,type,authorships,locations'})
+
+
+def openalex_dois(work):
+    """Normalised DOIs of an OpenAlex work: its primary DOI and all locations."""
+    dois = {normalize_doi(work.get('doi', ''))}
+    for location in work.get('locations') or []:
+        identifier = str((location or {}).get('id') or '')
+        if identifier.startswith('doi:'):
+            dois.add(normalize_doi(identifier[4:]))
+        elif 'doi.org/10.' in str((location or {}).get('landing_page_url') or ''):
+            dois.add(normalize_doi(location['landing_page_url']))
+    return {doi for doi in dois if doi.startswith('10.')}
+
+
 def linked_versions(doi, client, title='', author=''):
     """Only explicit DOI relations to verified journal articles prove publication.
 
@@ -157,8 +201,7 @@ def linked_versions(doi, client, title='', author=''):
     work = client.work(doi)
     # A DOI lookup can resolve to an OpenAlex work with a different primary DOI.
     # This is a signal, not equivalence: verify against Crossref bibliography.
-    oa_url = 'https://api.openalex.org/works/https://doi.org/' + doi
-    oa = client.get(oa_url, {'select': 'id,doi,title,type,authorships'})
+    oa_url, oa = openalex_work(doi, client)
     target = normalize_doi(oa.get('doi', ''))
     if target and target != doi:
         links.setdefault(target, []).append(('openalex:merged-doi', oa_url))
@@ -197,7 +240,6 @@ def linked_versions(doi, client, title='', author=''):
             verification_url = 'https://api.datacite.org/dois/' + target
             published = datacite_article(client.get(verification_url))
         if valid_target(doi, target, published):
-            relation_backed = any(e[0] != 'openalex:merged-doi' for e in evidence)
             source_title = '; '.join(work.get('title', [])) or title
             source_author = extract_first_author(json.dumps(work.get('author', []))) if work.get('author') else extract_first_author(author)
             source_author = author_key(source_author)
@@ -207,7 +249,10 @@ def linked_versions(doi, client, title='', author=''):
             if matched:
                 evidence.append((verifier + ':title-first-author-match', verification_url))
             candidates.append({'doi_2': target, 'confidence': 'high' if matched else 'review',
-                               'auto_eligible': 'yes' if relation_backed and matched else '',
+                               # OpenAlex merges proved as reliable as explicit relations
+                               # (fred-data #120 follow-up audit, 2026-12-04), so
+                               # every source needs the same bibliographic match.
+                               'auto_eligible': 'yes' if matched else '',
                                'title_sim': round(similarity, 4), 'first_author_2': target_author or '', 'title_2': '; '.join(published.get('title', [])),
                                'evidence': '; '.join(sorted({e[0] for e in evidence})),
                                'evidence_url': '; '.join(sorted({e[1] for e in evidence}))})

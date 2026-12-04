@@ -22,20 +22,28 @@ has-preprint/has-version on journal records found through paginated relation.obj
 queries. Preprint-to-preprint version relations never count as publication.
 
 An OpenAlex lookup of the preprint DOI can return a work with a different primary
-DOI. This is an additional signal, not proof of equivalence. A journal target
+DOI: OpenAlex merges a preprint and its journal article into one work. A journal target
 must be verified as a Crossref journal-article or a DataCite JournalArticle.
 DataCite is needed for Replication Research articles. A matching bibliography
 requires title similarity of at least .90 and matching
 first-author surnames against the target's registered bibliography. An explicit
-relation with that match is eligible for automatic resolution. A matching
-OpenAlex DOI merge without an explicit relation still requires review. Prefer
+relation or OpenAlex DOI merge with that match is eligible for automatic
+resolution. Prefer
 the source's Crossref bibliography;
 use the input title and authors when it has none. No title-search fallback is
 used, and OpenAlex merges to another preprint, repository or dissertation cannot
 create a journal candidate.
 
-An OpenAlex-only merge, renamed title, missing/inconsistent first author, or
-conflicting journal targets requires review and has no automatic action. Renamed papers may need manual verification of the
+A renamed title, missing/inconsistent first author, or conflicting journal
+targets requires review and has no automatic action. OpenAlex merges count as
+links because a December 2026 check on FLoRA found them as reliable as explicit
+relations and far more complete. Of 188 preprint-server DOIs, OpenAlex linked 103
+to another version and Crossref relations 44. The 41 linked by both agreed. For
+111 preprints already recorded as aliases, OpenAlex merged 83 with the recorded
+journal DOI and contradicted none. Every renamed or author-mismatched merge
+inspected (52) was a genuine version. OpenAlex sometimes names a repository copy
+(Cambridge Apollo, ZORA, BORIS) as the published version, which the journal-article
+check rejects. Renamed papers may need manual verification of the
 source and publisher bibliographies. The two shortened cited-author lists in the
 seven-case audit remain review-only in the routine; their separately approved
 corrections document the manual verification.
@@ -45,13 +53,13 @@ corrections document the manual verification.
 ```sh
 # Preview against the current database; no changes.
 python3 resolve_publication_versions.py
-# Apply only the verified explicit-link subset.
+# Apply only the verified subset.
 python3 resolve_publication_versions.py --apply
 # Materialize queued merges through normal preparation and validation.
 python3 prepare_flora.py --output-dir output --network-minutes 5
 ```
 
-Automatic resolution requires one journal target, an explicit OSF/Crossref link,
+Automatic resolution requires one journal target, an OSF, Crossref or OpenAlex link,
 title similarity >= .90, and consistent nonblank first-author surnames (ignoring
 case and diacritic differences). It rechecks
 the current record against that bibliography before applying anything. Any API
@@ -72,13 +80,51 @@ identify a pair that needs merging.
 
 `auto_eligible=yes` appears in the discovery and per-record review CSVs. The
 standalone discovery command itself remains read-only; the resolver recomputes
-candidates from the live database and applies the eligible subset. OpenAlex-only
-matches and renamed/conflicting records stay in the review artifact. The existing
-FLoRA editor can undo corrections. To reverse an automatic merge, or keep a
+candidates from the live database and applies the eligible subset. Renamed and
+conflicting records stay in the review artifact.
+
+A candidate whose journal target is the record's other paper is never applied:
+the row pairs a study with its own earlier version, as FLORA-000430 paired a
+replication with its own preprint as the original. It is listed for review, and
+correct_publication_identifiers.py refuses such a correction.
+
+The existing FLoRA editor can undo corrections. To reverse an automatic merge, or keep a
 standalone preprint after reverting its correction, add an explicit `keep_both`
 ruling for the DOI pair to `cache/confirmed_preprint_duplicates.csv` and rerun
 preparation. This prevents automatic reapplication. Withdrawing a ruling in the
 Preprint duplicates tab alone does not preserve that override.
+
+## Preprint aliases for journal articles
+
+`preprint_aliases.py` works in the other direction. For each journal DOI in
+FLoRA, on either side, it reads the OpenAlex work and takes the preprint-server
+DOIs listed among its locations. Generic OSF, repository and Cold Spring Harbor
+journal DOIs are not preprints. An alias is added to alt_identifier_o/r
+automatically only when the preprint's own registration (Crossref, else
+DataCite) matches the record: title similarity >= .90 and the same first-author
+surname. OSF's _v1/_v2 DOIs and the unversioned DOI count as one preprint, and
+only the newest matching version is added. Nothing is added when an alias of the
+same preprint is already recorded.
+
+```sh
+# Preview from the release CSV; writes output/preprint_alias_candidates.csv.
+python3 preprint_aliases.py
+# Live database: add the automatic subset through the editor's change log.
+python3 preprint_aliases.py --apply
+```
+
+Statuses in the candidate CSV: `auto` (added on --apply), `review` (renamed,
+another first author or a failed lookup), `deferred` (another record cites the
+preprint as its DOI, so the pair is a duplicate for the published-version
+resolver), and `self_pair` (OpenAlex lists the row's original and replication as
+versions of one paper; the row needs a person's check). Aliases are written with
+actor `automation:preprint-aliases` and can be reverted in the FLoRA editor.
+
+In the December 2026 check, 17 of 340 randomly sampled journal DOIs (5%) had a
+preprint OpenAlex knew and FLoRA did not record, and every inspected candidate
+was a genuine version. Lookups are cached for 30 days and capped at 1,000 new
+OpenAlex lookups per scheduled run, so the first pass over FLoRA's roughly 4,700
+journal DOIs takes about five nights. A failed lookup skips only its DOI.
 
 ## Apply changes through the FLoRA correction log
 
@@ -131,8 +177,9 @@ into one that already carries the DOI. Subsequent runs safely skip already-corre
 
 ## Schedule, cache and failure handling
 
-Sync entry sheets runs automatic resolution after enrichment and ID assignment,
-before final preparation and validation. It uploads both candidate CSVs and the
+Sync entry sheets runs automatic resolution and then preprint aliases after
+enrichment and ID assignment, before final preparation and validation. The alias
+candidates are uploaded as their own 90-day artifact. It uploads both candidate CSVs and the
 status JSON as a separate 90-day artifact. Set OPENALEX_MAILTO to
 supply the contact address in the generic client user-agent. Requests run serially
 at least .5 seconds apart, with bounded retries and Retry-After handling.

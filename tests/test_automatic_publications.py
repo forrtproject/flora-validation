@@ -66,7 +66,7 @@ def test_human_decision_and_distinct_ruling_are_not_overwritten():
     assert automatic_actions(f, candidate(f))[2][0]['reason'] == 'reviewer ruled a record distinct'
 
 
-def test_renamed_missing_author_conflicting_and_openalex_only_stay_review():
+def test_renamed_missing_author_and_conflicting_stay_review():
     """Weak evidence and contradictory current bibliography cannot trigger automatic writes."""
     f = frame()
     for changed in [dict(auto_eligible=''), dict(auto_eligible='', confidence='conflicting_relations_review')]:
@@ -279,3 +279,12 @@ def test_identifier_only_edits_allow_a_compatible_publication_merge():
     f['edited_fields'] = ['doi_r alt_identifier_r', '']
     edits, pairs, review = automatic_actions(f, candidate(f))
     assert not edits and len(pairs) == 1 and not review
+
+
+def test_preprint_of_the_other_paper_is_never_automatic():
+    """A row whose original is its replication's preprint is flagged, not rewritten."""
+    f = frame()
+    f.loc[0, 'doi_o'] = ARTICLE
+    edits, pairs, review = automatic_actions(f, candidate(f))
+    assert not edits and not pairs
+    assert review[0]['reason'] == 'original and replication are versions of one paper'

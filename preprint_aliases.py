@@ -1,0 +1,251 @@
+"""Record preprint versions of FLoRA's journal articles as alt_identifier aliases.
+
+    python3 preprint_aliases.py                 # preview from output/flora.csv
+    python3 preprint_aliases.py --apply         # live database: add verified aliases
+
+OpenAlex merges a preprint and its journal article into one work and lists each
+copy, with its DOI, as a location. For every journal DOI in FLoRA (either side)
+this looks up that work and takes the preprint-server DOIs it lists. An alias is a
+claim that two DOIs name one paper, so one is added automatically only when the
+preprint's own registered bibliography (Crossref, else DataCite) matches the
+record: title similarity >= .90 and the same first-author surname. Renamed or
+unconfirmed preprints stay in the review CSV, as do rows whose original and
+replication OpenAlex lists as versions of one paper. A preprint that another
+record cites as its DOI is left to published_versions.py, which merges the pair.
+
+Lookups are cached for 30 days and capped per run (--max-lookups), so the first
+pass over FLoRA spreads over several nightly runs. A failed lookup only skips its
+DOI; nothing is written from incomplete evidence. Aliases go through the FLoRA
+editor's change log (actor automation:preprint-aliases), so they can be undone
+there.
+"""
+import argparse
+import csv
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+import preprint_dedup as dedup
+from preprint_identifiers import is_preprint_identifier
+from published_versions import Client, author_key, openalex_dois, openalex_request, openalex_work
+
+ACTOR = 'automation:preprint-aliases'
+ROOT = Path(__file__).parent
+TITLE_THRESHOLD = .90
+CACHE_DAYS = 30
+COLUMNS = ['record_id', 'flora_id', 'side', 'doi', 'alias', 'status', 'reason',
+           'title_sim', 'first_author', 'alias_first_author', 'title', 'alias_title',
+           'evidence_url']
+_OSF = re.compile(r'^(10\.\d{4,9}/osf\.io/[a-z0-9]{5})(?:_v(\d+))?$')
+
+
+def osf_version(doi):
+    """(base DOI, version) for OSF preprint DOIs; other DOIs are their own base.
+
+    OSF's _v1, _v2 DOIs and the unversioned DOI name one preprint, so they count
+    as one alias and only the newest version that matches is recorded.
+    """
+    match = _OSF.match(doi)
+    return (match[1], int(match[2] or 0)) if match else (doi, 0)
+
+
+def is_journal_doi(doi):
+    """DOIs that can have preprint versions: not preprints or repository records."""
+    return (bool(re.fullmatch(r'10\.\d{4,9}/\S+', doi)) and not is_preprint_identifier(doi)
+            and not dedup.is_repository_doi(doi))
+
+
+def recorded(record, side):
+    """The record's DOI and aliases on one side, plus their OSF base DOIs."""
+    values = [record.get('doi_' + side)] + str(record.get('alt_identifier_' + side) or '').split(',')
+    dois = {dedup.normalize_doi(v) for v in values} - {''}
+    return dois | {osf_version(d)[0] for d in dois}
+
+
+def preprint_bibliography(doi, client):
+    """Title, first-author key and source URL from the preprint's registration."""
+    work = client.work(doi)
+    if work:
+        authors = work.get('author') or []
+        return ('; '.join(work.get('title') or []),
+                author_key(dedup.extract_first_author(json.dumps(authors))) if authors else '',
+                'https://api.crossref.org/works/' + doi)
+    url = 'https://api.datacite.org/dois/' + doi
+    attrs = client.get(url).get('data', {}).get('attributes', {})
+    creators = attrs.get('creators') or [{}]
+    family = creators[0].get('familyName') or dedup.extract_first_author(creators[0].get('name', ''))
+    return ('; '.join(t['title'] for t in attrs.get('titles', []) if t.get('title')),
+            author_key(family), url)
+
+
+def check(record, side, group, client, bibliographies):
+    """The newest version in one alias group that matches the record, else review."""
+    title = str(record.get('title_' + side) or '')
+    author = author_key(dedup.extract_first_author(record.get('author_' + side)))
+    results = []
+    for alias in sorted(group, key=lambda d: osf_version(d)[1], reverse=True):
+        if alias not in bibliographies:
+            errors = len(client.errors)
+            bibliographies[alias] = preprint_bibliography(alias, client) + (len(client.errors) > errors,)
+        alias_title, alias_author, url, failed = bibliographies[alias]
+        similarity = round(dedup.title_similarity(title, alias_title), 4)
+        matched = bool(author) and author == alias_author and similarity >= TITLE_THRESHOLD
+        result = {'alias': alias, 'title_sim': similarity, 'first_author': author or '',
+                  'alias_first_author': alias_author or '', 'title': title, 'alias_title': alias_title,
+                  'evidence_url': url, 'status': 'auto' if matched else 'review',
+                  'reason': ('OpenAlex version; title and first author match' if matched
+                             else 'lookup failed' if failed
+                             else 'OpenAlex version; title or first author differs')}
+        if matched:
+            return result
+        results.append(result)
+    return max(results, key=lambda r: r['title_sim'])
+
+
+def scan(frame, client, max_lookups=None):
+    """Alias candidates for every journal DOI, one OpenAlex lookup per DOI."""
+    cited = {side: set(frame['doi_' + side].map(dedup.normalize_doi)) for side in ('o', 'r')}
+    by_doi = {}
+    for side in ('o', 'r'):
+        for index, doi in frame['doi_' + side].map(dedup.normalize_doi).items():
+            if is_journal_doi(doi):
+                by_doi.setdefault(doi, []).append((index, side))
+    rows, bibliographies, stats = [], {}, {'journal_dois': len(by_doi), 'lookups': 0, 'deferred_lookups': 0}
+    for doi in sorted(by_doi):
+        if max_lookups is not None and not client.fresh(*openalex_request(doi)):
+            if stats['lookups'] >= max_lookups:
+                stats['deferred_lookups'] += 1
+                continue
+            stats['lookups'] += 1
+        versions = openalex_dois(openalex_work(doi, client)[1]) - {doi}
+        if not versions:
+            continue
+        for index, side in by_doi[doi]:
+            record = frame.loc[index]
+            other = dedup.normalize_doi(record.get('doi_' + ('o' if side == 'r' else 'r')))
+            base = {'record_id': record.get('id', ''), 'flora_id': record.get('flora_id', ''),
+                    'side': side, 'doi': doi}
+            if other and other in versions:
+                rows.append({**base, 'alias': other, 'status': 'self_pair',
+                             'reason': 'OpenAlex lists original and replication as versions of one paper'})
+                continue
+            known = recorded(record, side)
+            groups = {}
+            for alias in sorted(versions):
+                if not is_preprint_identifier(alias) or alias in known or osf_version(alias)[0] in known:
+                    continue
+                if alias in cited[side]:
+                    rows.append({**base, 'alias': alias, 'status': 'deferred',
+                                 'reason': 'another record cites this preprint; published_versions.py merges the pair'})
+                    continue
+                groups.setdefault(osf_version(alias)[0], []).append(alias)
+            for group in groups.values():
+                rows.append({**base, **check(record, side, group, client, bibliographies)})
+    return rows, stats
+
+
+def planned_alias(existing, aliases):
+    """The alt_identifier value with new aliases appended, or None if unchanged."""
+    value = existing or ''
+    known = {dedup.normalize_doi(p) for p in value.split(',')}
+    for alias in aliases:
+        if dedup.normalize_doi(alias) not in known:
+            value = dedup.append_alt_identifier(value, alias)
+            known.add(dedup.normalize_doi(alias))
+    return value if value != (existing or '') else None
+
+
+def apply_aliases(cur, rows):
+    """Add the automatic aliases through the editor's log, one entry per record side."""
+    import flora_edits
+    import flora_service
+    wanted = {}
+    for row in rows:
+        if row['status'] == 'auto':
+            wanted.setdefault((row['record_id'], row['side'], row['doi']), []).append(row['alias'])
+    for record_id in sorted({key[0] for key in wanted}):
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext('flora_record_changes'), hashtext(%s))", (record_id,))
+    results = []
+    for record_id in sorted({key[0] for key in wanted}):
+        record = flora_service.get_record(cur, record_id)
+        if record is None:
+            continue
+        fields, notes = {}, {}
+        for (rid, side, doi), aliases in wanted.items():
+            # Never alias a record whose DOI changed since discovery.
+            if rid != record_id or dedup.normalize_doi(record.get('doi_' + side)) != doi:
+                continue
+            field = 'alt_identifier_' + side
+            value = planned_alias(record.get(field), aliases)
+            if value:
+                fields[field] = value
+                notes[field] = ('Preprint version listed by OpenAlex; preprint title and first '
+                                'author match: ' + ', '.join(aliases))[:flora_edits.NOTE_LIMIT]
+        if fields:
+            version = flora_edits.version(cur, record['export_id'])
+            results.append(flora_service.update_record(cur, record['export_id'], fields, [],
+                                                       version, {'handle': ACTOR}, notes))
+    return results
+
+
+def write(rows, stats, output, errors):
+    """The review CSV and a status summary next to it."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open('w', newline='', encoding='utf-8') as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS, extrasaction='ignore', lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(rows)
+    counts = {status: sum(r['status'] == status for r in rows)
+              for status in ('auto', 'review', 'self_pair', 'deferred')}
+    status = {**stats, **counts, 'errors': errors}
+    output.with_suffix('.status.json').write_text(json.dumps(status, indent=2))
+    return status
+
+
+def main():
+    """Preview from the release CSV, or add verified aliases in the live database."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--apply', action='store_true', help='write automatic aliases to the database')
+    parser.add_argument('--input', type=Path, default=ROOT / 'output/flora.csv', help='preview input')
+    parser.add_argument('--output', type=Path, default=ROOT / 'output/preprint_alias_candidates.csv')
+    parser.add_argument('--cache', type=Path, default=ROOT / 'cache/preprint_aliases')
+    parser.add_argument('--max-lookups', type=int, default=1000,
+                        help='uncached OpenAlex lookups per run; the rest wait for a later run')
+    args = parser.parse_args()
+    client = Client(args.cache, ttl_days=CACHE_DAYS)
+    if not args.apply:
+        frame = pd.read_csv(args.input, dtype=str).fillna('')
+        rows, stats = scan(frame, client, args.max_lookups)
+        print(json.dumps(write(rows, stats, args.output, client.errors), indent=2))
+        return 0
+    from dotenv import load_dotenv
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+    from resolve_publication_versions import live_frame
+    load_dotenv()
+    conn = psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=15)
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            frame = live_frame(cur)
+        conn.rollback()  # no open transaction during external lookups
+        rows, stats = scan(frame, client, args.max_lookups)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            results = apply_aliases(cur, rows)
+        conn.commit()
+        status = write(rows, {**stats, 'records_updated': len(results)}, args.output, client.errors)
+        print(json.dumps(status, indent=2))
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    # Failed lookups skip only their DOIs; flag them without discarding verified aliases.
+    return 1 if client.errors else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

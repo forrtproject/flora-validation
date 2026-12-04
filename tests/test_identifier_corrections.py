@@ -102,3 +102,10 @@ def test_both_sides_of_one_record_share_one_save(records):
     plans = bulk.plan(Mock(), [NEUBAUER, original])
     assert len(plans) == 1
     assert set(plans[0]['fields']) == {'doi_o', 'doi_r', 'alt_identifier_o', 'alt_identifier_r'}
+
+
+def test_new_doi_equal_to_other_side_is_refused(records):
+    """Correcting a preprint to its record's other paper would pair a study with itself."""
+    records['REPL-001618'].update(doi_r=ONE_NIGHT['old_identifier'], doi_o=ONE_NIGHT['new_doi'])
+    with pytest.raises(ValueError, match="other paper"):
+        bulk.plan(Mock(), [ONE_NIGHT])
