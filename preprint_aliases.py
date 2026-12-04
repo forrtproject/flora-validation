@@ -152,11 +152,13 @@ def scan(frame, client, max_lookups=None, this_year=None):
             continue
         for index, side in by_doi[doi]:
             record = frame.loc[index]
-            other = dedup.normalize_doi(record.get('doi_' + ('o' if side == 'r' else 'r')))
+            # The other side's DOI, its aliases and their OSF versions name one paper.
+            others = {osf_version(d)[0] for d in recorded(record, 'o' if side == 'r' else 'r')}
             base = {'record_id': record.get('id', ''), 'flora_id': record.get('flora_id', ''),
                     'side': side, 'doi': doi}
-            if other and other in versions:
-                rows.append({**base, 'alias': other, 'status': 'self_pair',
+            clash = sorted(v for v in versions if osf_version(v)[0] in others)
+            if clash:
+                rows.append({**base, 'alias': clash[0], 'status': 'self_pair',
                              'reason': 'OpenAlex lists original and replication as versions of one paper'})
                 continue
             known = recorded(record, side)
@@ -165,7 +167,7 @@ def scan(frame, client, max_lookups=None, this_year=None):
             for alias in sorted(versions):
                 if not is_preprint_identifier(alias) or alias in known:
                     continue
-                if alias in cited[side]:
+                if alias in cited['o'] or alias in cited['r']:
                     rows.append({**base, 'alias': alias, 'status': 'deferred',
                                  'reason': 'another record cites this preprint; published_versions.py merges the pair'})
                     continue

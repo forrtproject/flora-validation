@@ -25,7 +25,7 @@ REQUIRED = {'record_id', 'side', 'old_identifier', 'new_doi', 'confidence', 'app
 
 def plan(cur, rows):
     """Validate the full batch and preserve current aliases before any writes."""
-    plans, seen = [], set()
+    plans, seen, stored = [], set(), {}
     for row in rows:
         if str(row.get('approved', '')).strip().lower() != 'yes':
             continue
@@ -73,6 +73,7 @@ def plan(cur, rows):
         note = (row.get('note') or 'Approved published-version identifier correction').strip()
         if len(note) > flora_edits.NOTE_LIMIT:
             raise ValueError('Correction note is too long')
+        stored[record['export_id']] = {f: record.get(f) for f in ('doi_o', 'doi_r')}
         plans.append({'record_id': record['export_id'], 'fields': fields,
                       'version': version,
                       'notes': {field: note for field in fields}})
@@ -84,6 +85,11 @@ def plan(cur, rows):
             raise flora_edits.VersionConflict(item['version'])
         prior['fields'].update(item['fields'])
         prior['notes'].update(item['notes'])
+    # Rows that each pass alone can still give both sides one DOI together.
+    for record_id, item in combined.items():
+        final = {**stored[record_id], **item['fields']}
+        if normalize_doi(final['doi_o']) and normalize_doi(final['doi_o']) == normalize_doi(final['doi_r']):
+            raise ValueError(f"{record_id}: corrections would make original and replication one publication")
     return list(combined.values())
 
 

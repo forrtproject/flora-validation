@@ -102,10 +102,11 @@ DOIs listed among its locations. Generic OSF, repository and Cold Spring Harbor
 journal DOIs are not preprints. An alias is added to alt_identifier_o/r
 automatically only when the preprint's own registration (Crossref, else
 DataCite) matches the record: title similarity >= .90 and the same first-author
-surname. OSF's _v1/_v2 DOIs and the unversioned DOI name versions of one preprint,
-and reference lists cite them individually. Once one version matches (or is
-already recorded), every version DOI OpenAlex lists is added, so downstream users
-need not normalise versions. DOIs OpenAlex does not list are never constructed.
+surname. The one exception is OSF versions: _v1/_v2 DOIs and the unversioned DOI
+name versions of one preprint, and reference lists cite them individually. Once
+one version matches (or is already recorded), every version DOI OpenAlex lists is
+added, so downstream users need not normalise versions. DOIs OpenAlex does not
+list are never constructed.
 
 ```sh
 # Preview from the release CSV; writes output/preprint_alias_candidates.csv.
@@ -118,7 +119,9 @@ Statuses in the candidate CSV: `auto` (added on --apply), `review` (renamed,
 another first author or a failed lookup), `deferred` (another record cites the
 preprint as its DOI, so the pair is a duplicate for the published-version
 resolver), and `self_pair` (OpenAlex lists the row's original and replication as
-versions of one paper; the row needs a person's check). Aliases are written with
+versions of one paper, including through the other side's aliases or another OSF
+version; the row needs a person's check). A preprint cited as a DOI on either
+side of any record is deferred. Aliases are written with
 actor `automation:preprint-aliases` and can be reverted in the FLoRA editor.
 
 In the December 2026 check, 17 of 340 randomly sampled journal DOIs (5%) had a
@@ -182,14 +185,15 @@ into one that already carries the DOI. Subsequent runs safely skip already-corre
 
 Sync entry sheets runs automatic resolution and then preprint aliases after
 enrichment and ID assignment, before final preparation and validation. The alias
-candidates are uploaded as their own 90-day artifact. It uploads both candidate CSVs and the
-status JSON as a separate 90-day artifact. Set OPENALEX_MAILTO to
+candidates are uploaded as their own 90-day artifact, and the resolver's two
+candidate CSVs and status JSON as another. Set OPENALEX_MAILTO to
 supply the contact address in the generic client user-agent. Requests run serially
 at least .5 seconds apart, with bounded retries and Retry-After handling.
 Cooldowns longer than 60 seconds are reported as failed lookups without waiting
-or retrying before the provider permits; both seconds and HTTP dates are supported. Responses
-including 404/410 misses expire after seven days; transient failures are not
-cached as absence. Actions cache preserves successful results between runs.
+or retrying before the provider permits; both seconds and HTTP dates are supported. Resolver
+responses including 404/410 misses expire after seven days. The alias job keeps
+them for 30 days, and indefinitely for journal articles over three years old.
+Transient failures are not cached as absence. Actions cache preserves successful results between runs.
 Discovery failures remain visible in logs and the status artifact and do not block
 a validated release. Failed automatic batches roll back; review-only candidates
 never enter the automatic write path.

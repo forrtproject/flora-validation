@@ -109,3 +109,18 @@ def test_new_doi_equal_to_other_side_is_refused(records):
     records['REPL-001618'].update(doi_r=ONE_NIGHT['old_identifier'], doi_o=ONE_NIGHT['new_doi'])
     with pytest.raises(ValueError, match="other paper"):
         bulk.plan(Mock(), [ONE_NIGHT])
+
+
+def test_new_doi_equal_to_other_side_is_refused_on_the_original_side(records):
+    """The guard also holds when the original side is being corrected."""
+    records['REPL-001618'].update(doi_o=ONE_NIGHT['old_identifier'], doi_r=ONE_NIGHT['new_doi'])
+    with pytest.raises(ValueError, match="other paper"):
+        bulk.plan(Mock(), [{**ONE_NIGHT, 'side': 'o'}])
+
+
+def test_two_rows_cannot_give_both_sides_one_doi(records):
+    """Corrections that pass one at a time are refused if together they merge the sides."""
+    records['REPL-001618'].update(doi_o='10.31234/osf.io/aaaaa', doi_r=ONE_NIGHT['old_identifier'])
+    rows = [ONE_NIGHT, {**ONE_NIGHT, 'side': 'o', 'old_identifier': '10.31234/osf.io/aaaaa'}]
+    with pytest.raises(ValueError, match="one publication"):
+        bulk.plan(Mock(), rows)

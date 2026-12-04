@@ -79,7 +79,7 @@ class Client:
         """A previously cached response of any age, or None; never requests."""
         try:
             return json.loads(self._path(url, params)[0].read_text())['data']
-        except (OSError, ValueError, KeyError):
+        except (OSError, TypeError, ValueError, KeyError):
             return None
 
     def fresh(self, url, params=None):
@@ -192,7 +192,8 @@ def openalex_dois(work):
 
 
 def linked_versions(doi, client, title='', author=''):
-    """Only explicit DOI relations to verified journal articles prove publication.
+    """OSF, Crossref and OpenAlex links to verified journal articles; only a link
+    with a matching title and first author is eligible for automatic resolution.
 
     Query reverse relations too: publishers need not deposit on the preprint's
     record. is-version-of can name another preprint, so verify the target type.

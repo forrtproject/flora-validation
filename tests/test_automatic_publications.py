@@ -282,7 +282,7 @@ def test_identifier_only_edits_allow_a_compatible_publication_merge():
 
 
 def test_preprint_of_the_other_paper_is_never_automatic():
-    """A row whose original is its replication's preprint is flagged, not rewritten."""
+    """A row whose original DOI is its replication's published article is flagged, not rewritten."""
     f = frame()
     f.loc[0, 'doi_o'] = ARTICLE
     edits, pairs, review = automatic_actions(f, candidate(f))

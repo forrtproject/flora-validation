@@ -97,13 +97,19 @@ def test_self_pair_is_reported_not_aliased():
     preprint_original = frame(doi_o='10.31235/osf.io/3ye4b')
     client = FakeClient({JOURNAL: work(JOURNAL, '10.31235/osf.io/3ye4b')}, {})
     assert [r['status'] for r in scan(preprint_original, client)[0]] == ['self_pair']
+    # Through the other side's aliases, and through another OSF version.
+    client = FakeClient({JOURNAL: work(JOURNAL, PREPRINT)}, {PREPRINT: (TITLE, 'Lin')})
+    assert [r['status'] for r in scan(frame(alt_identifier_o=PREPRINT), client)[0]] == ['self_pair']
+    client = FakeClient({JOURNAL: work(JOURNAL, PREPRINT + '_v2')}, {PREPRINT + '_v2': (TITLE, 'Lin')})
+    assert [r['status'] for r in scan(frame(doi_o=PREPRINT + '_v1'), client)[0]] == ['self_pair']
 
 
 def test_preprint_cited_by_another_record_is_left_to_dedup():
     """A preprint that is another row's DOI is a duplicate, not an alias."""
-    f = pd.concat([frame(), frame(id='FLORA-000002', doi_r=PREPRINT)], ignore_index=True)
     client = FakeClient({JOURNAL: work(JOURNAL, PREPRINT)}, {PREPRINT: (TITLE, 'Lin')})
-    assert [r['status'] for r in scan(f, client)[0]] == ['deferred']
+    for cited in ({'doi_r': PREPRINT}, {'doi_o': PREPRINT, 'doi_r': '10.9999/another-replication'}):
+        f = pd.concat([frame(), frame(id='FLORA-000002', **cited)], ignore_index=True)
+        assert [r['status'] for r in scan(f, client)[0]] == ['deferred'], cited
 
 
 def test_lookup_budget_defers_uncached_dois_only():
@@ -155,3 +161,24 @@ def test_apply_writes_only_current_records_through_editor_log(monkeypatch):
     args = save.call_args.args
     assert args[1] == 'FLORA-000001' and args[2] == {'alt_identifier_r': '10.1/a, ' + PREPRINT}
     assert args[4] == 5 and args[5] == {'handle': ACTOR}
+
+
+def test_failed_bibliography_lookup_is_never_automatic():
+    """A preprint whose registration could not be read is held as a failed lookup."""
+    client = FakeClient({JOURNAL: work(JOURNAL, PREPRINT)}, {})
+    def failing(doi):
+        client.errors['https://api.crossref.org/works/' + doi] = 'timeout'
+        return {}
+    client.work = failing
+    rows, _ = scan(frame(), client)
+    assert [(r['status'], r['reason']) for r in rows] == [('review', 'lookup failed')]
+
+
+def test_stored_ignores_malformed_cache_entries(tmp_path):
+    """A corrupt cache envelope is treated as absent, not as a crash."""
+    from published_versions import Client
+    client = Client(tmp_path)
+    path = client._path('https://example.org/a')[0]
+    for text in ['null', '[]', '{"at": 1}', 'not json']:
+        path.write_text(text)
+        assert client.stored('https://example.org/a') is None
