@@ -1,8 +1,8 @@
-"""Automatically resolve explicit publication links with matching bibliography.
+"""Automatically resolve publication links with matching bibliography.
 
 Dry run by default; --apply writes standalone identifier corrections through the
 FLoRA log and existing-pair resolutions through preprint_dedup_decisions.
-OpenAlex-only, renamed, conflicting, and human-ruled pairs remain for review.
+Renamed, conflicting, self-paired and human-ruled pairs remain for review.
 """
 import argparse
 import json
@@ -42,6 +42,12 @@ def automatic_actions(frame, candidates, rulings=()):
             if identifier not in records.index:
                 raise ValueError('Candidate no longer exists: ' + identifier)
             record = records.loc[identifier]
+            # A preprint of the other side's paper is not this side's paper: the
+            # row pairs a study with its own earlier version (FLORA-000430).
+            if candidate['doi_2'] == dedup.normalize_doi(record.get('doi_' + other)):
+                review.append({**candidate, 'row_ids': identifier,
+                               'reason': 'original and replication are versions of one paper'})
+                continue
             # Do not replace a manually changed paper using stale discovery data.
             current = dedup.normalize_doi(record.get(column))
             matches = (current in (candidate['doi_1'], candidate['doi_2'])
@@ -61,7 +67,7 @@ def automatic_actions(frame, candidates, rulings=()):
                     peers = peers.iloc[:0]
             if peers.empty:
                 row = next(discovery.correction_rows(frame, [{**candidate, 'row_ids': identifier}]))
-                edits.append({**row, 'approved': 'yes', 'note': 'Automatic explicit publication link with matching title and first author: ' + candidate['evidence']})
+                edits.append({**row, 'approved': 'yes', 'note': 'Automatic publication link with matching title and first author: ' + candidate['evidence']})
             else:
                 identifiers = {'doi_o', 'doi_r', 'alt_identifier_o', 'alt_identifier_r', 'url_o', 'url_r'}
                 if set(str(record.get('edited_fields') or '').split()) - identifiers:
@@ -106,7 +112,7 @@ def apply_automatic(cur, frame, candidates):
             VALUES (%s, %s, %s, %s, 'keep_2', %s, %s, %s, %s)
             ON CONFLICT (pair_key) DO NOTHING
         """, (row['pair_key'], row['side'], row['doi_1'], row['doi_2'], row['title_1'],
-              row['title_2'], json.dumps({'policy': 'explicit link + title + first author',
+              row['title_2'], json.dumps({'policy': 'publication link + title + first author',
                   'evidence': row['evidence'], 'evidence_url': row['evidence_url'],
                   'title_similarity': row['title_sim'], 'first_author': row['first_author_2']}), ACTOR))
         inserted += cur.rowcount

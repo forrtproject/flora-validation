@@ -2252,7 +2252,7 @@ work; inspect them separately from source changes.
 | File | Role |
 | --- | --- |
 | `.env.example` | Environment template; includes the explicit extractor branch |
-| `requirements.txt` | Unpinned minimum Python package versions |
+| `requirements.txt` | Unpinned minimum Python package versions, except a temporary `opentelemetry-api<1.46` bound (FastAPI 0.165 telemetry breaks with 1.46) |
 | `runtime.txt` | Python 3.12 runtime declaration |
 | `Procfile` | Single Uvicorn web process using host `0.0.0.0` and `$PORT` |
 | `sources.yml` | Authoritative entry-sheet registry and promoted-field mapping |

@@ -25,7 +25,7 @@ REQUIRED = {'record_id', 'side', 'old_identifier', 'new_doi', 'confidence', 'app
 
 def plan(cur, rows):
     """Validate the full batch and preserve current aliases before any writes."""
-    plans, seen = [], set()
+    plans, seen, stored = [], set(), {}
     for row in rows:
         if str(row.get('approved', '')).strip().lower() != 'yes':
             continue
@@ -57,6 +57,10 @@ def plan(cur, rows):
         old = str(row['old_identifier']).strip()
         if not old or not new or not re.fullmatch(r'10\.\d{4,9}/\S+', new) or normalize_doi(old) == new:
             raise ValueError('An old identifier and a distinct new DOI are required')
+        other = normalize_doi(record.get('doi_' + ('o' if side == 'r' else 'r')))
+        if other and new == other:
+            raise ValueError(f"{row['record_id']}: the new DOI is the record's other paper; "
+                             "original and replication would be one publication")
         current = record.get(doi_field) or record.get('url_' + side) or ''
         if normalize_doi(current) not in (normalize_doi(old), new):
             raise ValueError(f"Stale identifier for {row['record_id']}: reload and review")
@@ -69,6 +73,8 @@ def plan(cur, rows):
         note = (row.get('note') or 'Approved published-version identifier correction').strip()
         if len(note) > flora_edits.NOTE_LIMIT:
             raise ValueError('Correction note is too long')
+        stored[record['export_id']] = {**{f: record.get(f) for f in ('doi_o', 'doi_r')},
+                                       'csv_id': row['record_id']}
         plans.append({'record_id': record['export_id'], 'fields': fields,
                       'version': version,
                       'notes': {field: note for field in fields}})
@@ -80,6 +86,11 @@ def plan(cur, rows):
             raise flora_edits.VersionConflict(item['version'])
         prior['fields'].update(item['fields'])
         prior['notes'].update(item['notes'])
+    # Rows that each pass alone can still give both sides one DOI together.
+    for record_id, item in combined.items():
+        final = {**stored[record_id], **item['fields']}
+        if normalize_doi(final['doi_o']) and normalize_doi(final['doi_o']) == normalize_doi(final['doi_r']):
+            raise ValueError(f"{final['csv_id']}: corrections would make original and replication one publication")
     return list(combined.values())
 
 

@@ -102,3 +102,25 @@ def test_both_sides_of_one_record_share_one_save(records):
     plans = bulk.plan(Mock(), [NEUBAUER, original])
     assert len(plans) == 1
     assert set(plans[0]['fields']) == {'doi_o', 'doi_r', 'alt_identifier_o', 'alt_identifier_r'}
+
+
+def test_new_doi_equal_to_other_side_is_refused(records):
+    """Correcting a preprint to its record's other paper would pair a study with itself."""
+    records['REPL-001618'].update(doi_r=ONE_NIGHT['old_identifier'], doi_o=ONE_NIGHT['new_doi'])
+    with pytest.raises(ValueError, match="other paper"):
+        bulk.plan(Mock(), [ONE_NIGHT])
+
+
+def test_new_doi_equal_to_other_side_is_refused_on_the_original_side(records):
+    """The guard also holds when the original side is being corrected."""
+    records['REPL-001618'].update(doi_o=ONE_NIGHT['old_identifier'], doi_r=ONE_NIGHT['new_doi'])
+    with pytest.raises(ValueError, match="other paper"):
+        bulk.plan(Mock(), [{**ONE_NIGHT, 'side': 'o'}])
+
+
+def test_two_rows_cannot_give_both_sides_one_doi(records):
+    """Corrections that pass one at a time are refused if together they merge the sides."""
+    records['REPL-001618'].update(doi_o='10.31234/osf.io/aaaaa', doi_r=ONE_NIGHT['old_identifier'])
+    rows = [ONE_NIGHT, {**ONE_NIGHT, 'side': 'o', 'old_identifier': '10.31234/osf.io/aaaaa'}]
+    with pytest.raises(ValueError, match="^REPL-001618: corrections would make"):
+        bulk.plan(Mock(), rows)

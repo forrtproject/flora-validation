@@ -124,8 +124,8 @@ def test_server_coverage_excludes_cshl_journals():
     assert not eligible('10.1101/lm.035493.114')
 
 
-def test_openalex_merge_requires_bibliographic_confirmation():
-    """An OpenAlex merge needs independent bibliography and cannot alone auto-resolve."""
+def test_openalex_merge_resolves_only_with_bibliographic_confirmation():
+    """An OpenAlex merge resolves automatically only when the journal bibliography matches."""
     client = FakeClient()
     original_get = client.get
     def get(url, params=None):
@@ -142,7 +142,7 @@ def test_openalex_merge_requires_bibliographic_confirmation():
         return {**original_work(doi), 'title': ['A replication study'], 'author': [{'family': 'Smith'}]}
     client.work = work
     assert linked_versions(PREPRINT, client)[0]['confidence'] == 'high'
-    assert linked_versions(PREPRINT, client)[0]['auto_eligible'] == ''
+    assert linked_versions(PREPRINT, client)[0]['auto_eligible'] == 'yes'
     client.work = lambda doi: {**work(doi), 'author': [{'family': 'Jones' if doi == ARTICLE else 'Smith'}]}
     result = linked_versions(PREPRINT, client)[0]
     assert result['confidence'] == 'review'
@@ -238,3 +238,26 @@ def test_short_retry_after_and_fallback_are_honoured(tmp_path, monkeypatch, retr
     assert client.get('https://example.org/retry') == {'ok': True}
     assert sleeps == [.5, delay, .5]
     assert not client.errors and len(list(tmp_path.glob('*.json'))) == 1
+
+
+def test_openalex_dois_reads_primary_and_locations():
+    """Every DOI-bearing location of a merged OpenAlex work is a version."""
+    from published_versions import openalex_dois
+    work = {'doi': 'https://doi.org/10.1371/journal.pone.0242043',
+            'locations': [{'id': 'doi:10.31234/osf.io/E3KCW'}, {'id': 'pmid:33175915'},
+                          {'id': 'pmh:x', 'landing_page_url': 'https://doi.org/10.2139/ssrn.1'}, None]}
+    assert openalex_dois(work) == {'10.1371/journal.pone.0242043', '10.31234/osf.io/e3kcw', '10.2139/ssrn.1'}
+    assert openalex_dois({}) == set()
+
+
+def test_malformed_cache_entry_is_refetched(tmp_path, monkeypatch):
+    """A corrupt cache envelope is a miss for get and fresh, not a crash."""
+    monkeypatch.setattr('published_versions.time.sleep', lambda _: None)
+    client = Client(tmp_path)
+    path = client._path('https://example.org/a')[0]
+    path.write_text('[]')
+    assert not client.fresh('https://example.org/a')
+    success = Mock(status_code=200)
+    success.json.return_value = {'ok': True}
+    client.session.get = Mock(return_value=success)
+    assert client.get('https://example.org/a') == {'ok': True}
