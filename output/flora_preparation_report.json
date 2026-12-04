@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T03:28:50+00:00",
+  "generated_at": "2026-12-04T03:09:17+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
-  "rows": 3041,
+  "rows": 3050,
   "stages": [
     {
       "name": "build flora.csv and check IDs",
@@ -25,7 +25,7 @@
     {
       "name": "store dataset",
       "status": "passed",
-      "detail": "3,041 rows in flora_data"
+      "detail": "3,050 rows in flora_data"
     },
     {
       "name": "write output files",
@@ -33,7 +33,7 @@
     }
   ],
   "warnings": [
-    "59 records left out for a missing title; see flora_export_log.csv.",
+    "61 records left out for a missing title; see flora_export_log.csv.",
     "65 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.",
     "24 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.",
     "Structural validation found 34 problems and 11 possible problems.",
@@ -45,7 +45,7 @@
   "diagnostics": {
     "flora_export_log.csv": {
       "description": "records left out for a missing title",
-      "rows": 59,
+      "rows": 61,
       "records": [
         {
           "reason": "missing title_o",
@@ -636,6 +636,26 @@
           "doi_r": "",
           "url_r": "https://opencommons.uconn.edu/cgi/viewcontent.cgi?article=2302&context=gs_theses",
           "apa_ref_r": "Devonshire · 2018 · OpenCommons - UConn (University of Connecticut)"
+        },
+        {
+          "reason": "missing title_r",
+          "flora_id": "VAL-000689",
+          "source": "validated",
+          "doi_o": "10.1111/j.1467-9280.2009.02267.x",
+          "apa_ref_o": "Song, H., & Schwarz, N. (2009). If It’s Difficult to Pronounce, It Must Be Risky. Psychological Science, 20(2), 135–138. https://doi.org/10.1111/j.1467-9280.2009.02267.x",
+          "doi_r": "",
+          "url_r": "http://hdl.handle.net/10211.2/4017",
+          "apa_ref_r": "Felt · 2013 · CSUN ScholarWorks (California State University, Northridge)"
+        },
+        {
+          "reason": "missing title_r",
+          "flora_id": "VAL-000690",
+          "source": "validated",
+          "doi_o": "10.1073/pnas.0601071103",
+          "apa_ref_o": "Alter, A. L., & Oppenheimer, D. M. (2006). Predicting short-term stock fluctuations by using processing fluency. Proceedings of the National Academy of Sciences, 103(24), 9369–9372. https://doi.org/10.1073/pnas.0601071103",
+          "doi_r": "",
+          "url_r": "http://hdl.handle.net/10211.2/4017",
+          "apa_ref_r": "Felt · 2013 · CSUN ScholarWorks (California State University, Northridge)"
         }
       ]
     },
@@ -1976,8 +1996,8 @@
   },
   "identity": {
     "status": "passed",
-    "rows": 3041,
-    "unique_ids": 3041
+    "rows": 3050,
+    "unique_ids": 3050
   },
   "columns": [
     "id",
@@ -2783,7 +2803,7 @@
     "possible_problems": 11,
     "has_problems": true,
     "has_issues": true,
-    "rows": 3041
+    "rows": 3050
   },
   "network": {
     "status": "needs_attention",
@@ -4049,9 +4069,9 @@
     ],
     "coverage": {
       "work_types": {
-        "targets": 2718,
-        "cached": 2716,
-        "checked": 2718,
+        "targets": 2726,
+        "cached": 2724,
+        "checked": 2726,
         "unchecked": 2,
         "deferred": 0,
         "advisory": true
@@ -4060,16 +4080,16 @@
         "status": "checked"
       },
       "dois": {
-        "targets": 5108,
-        "cached": 5073,
-        "checked": 35,
+        "targets": 5123,
+        "cached": 5084,
+        "checked": 39,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
-        "targets": 3585,
-        "cached": 3546,
-        "checked": 39,
+        "targets": 3597,
+        "cached": 3556,
+        "checked": 41,
         "deferred": 0,
         "unchecked": 8
       },
@@ -4085,18 +4105,18 @@
     "problems": 19,
     "possible_problems": 72,
     "issue_count": 91,
-    "rows": 3041
+    "rows": 3050
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-12-03T03:34:10+00:00",
+    "generated_at": "2026-12-04T03:13:58+00:00",
     "filename": "flora.csv",
-    "bytes": 15195337,
-    "sha256": "1322093794d205f80d89e8e0e5378797b3f8e88a34594528f423644b02443508",
-    "md5": "95f6594635d544602562eeb54428da8d",
-    "rows": 3041,
+    "bytes": 15240741,
+    "sha256": "947d60d2e4bc9fb510a0ced90fb741b4e4784d3a35f738d1b7bb290cac3d4259",
+    "md5": "d47d777abe93b8d6bf4ac9ed3167487a",
+    "rows": 3050,
     "columns": [
       "id",
       "id_md5",
@@ -4157,22 +4177,22 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-12-03T03:34:11.973097+00:00",
+      "stored_at": "2026-12-04T03:13:59.677066+00:00",
       "change_watermark": 1418
     }
   },
   "storage": {
-    "rows": 3041,
-    "inserted": 6,
-    "updated": 2,
-    "unchanged": 3033,
+    "rows": 3050,
+    "inserted": 9,
+    "updated": 0,
+    "unchanged": 3041,
     "retired": 0,
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "1322093794d205f80d89e8e0e5378797b3f8e88a34594528f423644b02443508",
-    "stored_at": "2026-12-03T03:34:11.973097+00:00",
+    "snapshot_sha256": "947d60d2e4bc9fb510a0ced90fb741b4e4784d3a35f738d1b7bb290cac3d4259",
+    "stored_at": "2026-12-04T03:13:59.677066+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-12-03T03:34:17+00:00"
+  "finished_at": "2026-12-04T03:14:04+00:00"
 }

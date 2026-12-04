@@ -1,6 +1,6 @@
 ## FLoRA network validation
 
-_Generated: 2026-12-03 03:34:10 UTC | Dataset: 3,041 rows_
+_Generated: 2026-12-04 03:13:58 UTC | Dataset: 3,050 rows_
 
 **Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -151,7 +151,7 @@ _Not findings: no answer could be had for these 10, and they are checked again o
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,718 distinct; 2,716 cached, 2,718 checked (2 could not be checked), 0 deferred.
-- DOIs: 5,108 distinct; 5,073 cached, 35 checked, 0 deferred.
-- Links: 3,585 distinct; 3,546 cached, 39 checked (8 could not be checked), 0 deferred.
+- Original work types (advisory): 2,726 distinct; 2,724 cached, 2,726 checked (2 could not be checked), 0 deferred.
+- DOIs: 5,123 distinct; 5,084 cached, 39 checked, 0 deferred.
+- Links: 3,597 distinct; 3,556 cached, 41 checked (8 could not be checked), 0 deferred.
 - Originals without a DOI: 32 distinct; 32 cached, 0 checked, 0 deferred.

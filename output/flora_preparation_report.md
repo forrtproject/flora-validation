@@ -1,12 +1,12 @@
 # FLoRA preparation report
 
-Generated: 2026-12-03T03:28:50+00:00
+Generated: 2026-12-04T03:09:17+00:00
 
 Status: **needs review**
 
 Mode: built from the database
 
-Rows: 3,041
+Rows: 3,050
 
 ## Stages
 
@@ -14,12 +14,12 @@ Rows: 3,041
 - structural validation: needs review — 34 problems and 11 possible problems
 - network validation: needs review
 - release files and history: passed
-- store dataset: passed — 3,041 rows in flora_data
+- store dataset: passed — 3,050 rows in flora_data
 - write output files: passed
 
 ## Warnings
 
-- 59 records left out for a missing title; see flora_export_log.csv.
+- 61 records left out for a missing title; see flora_export_log.csv.
 - 65 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.
 - 24 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.
 - Structural validation found 34 problems and 11 possible problems.
@@ -27,11 +27,11 @@ Rows: 3,041
 
 ## Stored dataset
 
-- 3,041 rows stored in `flora_data`, which Download full CSV and the public API serve.
+- 3,050 rows stored in `flora_data`, which Download full CSV and the public API serve.
 
 ## Diagnostic files
 
-- flora_export_log.csv: 59 records left out for a missing title.
+- flora_export_log.csv: 61 records left out for a missing title.
 - dup_outcome_conflicts.csv: 65 merged records whose duplicates gave different outcomes.
 - preprint_dedup_candidates.csv: 24 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates).
 
@@ -39,7 +39,7 @@ The JSON report lists the affected records.
 
 ## FLoRA structural validation
 
-_Generated: 2026-12-03 03:34:17 UTC | Dataset: 3,041 rows_
+_Generated: 2026-12-04 03:14:04 UTC | Dataset: 3,050 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -150,7 +150,7 @@ _One row's doi_o and doi_r are another row's doi_r and doi_o._
 
 ## FLoRA network validation
 
-_Generated: 2026-12-03 03:34:17 UTC | Dataset: 3,041 rows_
+_Generated: 2026-12-04 03:14:04 UTC | Dataset: 3,050 rows_
 
 **Original work types unavailable for 2 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -301,14 +301,14 @@ _Not findings: no answer could be had for these 10, and they are checked again o
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,718 distinct; 2,716 cached, 2,718 checked (2 could not be checked), 0 deferred.
-- DOIs: 5,108 distinct; 5,073 cached, 35 checked, 0 deferred.
-- Links: 3,585 distinct; 3,546 cached, 39 checked (8 could not be checked), 0 deferred.
+- Original work types (advisory): 2,726 distinct; 2,724 cached, 2,726 checked (2 could not be checked), 0 deferred.
+- DOIs: 5,123 distinct; 5,084 cached, 39 checked, 0 deferred.
+- Links: 3,597 distinct; 3,556 cached, 41 checked (8 could not be checked), 0 deferred.
 - Originals without a DOI: 32 distinct; 32 cached, 0 checked, 0 deferred.
 
 
 ## Release files
 
-- flora.csv: 3,041 rows, SHA-256 `1322093794d205f80d89e8e0e5378797b3f8e88a34594528f423644b02443508`.
+- flora.csv: 3,050 rows, SHA-256 `947d60d2e4bc9fb510a0ced90fb741b4e4784d3a35f738d1b7bb290cac3d4259`.
 - Also written: the release manifest and notes, and today's counts in flora_history.csv and flora_dataset_summary.md.
 - Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.
