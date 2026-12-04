@@ -102,9 +102,10 @@ DOIs listed among its locations. Generic OSF, repository and Cold Spring Harbor
 journal DOIs are not preprints. An alias is added to alt_identifier_o/r
 automatically only when the preprint's own registration (Crossref, else
 DataCite) matches the record: title similarity >= .90 and the same first-author
-surname. OSF's _v1/_v2 DOIs and the unversioned DOI count as one preprint, and
-only the newest matching version is added. Nothing is added when an alias of the
-same preprint is already recorded.
+surname. OSF's _v1/_v2 DOIs and the unversioned DOI name versions of one preprint,
+and reference lists cite them individually. Once one version matches (or is
+already recorded), every version DOI OpenAlex lists is added, so downstream users
+need not normalise versions. DOIs OpenAlex does not list are never constructed.
 
 ```sh
 # Preview from the release CSV; writes output/preprint_alias_candidates.csv.
@@ -122,9 +123,11 @@ actor `automation:preprint-aliases` and can be reverted in the FLoRA editor.
 
 In the December 2026 check, 17 of 340 randomly sampled journal DOIs (5%) had a
 preprint OpenAlex knew and FLoRA did not record, and every inspected candidate
-was a genuine version. Lookups are cached for 30 days and capped at 1,000 new
-OpenAlex lookups per scheduled run, so the first pass over FLoRA's roughly 4,700
-journal DOIs takes about five nights. A failed lookup skips only its DOI.
+was a genuine version. New OpenAlex lookups are capped at 1,000 per scheduled run,
+so the first pass over FLoRA's roughly 4,700 journal DOIs takes about five nights.
+Journal articles published more than three years ago are looked up once and not
+refreshed, because a new preprint version is then unlikely; more recent ones are
+refreshed after 30 days. A failed lookup skips only its DOI.
 
 ## Apply changes through the FLoRA correction log
 

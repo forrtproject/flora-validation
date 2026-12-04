@@ -10,12 +10,17 @@ TITLE = 'Conscientiousness does not moderate the association between political i
 
 class FakeClient:
     """OpenAlex works by DOI and registered preprint bibliographies by DOI."""
-    def __init__(self, works, bibliographies, cached=()):
+    def __init__(self, works, bibliographies, cached=(), expired=()):
         self.works, self.bibliographies, self.cached = works, bibliographies, set(cached)
+        self.expired = set(expired)
         self.errors, self.requested = {}, []
 
     def fresh(self, url, params=None):
         return url.rsplit('doi.org/', 1)[-1] in self.cached
+
+    def stored(self, url, params=None):
+        doi = url.rsplit('doi.org/', 1)[-1]
+        return self.works.get(doi, {}) if doi in self.cached or doi in self.expired else None
 
     def get(self, url, params=None):
         if 'api.openalex.org' in url:
@@ -38,7 +43,8 @@ def work(*dois):
 def frame(**changes):
     row = {'id': 'FLORA-000001', 'flora_id': 'REPL-1', 'doi_o': ORIGINAL, 'doi_r': JOURNAL,
            'alt_identifier_o': '', 'alt_identifier_r': '', 'title_o': 'Original',
-           'title_r': TITLE, 'author_o': 'Ann Old', 'author_r': 'Lin, Hause', **changes}
+           'title_r': TITLE, 'author_o': 'Ann Old', 'author_r': 'Lin, Hause',
+           'year_o': '2010', 'year_r': '2026', **changes}
     return pd.DataFrame([row])
 
 
@@ -60,16 +66,20 @@ def test_renamed_or_other_author_preprint_needs_review():
         assert [r['status'] for r in rows] == ['review']
 
 
-def test_osf_versions_count_once_and_newest_matching_version_wins():
-    """_v1/_v2 DOIs are one preprint: pick the newest one that matches."""
+def test_osf_versions_are_all_recorded_once_one_version_matches():
+    """Reference lists cite specific OSF versions, so every listed version is kept."""
     v1, v2 = PREPRINT + '_v1', PREPRINT + '_v2'
     assert osf_version(v2) == (PREPRINT, 2) and osf_version(PREPRINT) == (PREPRINT, 0)
     client = FakeClient({JOURNAL: work(JOURNAL, v1, v2)},
-                        {v1: (TITLE, 'Lin'), v2: ('A renamed later version', 'Lin')})
+                        {v1: ('The everyday belief bias', 'Lin'), v2: (TITLE, 'Lin')})
     rows, _ = scan(frame(), client)
-    assert [(r['alias'], r['status']) for r in rows] == [(v1, 'auto')]
+    assert sorted((r['alias'], r['status']) for r in rows) == [(v1, 'auto'), (v2, 'auto')]
+    # An already recorded version verifies the others; recorded DOIs are not repeated.
     rows, _ = scan(frame(alt_identifier_r=v2), client)
-    assert rows == []
+    assert [(r['alias'], r['status']) for r in rows] == [(v1, 'auto')]
+    # No version matches: every version is held for review.
+    client = FakeClient({JOURNAL: work(JOURNAL, v1, v2)}, {v1: ('Other', 'Lin'), v2: ('Other', 'Lin')})
+    assert [r['status'] for r in scan(frame(), client)[0]] == ['review', 'review']
 
 
 def test_repositories_journals_and_cshl_journals_are_not_aliases():
@@ -102,7 +112,20 @@ def test_lookup_budget_defers_uncached_dois_only():
     rows, stats = scan(frame(), client, max_lookups=0)
     assert [r['status'] for r in rows] == ['auto']
     assert client.requested == [JOURNAL]
-    assert stats == {'journal_dois': 2, 'lookups': 0, 'deferred_lookups': 1}
+    assert stats == {'journal_dois': 2, 'lookups': 0, 'deferred_lookups': 1, 'settled': 0}
+
+
+def test_settled_articles_reuse_expired_lookups():
+    """Articles over three years old are not looked up again once cached."""
+    from preprint_aliases import settled
+    assert settled(['2022'], this_year=2026) and not settled(['2023'], this_year=2026)
+    assert not settled(['', 'NA'], this_year=2026)
+    client = FakeClient({JOURNAL: work(JOURNAL, PREPRINT)}, {PREPRINT: (TITLE, 'Lin')}, expired=[JOURNAL])
+    rows, stats = scan(frame(year_r='2020'), client, max_lookups=0, this_year=2026)
+    assert [r['status'] for r in rows] == ['auto'] and client.requested == []
+    assert stats['settled'] == 1 and stats['lookups'] == 0
+    rows, stats = scan(frame(), client, max_lookups=0, this_year=2026)  # 2026: refresh is due
+    assert rows == [] and stats['deferred_lookups'] == 2
 
 
 def test_planned_alias_appends_without_duplicates():

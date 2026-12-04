@@ -75,6 +75,13 @@ class Client:
                 pass
         return None
 
+    def stored(self, url, params=None):
+        """A previously cached response of any age, or None; never requests."""
+        try:
+            return json.loads(self._path(url, params)[0].read_text())['data']
+        except (OSError, ValueError, KeyError):
+            return None
+
     def fresh(self, url, params=None):
         """Whether a lookup would be answered from the cache, without a request."""
         return self._cached(self._path(url, params)[0]) is not None

@@ -13,14 +13,21 @@ unconfirmed preprints stay in the review CSV, as do rows whose original and
 replication OpenAlex lists as versions of one paper. A preprint that another
 record cites as its DOI is left to published_versions.py, which merges the pair.
 
-Lookups are cached for 30 days and capped per run (--max-lookups), so the first
-pass over FLoRA spreads over several nightly runs. A failed lookup only skips its
+OSF's _v1, _v2 DOIs name versions of one preprint. Reference lists cite them
+individually, so every version DOI OpenAlex lists is recorded once one version of
+that preprint matches the record (or is already recorded).
+
+New lookups are capped per run (--max-lookups), so the first pass over FLoRA
+spreads over several nightly runs. Journal articles published more than three
+years ago are looked up once and not refreshed: a new preprint version is then
+unlikely. More recent ones are refreshed after 30 days. A failed lookup only skips its
 DOI; nothing is written from incomplete evidence. Aliases go through the FLoRA
 editor's change log (actor automation:preprint-aliases), so they can be undone
 there.
 """
 import argparse
 import csv
+import datetime
 import json
 import os
 import re
@@ -37,6 +44,7 @@ ACTOR = 'automation:preprint-aliases'
 ROOT = Path(__file__).parent
 TITLE_THRESHOLD = .90
 CACHE_DAYS = 30
+SETTLED_AFTER_YEARS = 3
 COLUMNS = ['record_id', 'flora_id', 'side', 'doi', 'alias', 'status', 'reason',
            'title_sim', 'first_author', 'alias_first_author', 'title', 'alias_title',
            'evidence_url']
@@ -46,8 +54,8 @@ _OSF = re.compile(r'^(10\.\d{4,9}/osf\.io/[a-z0-9]{5})(?:_v(\d+))?$')
 def osf_version(doi):
     """(base DOI, version) for OSF preprint DOIs; other DOIs are their own base.
 
-    OSF's _v1, _v2 DOIs and the unversioned DOI name one preprint, so they count
-    as one alias and only the newest version that matches is recorded.
+    OSF's _v1, _v2 DOIs and the unversioned DOI name one preprint, so one
+    matching version verifies them all.
     """
     match = _OSF.match(doi)
     return (match[1], int(match[2] or 0)) if match else (doi, 0)
@@ -60,10 +68,16 @@ def is_journal_doi(doi):
 
 
 def recorded(record, side):
-    """The record's DOI and aliases on one side, plus their OSF base DOIs."""
+    """The record's normalised DOI and aliases on one side."""
     values = [record.get('doi_' + side)] + str(record.get('alt_identifier_' + side) or '').split(',')
-    dois = {dedup.normalize_doi(v) for v in values} - {''}
-    return dois | {osf_version(d)[0] for d in dois}
+    return {dedup.normalize_doi(v) for v in values} - {''}
+
+
+def settled(years, this_year=None):
+    """Whether a journal article is old enough not to gain new preprint versions."""
+    this_year = this_year or datetime.date.today().year
+    known = [int(y) for y in years if re.fullmatch(r'\d{4}', str(y).strip())]
+    return bool(known) and this_year - max(known) > SETTLED_AFTER_YEARS
 
 
 def preprint_bibliography(doi, client):
@@ -82,11 +96,12 @@ def preprint_bibliography(doi, client):
             author_key(family), url)
 
 
-def check(record, side, group, client, bibliographies):
-    """The newest version in one alias group that matches the record, else review."""
+def check(record, side, group, client, bibliographies, verified=False):
+    """Rows for one preprint's unrecorded version DOIs: all automatic once any
+    version matches the record (or one is already recorded), else all for review."""
     title = str(record.get('title_' + side) or '')
     author = author_key(dedup.extract_first_author(record.get('author_' + side)))
-    results = []
+    results = {}
     for alias in sorted(group, key=lambda d: osf_version(d)[1], reverse=True):
         if alias not in bibliographies:
             errors = len(client.errors)
@@ -94,19 +109,23 @@ def check(record, side, group, client, bibliographies):
         alias_title, alias_author, url, failed = bibliographies[alias]
         similarity = round(dedup.title_similarity(title, alias_title), 4)
         matched = bool(author) and author == alias_author and similarity >= TITLE_THRESHOLD
-        result = {'alias': alias, 'title_sim': similarity, 'first_author': author or '',
-                  'alias_first_author': alias_author or '', 'title': title, 'alias_title': alias_title,
-                  'evidence_url': url, 'status': 'auto' if matched else 'review',
-                  'reason': ('OpenAlex version; title and first author match' if matched
-                             else 'lookup failed' if failed
-                             else 'OpenAlex version; title or first author differs')}
-        if matched:
-            return result
-        results.append(result)
-    return max(results, key=lambda r: r['title_sim'])
+        results[alias] = {'alias': alias, 'title_sim': similarity, 'first_author': author or '',
+                          'alias_first_author': alias_author or '', 'title': title,
+                          'alias_title': alias_title, 'evidence_url': url, 'status': 'review',
+                          'reason': 'lookup failed' if failed
+                          else 'OpenAlex version; title or first author differs', 'matched': matched}
+    match = next((r['alias'] for r in results.values() if r.pop('matched')), None)
+    if match or verified:
+        for result in results.values():
+            result['status'] = 'auto'
+            result['reason'] = ('OpenAlex version; title and first author match'
+                                if result['alias'] == match else
+                                'OpenAlex version of a preprint whose version ' + (match or 'already recorded')
+                                + ' matches')
+    return list(results.values())
 
 
-def scan(frame, client, max_lookups=None):
+def scan(frame, client, max_lookups=None, this_year=None):
     """Alias candidates for every journal DOI, one OpenAlex lookup per DOI."""
     cited = {side: set(frame['doi_' + side].map(dedup.normalize_doi)) for side in ('o', 'r')}
     by_doi = {}
@@ -114,14 +133,21 @@ def scan(frame, client, max_lookups=None):
         for index, doi in frame['doi_' + side].map(dedup.normalize_doi).items():
             if is_journal_doi(doi):
                 by_doi.setdefault(doi, []).append((index, side))
-    rows, bibliographies, stats = [], {}, {'journal_dois': len(by_doi), 'lookups': 0, 'deferred_lookups': 0}
+    rows, bibliographies = [], {}
+    stats = {'journal_dois': len(by_doi), 'lookups': 0, 'deferred_lookups': 0, 'settled': 0}
     for doi in sorted(by_doi):
-        if max_lookups is not None and not client.fresh(*openalex_request(doi)):
-            if stats['lookups'] >= max_lookups:
-                stats['deferred_lookups'] += 1
-                continue
-            stats['lookups'] += 1
-        versions = openalex_dois(openalex_work(doi, client)[1]) - {doi}
+        years = [frame.loc[index].get('year_' + side) for index, side in by_doi[doi]]
+        work = client.stored(*openalex_request(doi)) if settled(years, this_year) else None
+        if work is not None:
+            stats['settled'] += 1
+        else:
+            if max_lookups is not None and not client.fresh(*openalex_request(doi)):
+                if stats['lookups'] >= max_lookups:
+                    stats['deferred_lookups'] += 1
+                    continue
+                stats['lookups'] += 1
+            work = openalex_work(doi, client)[1]
+        versions = openalex_dois(work) - {doi}
         if not versions:
             continue
         for index, side in by_doi[doi]:
@@ -134,17 +160,19 @@ def scan(frame, client, max_lookups=None):
                              'reason': 'OpenAlex lists original and replication as versions of one paper'})
                 continue
             known = recorded(record, side)
+            known_bases = {osf_version(d)[0] for d in known if _OSF.match(d)}
             groups = {}
             for alias in sorted(versions):
-                if not is_preprint_identifier(alias) or alias in known or osf_version(alias)[0] in known:
+                if not is_preprint_identifier(alias) or alias in known:
                     continue
                 if alias in cited[side]:
                     rows.append({**base, 'alias': alias, 'status': 'deferred',
                                  'reason': 'another record cites this preprint; published_versions.py merges the pair'})
                     continue
                 groups.setdefault(osf_version(alias)[0], []).append(alias)
-            for group in groups.values():
-                rows.append({**base, **check(record, side, group, client, bibliographies)})
+            for key, group in groups.items():
+                rows.extend({**base, **result} for result in
+                            check(record, side, group, client, bibliographies, key in known_bases))
     return rows, stats
 
 

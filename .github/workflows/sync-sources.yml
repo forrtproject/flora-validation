@@ -105,8 +105,9 @@ jobs:
 
       # Preprint versions that OpenAlex lists for FLoRA's journal DOIs become
       # alt_identifier aliases when the preprint's title and first author match.
-      # Lookups are cached for 30 days and capped per run, so the first pass over
-      # FLoRA spreads over a few nights. Others stay in the review artifact.
+      # New lookups are capped per run, so the first pass over FLoRA spreads over
+      # a few nights; articles over three years old are not looked up again, and
+      # newer ones are refreshed after 30 days. Others stay in the review artifact.
       - name: Record verified preprint aliases
         id: preprint_aliases
         continue-on-error: true
