@@ -75,6 +75,9 @@ CASES = {
         **EXTRACTED, "final_title_r": "", "final_outcome": "", "final_title_o": "", "final_url_r": "",
     },
     "a blank original DOI stays blank": {**EXTRACTED, "final_doi_o": ""},
+    "a quote an admin removed stays removed, with no source": {**EXTRACTED, "final_outcome_quote": ""},
+    "a removed quote on a reproduction": {**REPRODUCTION, "final_outcome_quote": "",
+                                          "final_out_quote_source": "abstract"},
     "a corrected replication DOI is not what approve publishes": {**EXTRACTED, "final_doi_r": "10.5555/other"},
     "a corrected type replaces the extracted one": {**REPRODUCTION, "final_type": "replication", "final_outcome": "mixed"},
     "reproduction, extracted axes": REPRODUCTION,
@@ -185,7 +188,20 @@ def test_admin_approve_builds_the_rest_as_approval_values_does():
         'rec.get("final_abstract_r") or rec["abstract_r"]',
         'rec["final_doi_o"] if rec.get("final_doi_o") is not None else rec["doi_o"]',
         'rec.get("final_title_o") or rec["title_o"]',
-        'rec.get("final_outcome_quote") or rec["outcome_quote"]',
-        'rec.get("final_out_quote_source") or rec.get("out_quote_source")',
+        # The quote and its source come from approval_values itself, so a removed
+        # quote ('') is not published under either.
+        'approved["outcome_quote"]',
+        'approved["out_quote_source"]',
     ):
         assert expression in insert
+
+
+def test_a_removed_quote_is_not_published_and_takes_its_source_with_it():
+    """An admin emptying the quote box stores '' (admin_resolve). Approving later must
+    not publish the extracted quote, or its source, in its place (10.1111/ecin.13242)."""
+    published = approval_values({**EXTRACTED, "final_outcome_quote": ""})
+    assert published["outcome_quote"] is None
+    assert published["out_quote_source"] is None
+    # NULL is no decision: the extracted quote and source stand, as before.
+    published = approval_values(EXTRACTED)
+    assert (published["outcome_quote"], published["out_quote_source"]) == ("It failed.", "abstract")

@@ -440,6 +440,16 @@ and `full_text`, in any spelling `normalize_quote_source` maps to those) and nev
 replaces a section name or compound value such as `abstract|discussion`. A stamped row
 is skipped as ever, and the default run fills only blanks.
 
+Emptying the *Outcome Quote* box removes the quote, and its source goes with it: the
+form sends `corrected_outcome_quote: ""`, shows no source and offers none while the box
+is empty. `admin_resolve` stores the removal as `''` in `final_outcome_quote`, as a
+cleared `final_doi_o` is, and NULL in `validated`. `''` then stays removed wherever the
+quote is read (the form, `approval_values` and its `_apPublished` copy, and
+`_effective_record` for assignments), while NULL still means no decision, so the
+extracted quote. Before, a blank box kept the stored quote and source. On a reproduction
+the *Outcome* select is hidden, since resolving never sent it for one, and the quote
+box notes that FLoRA shows the axis quotes instead.
+
 ### Modes
 
 - **Normal mode** — records with an abstract
@@ -715,6 +725,15 @@ except a senior reject: `tiebreaker` when the checks differ, `sanity_check` othe
   near-misses (e.g. `"inconsistent"` → `"failed"`) and dropping anything else rather
   than passing an invented label through. This fixes the LLM occasionally suggesting
   off-schema outcome labels like `"inconsistent"`.
+- **A type change is answered in the corrected type's terms** (Dec 2026). The prompt
+  defines both types (a replication repeats a study with new data, a reproduction
+  re-analyses the original's data) and also lists the other type's outcome values; the
+  response schema offers both shapes, `corrected_outcome` and the two axes, whatever the
+  stored type. `_parse_response` validates the outcome against the corrected type. An
+  outcome still called `"correct"` after `type_check` is `"incorrect"` becomes
+  `"uncertain"`, with a note: before, the model could only see the stored type's values,
+  so it called a replication's `"mixed"` correct on a record it said was a reproduction
+  (10.1111/ecin.13242).
 
 Errors are captured rather than raised: the verdict dict carries an `error` key and the
 engine treats it as "matches nobody". An errored tiebreaker or "not a replication"

@@ -4758,15 +4758,23 @@ function _quoteSourceToSend(sel) {
   return sel && (sel.dataset.stored || sel.dataset.chosen) ? sel.value || null : null;
 }
 
-// The resolve form's source field follows its quote and abstract. The handler does not
-// save a blank quote or abstract as blank, it keeps the stored one, so neither does this.
+// The resolve form's source field follows its quote and abstract. A blank abstract is
+// not saved as blank, the handler keeps the stored one, so neither does this. A blank
+// quote is: an emptied box removes the quote, and the handler drops its source with it,
+// so the field shows no source and cannot be given one until there is a quote again.
 function _wireAdminQuoteSource(recordId) {
   const sel = $("#ar-quote-source");
   if (!sel) return;
   const form = $("#ar-normal-form");
-  const draw = () => _drawQuoteSource(sel,
-    $("#ar-quote").value.trim() || form.dataset.origQuote,
-    $("#ar-abstract-r").value.trim() || form.dataset.origAbstractR);
+  const draw = () => {
+    const quote = $("#ar-quote").value.trim();
+    _drawQuoteSource(sel, quote, $("#ar-abstract-r").value.trim() || form.dataset.origAbstractR);
+    sel.disabled = !quote;
+    if (!quote) {
+      sel.value = "";
+      sel.nextElementSibling.classList.add("hidden");
+    }
+  };
   $("#ar-quote").addEventListener("input", draw);
   $("#ar-abstract-r").addEventListener("input", () => {
     draw();
@@ -7275,8 +7283,9 @@ function _apPublished(rec) {
     // A deliberately blank original DOI stays blank.
     doi_o: rec.final_doi_o != null ? rec.final_doi_o : rec.doi_o,
     title_o: rec.final_title_o || rec.title_o,
-    outcome_quote: rec.final_outcome_quote || rec.outcome_quote,
-    out_quote_source: rec.final_out_quote_source || rec.out_quote_source,
+    // '' is a quote an admin removed: it stays removed, with no source (approval_values).
+    outcome_quote: rec.final_outcome_quote === "" ? null : rec.final_outcome_quote || rec.outcome_quote,
+    out_quote_source: rec.final_outcome_quote === "" ? null : rec.final_out_quote_source || rec.out_quote_source,
   };
 }
 
@@ -9590,14 +9599,16 @@ function renderAdminDetail(data) {
   const storedType     = rec.final_type          || rec.type;
   const storedOutcome  = rec.final_outcome       || rec.outcome;
   const storedUrlR     = rec.final_url_r         || rec.url_r;
-  const storedQuote    = rec.final_outcome_quote || rec.outcome_quote;
+  // A quote an admin removed is '' and stays removed; only null falls through.
+  const storedQuote    = rec.final_outcome_quote != null ? rec.final_outcome_quote : rec.outcome_quote;
   const finalStudyR    = rec.final_title_r       || _agreed("corrected_title_r") || rec.title_r;
   const finalDoiR      = rec.final_doi_r         || rec.doi_r;
   const finalStudyO    = rec.final_title_o       || _agreed("corrected_title_o") || rec.title_o;
   const finalDoiO      = rec.final_doi_o != null ? rec.final_doi_o : (_agreed("corrected_doi_o") || rec.doi_o);
   const finalType      = rec.final_type          || _agreedType                  || rec.type;
   const finalOutcome   = rec.final_outcome       || _agreed("corrected_outcome") || rec.outcome;
-  const finalQuote     = rec.final_outcome_quote || proposedQuote                || rec.outcome_quote;
+  const finalQuote     = rec.final_outcome_quote != null ? rec.final_outcome_quote
+                       : proposedQuote || rec.outcome_quote;
   const storedAbstractR = rec.final_abstract_r   || rec.abstract_r;
   const finalAbstractR = rec.final_abstract_r    || proposedAbstractR || rec.abstract_r;
   const finalUrlR      = rec.final_url_r         || _agreed("corrected_url_r")   || rec.url_r;
@@ -9832,10 +9843,12 @@ function renderAdminDetail(data) {
           <label class="admin-form-label">Type</label>
           <select id="ar-type-sel" class="admin-select">${typeOpts}</select>
 
-          <label class="admin-form-label">Outcome${finalType === "reproduction" ? `<span class="admin-label-note">reproductions are coded on the two axes below; this is only for the values that are not a point on that grid</span>` : ""}</label>
-          <select id="ar-outcome-sel" class="admin-select">${outcomeOpts}</select>
+          <!-- A replication's one outcome. A reproduction is coded on the two axes below
+               and resolving never sends this for one, so it is not shown. -->
+          <label id="ar-outcome-label" class="admin-form-label${finalType === "reproduction" ? " hidden" : ""}" for="ar-outcome-sel">Outcome</label>
+          <select id="ar-outcome-sel" class="admin-select${finalType === "reproduction" ? " hidden" : ""}">${outcomeOpts}</select>
 
-          <label class="admin-form-label">Outcome Quote</label>
+          <label class="admin-form-label">Outcome Quote<span id="ar-quote-repro-note" class="admin-label-note${finalType === "reproduction" ? "" : " hidden"}">FLoRA shows the axis quotes below for a reproduction; empty this box to remove this quote and its source</span></label>
           <textarea id="ar-quote" class="admin-textarea" placeholder="Outcome quote…">${escapeHtml(finalQuote || "")}</textarea>
 
           <label class="admin-form-label">Outcome Quote Source</label>
@@ -9954,7 +9967,10 @@ function renderAdminDetail(data) {
   $("#ar-type-sel")?.addEventListener("change", (ev) => {
     const sel = $("#ar-outcome-sel");
     if (sel) sel.innerHTML = _outcomeOptionsFor(ev.target.value, "");
-    $("#ar-repro-axes")?.classList.toggle("hidden", ev.target.value !== "reproduction");
+    const repro = ev.target.value === "reproduction";
+    $("#ar-repro-axes")?.classList.toggle("hidden", !repro);
+    for (const id of ["#ar-outcome-label", "#ar-outcome-sel"]) $(id)?.classList.toggle("hidden", repro);
+    $("#ar-quote-repro-note")?.classList.toggle("hidden", !repro);
     // The other-type button always offers the type the form is not set to.
     const other = $("#admin-other-type-btn");
     if (other) {
@@ -10334,7 +10350,9 @@ async function submitAdminResolve(recordId) {
   const studyOChanged   = newStudyO    !== origStudyO;
   const doiOChanged     = newDoiO      !== origDoiO;
   const origChanged     = studyOChanged || doiOChanged;
-  const outcomeChanged  = newOutcome   !== origOutcome;
+  // The outcome select is a replication's alone: hidden for a reproduction, whose
+  // outcome is its two axes.
+  const outcomeChanged  = newType === "replication" && newOutcome !== origOutcome;
   const axesChanged      = newType === "reproduction" &&
     (newComputation !== origComputation || newRobustness !== origRobustness);
   const studyRChanged   = newStudyR    !== origStudyR;
@@ -10367,7 +10385,8 @@ async function submitAdminResolve(recordId) {
     corrected_doi_o:         doiOChanged     ? newDoiO                  : null,
     corrected_title_o:       studyOChanged   ? (newStudyO    || null)   : null,
     corrected_outcome:       newType === "replication" && outcomeChanged ? newOutcome : null,
-    corrected_outcome_quote: newQuote        || null,
+    // '' is meaningful: an emptied box removes the quote, and its source with it.
+    corrected_outcome_quote: newQuote,
     corrected_title_r:       studyRChanged   ? (newStudyR    || null)   : null,
     corrected_doi_r:         doiRChanged     ? (newDoiR      || null)   : null,
     corrected_url_r:         urlRChanged     ? (newUrlR      || null)   : null,

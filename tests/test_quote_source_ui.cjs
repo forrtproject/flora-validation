@@ -129,14 +129,52 @@ const entry = (over = {}) => ({
     assert.equal(await source.inputValue(), "abstract");
     assert.equal((await resolve()).out_quote_source, null, "still nobody's choice");
 
-    // ---- A blank is not saved as blank, so it reads the stored quote and abstract as the handler does.
+    // ---- A blank abstract is not saved as blank, so it reads the stored abstract as the handler does.
     await review(entry());
     await abstract.fill("");
     assert.equal(await source.inputValue(), "abstract");
     await abstract.fill("Some other abstract.");
     assert.equal(await source.inputValue(), "full_text");
+
+    // ---- A blank quote is: it removes the quote, and the source goes with it
+    // (10.1111/ecin.13242, where emptying the box kept the quote and "Abstract").
+    await review(entry({ out_quote_source: "abstract" }));
     await quote.fill("");
-    assert.equal(await source.inputValue(), "full_text", "the stored quote against the edited abstract");
+    assert.equal(await source.inputValue(), "", "no quote, no source");
+    assert.equal(await source.isDisabled(), true);
+    await noHint();
+    await quote.fill(IN_ABSTRACT);
+    assert.equal(await source.isDisabled(), false, "a quote again, a source again");
+    assert.equal(await source.inputValue(), "abstract");
+    await quote.fill("");
+    const removed = await resolve();
+    assert.equal(removed.corrected_outcome_quote, "", "sent as a removal, not as no change");
+    assert.equal(removed.out_quote_source, null);
+    // A removed quote is stored as '' and stays removed: the extracted one does not show through.
+    await review(entry({ out_quote_source: "abstract", final_outcome_quote: "" }));
+    assert.equal(await quote.inputValue(), "");
+    assert.equal(await source.inputValue(), "");
+    assert.equal(await source.isDisabled(), true);
+    // An untouched quote is still sent as it stands.
+    await review(entry());
+    assert.equal((await resolve()).corrected_outcome_quote, IN_ABSTRACT);
+
+    // ---- A reproduction is coded on its axes: the replication outcome select is not offered.
+    const outcomeSel = page.locator("#ar-outcome-sel");
+    await review(entry({ type: "reproduction", outcome: "mixed" }));
+    assert.equal(await outcomeSel.isVisible(), false);
+    assert.equal(await page.locator("#ar-outcome-label").isVisible(), false);
+    assert.equal(await page.locator("#ar-quote-repro-note").isVisible(), true);
+    await page.locator("#ar-type-sel").selectOption("replication");
+    assert.equal(await outcomeSel.isVisible(), true);
+    assert.equal(await page.locator("#ar-quote-repro-note").isVisible(), false);
+    await page.locator("#ar-type-sel").selectOption("reproduction");
+    assert.equal(await outcomeSel.isVisible(), false);
+    await review(entry({ outcome: "mixed" }));
+    assert.equal(await outcomeSel.isVisible(), true);
+    assert.equal(await page.locator("#ar-quote-repro-note").isVisible(), false);
+    await page.locator("#ar-type-sel").selectOption("reproduction");
+    assert.equal(await outcomeSel.isVisible(), false, "a replication turned reproduction");
 
     // ---- A validators' proposal is what the form holds, so it is what is checked.
     await review(entry({ outcome_quote: NOT_IN_ABSTRACT, validator_1: { corrected_outcome_quote: IN_ABSTRACT } }));

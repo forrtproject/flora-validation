@@ -291,3 +291,94 @@ def test_run_llm_validation_retries_once_on_failure():
 
     assert mock_call.call_count == 2
     assert "error" not in result
+
+
+# ---------------------------------------------------------------------------
+# A type change: the outcome is judged in the corrected type's terms
+# (10.1111/ecin.13242: called a reproduction, its replication outcome "mixed" kept)
+# ---------------------------------------------------------------------------
+
+def _type_change_result(record_type, **answer):
+    from llm_validator import run_llm_validation
+    response = {
+        "type_check": "incorrect", "original_check": "correct", "outcome_check": "correct",
+        "corrected_outcome": None, "corrected_outcome_computation": None,
+        "corrected_outcome_robustness": None, "corrected_doi_o": None,
+        "corrected_type": "reproduction" if record_type == "replication" else "replication",
+        "notes": "", **answer,
+    }
+    record = {**SAMPLE_RECORD, "type": record_type, "outcome": "mixed"}
+    with patch("llm_validator._call_gemini", return_value=json.dumps(response)):
+        return run_llm_validation(record, context="sanity_check")
+
+
+@pytest.mark.parametrize("record_type", ["replication", "reproduction"])
+def test_an_outcome_called_correct_after_a_type_change_becomes_uncertain(record_type):
+    result = _type_change_result(record_type)
+    assert result["outcome_check"] == "uncertain"
+    assert "outcome set to uncertain" in result["notes"]
+
+
+def test_the_flag_survives_verbose_notes_on_a_type_change():
+    result = _type_change_result("replication", notes="x" * 400)
+    assert len(result["notes"]) <= 200
+    assert result["notes"].endswith("outcome set to uncertain.")
+
+
+def test_a_type_change_to_reproduction_is_answered_on_the_axes():
+    result = _type_change_result(
+        "replication", outcome_check="incorrect", corrected_outcome="mixed",
+        corrected_outcome_computation="computational issues",
+        corrected_outcome_robustness="robustness challenges")
+    assert result["outcome_check"] == "incorrect"
+    assert result["corrected_outcome"] is None          # no replication label on a reproduction
+    assert result["corrected_outcome_computation"] == "computational issues"
+    assert result["corrected_outcome_robustness"] == "robustness challenges"
+
+
+def test_a_type_change_to_replication_is_answered_with_a_replication_category():
+    result = _type_change_result(
+        "reproduction", outcome_check="incorrect", corrected_outcome="failed",
+        corrected_outcome_computation="computational issues")
+    assert result["outcome_check"] == "incorrect"
+    assert result["corrected_outcome"] == "failed"
+    assert "corrected_outcome_computation" not in result
+
+
+def test_an_unchanged_type_keeps_a_correct_outcome():
+    result = _type_change_result("replication", type_check="correct", corrected_type=None)
+    assert result["outcome_check"] == "correct"
+    assert result["notes"] == ""
+
+
+@pytest.mark.parametrize("record_type, other_values", [
+    ("replication", ['"computational issues"', '"robustness challenges"']),
+    ("reproduction", ['"mixed"', '"successful"']),
+])
+def test_the_prompt_defines_both_types_and_offers_the_other_types_values(record_type, other_values):
+    from llm_validator import run_llm_validation
+    captured = {}
+
+    def fake_call(prompt, _record_type):
+        captured["prompt"] = prompt
+        return json.dumps({"type_check": "correct", "original_check": "correct",
+                           "outcome_check": "correct", "corrected_type": None, "notes": ""})
+
+    with patch("llm_validator._call_gemini", side_effect=fake_call):
+        run_llm_validation({**SAMPLE_RECORD, "type": record_type}, context="sanity_check")
+    prompt = captured["prompt"]
+    assert "repeats the original study with new data" in prompt
+    assert "re-analyses the original study's data" in prompt
+    other = prompt[prompt.index("--- IF THE TYPE IS WRONG"):prompt.index("--- YOUR TASK")]
+    for value in other_values:
+        assert value in other
+
+
+@pytest.mark.parametrize("record_type", ["replication", "reproduction"])
+def test_the_response_schema_offers_both_outcome_shapes(record_type):
+    from llm_validator import _response_schema
+    schema = _response_schema(record_type)
+    for key in ("corrected_outcome", "corrected_outcome_computation", "corrected_outcome_robustness"):
+        assert key in schema["properties"] and key in schema["required"]
+    assert "mixed" in schema["properties"]["corrected_outcome"]["enum"]
+    assert "computational issues" in schema["properties"]["corrected_outcome_computation"]["enum"]

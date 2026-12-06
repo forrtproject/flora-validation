@@ -875,3 +875,35 @@ def test_a_reject_or_an_added_original_takes_no_drafted_originals(admin_api, loc
     assert response.status_code == 409, response.text
     assert response.json()["detail"]["code"] == "extra_original_on_child"
     assert _children(local_database, child) == 0
+
+
+def test_an_emptied_quote_box_removes_the_quote_and_its_source(admin_api, local_database):
+    """10.1111/ecin.13242: emptying the box used to keep the quote and its "Abstract".
+    Removed, it is '' in final_outcome_quote (so it stays removed) and NULL where it is
+    published, with no source and nobody's stamp, and the decision log records it."""
+    client, _ = admin_api
+    with local_database, _cursor(local_database) as cur:
+        record_id = _pending_entry(cur, outcome_quote="We found no effect.",
+                                   out_quote_source="abstract", out_quote_source_by="luke")
+    response = _resolve(client, record_id, corrected_outcome_quote="", out_quote_source="abstract")
+    assert response.status_code == 200, response.text
+
+    row = _row(local_database, "unvalidated", record_id)
+    assert (row["final_outcome_quote"], row["final_out_quote_source"], row["out_quote_source_by"]) \
+        == ("", None, None)
+    published = _row(local_database, "validated", record_id)
+    assert (published["outcome_quote"], published["out_quote_source"], published["out_quote_source_by"]) \
+        == (None, None, None)
+    changes = _one(local_database, "SELECT changes FROM admin_decisions WHERE record_id = %s",
+                   record_id)["changes"]
+    assert changes["outcome_quote"] == ["We found no effect.", None]
+    assert changes["outcome_quote_source"] == ["abstract", None]
+
+
+def test_a_quote_left_alone_is_kept(admin_api, local_database):
+    client, _ = admin_api
+    with local_database, _cursor(local_database) as cur:
+        record_id = _pending_entry(cur, outcome_quote="We found no effect.", out_quote_source="abstract")
+    assert _resolve(client, record_id, corrected_outcome_quote="We found no effect.").status_code == 200
+    published = _row(local_database, "validated", record_id)
+    assert (published["outcome_quote"], published["out_quote_source"]) == ("We found no effect.", "abstract")

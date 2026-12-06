@@ -22,6 +22,10 @@ independent guards, so the model can no longer invent an off-schema label
   1. the prompt lists the real categories with one-line definitions,
   2. Gemini's response_schema constrains the field to that enum structurally,
   3. _coerce_outcome re-validates server-side regardless of what came back.
+
+A model that changes the type is shown the other type's outcome values too and
+answers the outcome in the corrected type's terms. An outcome it still calls
+"correct" after calling the type wrong becomes "uncertain" (see _parse_response).
 """
 import json
 import os
@@ -99,6 +103,8 @@ _OUTCOME_SYNONYMS = {
 
 _CHECK_VALUES = {"correct", "incorrect", "uncertain"}
 
+_TYPE_CHANGE_FLAG = "Type judged wrong, so the extracted outcome can't be correct: outcome set to uncertain."
+
 
 def _outcome_vocab(record_type: str) -> dict:
     """{label: description} for the categories that apply to *record_type*.
@@ -132,6 +138,7 @@ _AXES = (
     ("outcome_robustness", "robustness", OUTCOME_ROBUSTNESS_VALUES,
      "whether the original conclusion held up under alternative specifications or robustness checks"),
 )
+_AXIS_KEYS = ("corrected_outcome_computation", "corrected_outcome_robustness")
 
 
 def _is_repro(record_type: str) -> bool:
@@ -152,31 +159,65 @@ def _extracted_outcome_block(record: dict, record_type: str) -> str:
     return "\n".join(lines)
 
 
-def _vocab_section(record_type: str) -> str:
+def _vocab_values(record_type: str) -> str:
+    """The outcome values for *record_type*, without instructions."""
     if not _is_repro(record_type):
-        return (f'--- VALID OUTCOME CATEGORIES (for type "{record_type}") ---\n'
-                f"{_vocab_block(record_type)}\n"
-                "If outcome_check is \"incorrect\", corrected_outcome MUST be exactly one of the\n"
-                "category strings above — never invent a new label.")
-    blocks = ["--- VALID VALUES FOR EACH REPRODUCTION AXIS ---",
-              "The two axes are INDEPENDENT. Judge each on its own evidence; a paper can fail",
+        return _vocab_block(record_type)
+    blocks = ["The two axes are INDEPENDENT. Judge each on its own evidence; a paper can fail",
               "one and pass the other. Do not let one axis influence the other."]
     for field, label, values, desc in _AXES:
         blocks.append(f"\n{field} — {desc}:")
         blocks += [f'- "{v}"' for v in sorted(values)]
-    blocks.append('\nIf outcome_check is "incorrect", set the axis you believe is wrong to exactly'
-                  "\none of its strings above and leave the other null. Never invent a value.")
     return "\n".join(blocks)
+
+
+def _vocab_section(record_type: str) -> str:
+    if not _is_repro(record_type):
+        return (f'--- VALID OUTCOME CATEGORIES (for type "{record_type}") ---\n'
+                f"{_vocab_values(record_type)}\n"
+                "If outcome_check is \"incorrect\", corrected_outcome MUST be exactly one of the\n"
+                "category strings above — never invent a new label.")
+    return ("--- VALID VALUES FOR EACH REPRODUCTION AXIS ---\n"
+            f"{_vocab_values(record_type)}\n"
+            '\nIf outcome_check is "incorrect", set the axis you believe is wrong to exactly'
+            "\none of its strings above and leave the other null. Never invent a value.")
+
+
+def _other_type(record_type: str) -> str:
+    return "replication" if _is_repro(record_type) else "reproduction"
+
+
+def _type_change_section(record_type: str) -> str:
+    """The other type's outcome values, for a model that changes the type.
+
+    The extracted outcome was coded for the stored type, so it cannot be right for
+    the other one: a replication's "mixed" is no point on the reproduction grid. With
+    only the stored type's values in front of it, a model that changed the type had
+    no way to say what the outcome should be, and called the old one "correct"
+    (10.1111/ecin.13242: reproduction, with the replication outcome "mixed")."""
+    other = _other_type(record_type)
+    fill = ("fill BOTH corrected_outcome_computation and corrected_outcome_robustness from\n"
+            "the axis values below" if _is_repro(other)
+            else "fill corrected_outcome with one of the replication categories below")
+    return (f'--- IF THE TYPE IS WRONG: OUTCOME VALUES FOR TYPE "{other}" ---\n'
+            f'The extracted outcome above was coded for type "{record_type}". If type_check is\n'
+            '"incorrect", that outcome cannot be correct for the corrected type: set outcome_check\n'
+            f'to "incorrect" and {fill}, or set it to "uncertain" if the abstract does not say.\n'
+            f"{_vocab_values(other)}")
 
 
 def _task_outcome_keys(record_type: str) -> str:
     if not _is_repro(record_type):
-        return ('- "corrected_outcome": if outcome_check is "incorrect", the correct category '
-                "from the list above, else null")
+        return ('- "corrected_outcome": if outcome_check is "incorrect" and the type is right, the '
+                "correct category from the list above, else null\n"
+                '- "corrected_outcome_computation", "corrected_outcome_robustness": only if you set '
+                'corrected_type to "reproduction", that paper\'s value on each axis, else null')
     return ('- "corrected_outcome_computation": the correct computational value if that axis is '
             "wrong, else null\n"
             '- "corrected_outcome_robustness": the correct robustness value if that axis is '
-            "wrong, else null")
+            "wrong, else null\n"
+            '- "corrected_outcome": only if you set corrected_type to "replication", the correct '
+            "replication category, else null")
 
 
 _PROMPT_TEMPLATE = """You are a research quality checker for a database of replication studies.
@@ -185,6 +226,11 @@ Given the following replication paper data, check whether the extracted metadata
 Answer ONLY based on the abstract and provided metadata — do not use external knowledge.
 If the abstract does not give you enough information to confidently judge a field, answer
 "uncertain" for that field rather than guessing "correct" or "incorrect".
+
+--- TYPES ---
+- "replication": the paper repeats the original study with new data. Its outcome is one category.
+- "reproduction": the paper re-analyses the original study's data. Its outcome is two
+  independent axes, computational and robustness, never a replication category such as "mixed".
 
 --- REPLICATION PAPER ---
 Abstract: {abstract_r}
@@ -198,6 +244,8 @@ Original study year: {year_o}
 {extracted_outcome}
 
 {vocab_section}
+
+{type_change_section}
 
 --- YOUR TASK ---
 Return a JSON object with exactly these keys:
@@ -226,16 +274,17 @@ def _response_schema(record_type: str) -> dict:
         "corrected_type":    {"type": "STRING", "enum": ["replication", "reproduction"], "nullable": True},
         "notes":             {"type": "STRING"},
     }
-    # Reproductions correct an axis, not a compound label. Enumerating each axis
-    # separately is what stops the model returning a value from the wrong one.
-    if _is_repro(record_type):
-        outcome_keys = ["corrected_outcome_computation", "corrected_outcome_robustness"]
-        for (field, _label, values, _desc), key in zip(_AXES, outcome_keys):
-            props[key] = {"type": "STRING", "enum": sorted(values), "nullable": True}
-    else:
-        outcome_keys = ["corrected_outcome"]
-        props["corrected_outcome"] = {
-            "type": "STRING", "enum": list(_outcome_vocab(record_type).keys()), "nullable": True}
+    # Both outcome shapes, whatever the stored type: a model that changes the type
+    # must be able to give the outcome in the corrected type's terms. Reproductions
+    # correct an axis, not a compound label, and enumerating each axis separately
+    # is what stops the model returning a value from the wrong one.
+    for (_field, _label, values, _desc), key in zip(_AXES, _AXIS_KEYS):
+        props[key] = {"type": "STRING", "enum": sorted(values), "nullable": True}
+    props["corrected_outcome"] = {
+        "type": "STRING", "enum": list(_outcome_vocab("replication").keys()), "nullable": True}
+    # The stored type's shape first, the one the model answers in unless it changes the type.
+    outcome_keys = ([*_AXIS_KEYS, "corrected_outcome"] if _is_repro(record_type)
+                    else ["corrected_outcome", *_AXIS_KEYS])
     return {
         "type": "OBJECT",
         "properties": props,
@@ -303,11 +352,11 @@ def _notes_with_flags(raw_notes: str, flags: list) -> str:
     return (raw_notes[:budget].rstrip() + " " + suffix).strip()[:200]
 
 
-def _parse_reproduction(parsed: dict, outcome_check: str) -> dict:
-    """Two independent axes, each validated against its own vocabulary."""
-    keys = ("corrected_outcome_computation", "corrected_outcome_robustness")
+def _parse_reproduction(parsed: dict, outcome_check: str) -> tuple[dict, str, list]:
+    """Two independent axes, each validated against its own vocabulary.
+    Returns (outcome fields, outcome_check, note flags)."""
     values, flags = {}, []
-    for (field, _label, allowed, _desc), key in zip(_AXES, keys):
+    for (field, _label, allowed, _desc), key in zip(_AXES, _AXIS_KEYS):
         coerced, flag = _coerce_axis(parsed.get(key), allowed, AXIS_VALUE_ALIASES.get(field, {}))
         values[key] = coerced
         if flag:
@@ -315,25 +364,22 @@ def _parse_reproduction(parsed: dict, outcome_check: str) -> dict:
     # A confident "incorrect" the model could not back with a valid value on either
     # axis is not trustworthy — surface it as uncertain rather than a rejection with
     # no usable correction, matching the replication path.
-    suggested_anything = any(parsed.get(k) for k in keys)
+    suggested_anything = any(parsed.get(k) for k in _AXIS_KEYS)
     if outcome_check == "incorrect" and suggested_anything and not any(values.values()):
         outcome_check = "uncertain"
+    # No compound label: the axes ARE the judgement.
+    return {"corrected_outcome": None, **values}, outcome_check, flags
 
-    corrected_type = parsed.get("corrected_type")
-    if corrected_type not in ("replication", "reproduction"):
-        corrected_type = None
 
-    return {
-        "type_check": _coerce_check(parsed.get("type_check")),
-        "original_check": _coerce_check(parsed.get("original_check")),
-        "outcome_check": outcome_check,
-        # No compound label: the axes ARE the judgement.
-        "corrected_outcome": None,
-        **values,
-        "corrected_doi_o": parsed.get("corrected_doi_o") or None,
-        "corrected_type": corrected_type,
-        "notes": _notes_with_flags(str(parsed.get("notes") or ""), flags),
-    }
+def _parse_replication(parsed: dict, outcome_check: str) -> tuple[dict, str, list]:
+    """One category from the replication vocabulary.
+    Returns (outcome fields, outcome_check, note flags)."""
+    corrected_outcome, flag = _coerce_outcome(parsed.get("corrected_outcome"), "replication")
+    # An unrecognized suggestion means the check itself isn't trustworthy either —
+    # surface it as uncertain rather than a confident "incorrect" with no valid fix.
+    if outcome_check == "incorrect" and parsed.get("corrected_outcome") and corrected_outcome is None:
+        outcome_check = "uncertain"
+    return {"corrected_outcome": corrected_outcome}, outcome_check, [flag] if flag else []
 
 
 def _coerce_axis(raw, allowed: frozenset, aliases: dict) -> tuple[str | None, str | None]:
@@ -360,38 +406,33 @@ def _parse_response(text: str, record_type: str) -> dict:
     text = re.sub(r"\s*```$", "", text)
     parsed = json.loads(text)
 
-    outcome_check = _coerce_check(parsed.get("outcome_check"))
-    if _is_repro(record_type):
-        return _parse_reproduction(parsed, outcome_check)
-    corrected_outcome, outcome_note = _coerce_outcome(parsed.get("corrected_outcome"), record_type)
-    # An unrecognized suggestion means the check itself isn't trustworthy either —
-    # surface it as uncertain rather than a confident "incorrect" with no valid fix.
-    if outcome_check == "incorrect" and parsed.get("corrected_outcome") and corrected_outcome is None:
-        outcome_check = "uncertain"
-
-    # Reserve room for outcome_note BEFORE truncating the model's own reasoning:
-    # slicing notes to 200 first and only then appending would silently drop the
-    # flag whenever the model's own notes were already verbose — exactly the
-    # "off-schema suggestion vanishes with no trace" failure this exists to avoid.
-    raw_notes = str(parsed.get("notes") or "").strip()
-    if outcome_note:
-        budget = max(200 - len(outcome_note) - 1, 0)
-        notes = (raw_notes[:budget].rstrip() + " " + outcome_note).strip()[:200]
-    else:
-        notes = raw_notes[:200]
-
+    type_check = _coerce_check(parsed.get("type_check"))
     corrected_type = parsed.get("corrected_type")
     if corrected_type not in ("replication", "reproduction"):
         corrected_type = None
+    # A model that changes the type answers the outcome in the corrected type's
+    # terms: the extracted outcome was coded for the other type.
+    judged_type = corrected_type if type_check == "incorrect" and corrected_type else record_type
+    parse = _parse_reproduction if _is_repro(judged_type) else _parse_replication
+    outcome_fields, outcome_check, flags = parse(parsed, _coerce_check(parsed.get("outcome_check")))
+    # An outcome coded for a type the model itself calls wrong cannot be "correct":
+    # a replication's "mixed" kept on a reproduction is an invalid entry
+    # (10.1111/ecin.13242). Uncertain, not incorrect: the model contradicted itself,
+    # so this answer must not be able to win a tiebreak either way.
+    if type_check == "incorrect" and outcome_check == "correct":
+        outcome_check = "uncertain"
+        flags.append(_TYPE_CHANGE_FLAG)
 
     return {
-        "type_check": _coerce_check(parsed.get("type_check")),
+        "type_check": type_check,
         "original_check": _coerce_check(parsed.get("original_check")),
         "outcome_check": outcome_check,
-        "corrected_outcome": corrected_outcome,
+        **outcome_fields,
         "corrected_doi_o": parsed.get("corrected_doi_o") or None,
         "corrected_type": corrected_type,
-        "notes": notes,
+        # Room for the flags is reserved before the model's own notes are cut, so a
+        # flag never vanishes behind verbose reasoning (see _notes_with_flags).
+        "notes": _notes_with_flags(str(parsed.get("notes") or ""), flags),
     }
 
 
@@ -429,6 +470,7 @@ def run_llm_validation(record: dict, context: str) -> dict:
         # their own evidence, and are asked to judge each independently.
         extracted_outcome=_extracted_outcome_block(record, record_type),
         vocab_section=_vocab_section(record_type),
+        type_change_section=_type_change_section(record_type),
         task_outcome_keys=_task_outcome_keys(record_type),
     )
 

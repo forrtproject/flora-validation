@@ -266,6 +266,7 @@ def approval_values(rec: dict) -> dict:
                 or outcome == "not_a_replication":
             raise ValueError("Resolve a valid replication outcome before approval")
     final_doi_o = rec.get("final_doi_o")
+    quote_removed = rec.get("final_outcome_quote") == ""
     return {
         "type": approved_type,
         "outcome": outcome,
@@ -276,8 +277,11 @@ def approval_values(rec: dict) -> dict:
         # A deliberately blank original DOI (books, chapters) stays blank.
         "doi_o": final_doi_o if final_doi_o is not None else rec.get("doi_o"),
         "title_o": rec.get("final_title_o") or rec.get("title_o"),
-        "outcome_quote": rec.get("final_outcome_quote") or rec.get("outcome_quote"),
-        "out_quote_source": rec.get("final_out_quote_source") or rec.get("out_quote_source"),
+        # '' is a quote an admin removed (admin_resolve): it stays removed, and a
+        # removed quote has no source. NULL means no decision, so the extracted one.
+        "outcome_quote": None if quote_removed else (rec.get("final_outcome_quote") or rec.get("outcome_quote")),
+        "out_quote_source": None if quote_removed else (
+            rec.get("final_out_quote_source") or rec.get("out_quote_source")),
         "doi_r_published": rec.get("doi_r_published"),
     }
 

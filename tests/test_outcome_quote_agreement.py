@@ -228,9 +228,10 @@ def test_an_assignment_shows_the_earlier_decision_not_the_extracted_value():
     shown = flora._effective_record(_DECIDED)
     assert shown["outcome"] == "successful"
     assert shown["type"] == "replication"          # a blank decision falls back
-    # So does a blank decided quote, as assignment_judge's storage always has:
-    # showing it blank while "Looks right" stored the extracted one was a mismatch.
-    assert shown["outcome_quote"] == "Extracted."
+    # A blank decided quote does not: '' is a quote an admin removed (admin_resolve),
+    # and assignment_judge stores what is shown, so "Looks right" keeps it removed.
+    assert shown["outcome_quote"] == ""
+    assert flora._effective_record({**_DECIDED, "final_outcome_quote": None})["outcome_quote"] == "Extracted."
     assert not any(key.startswith("final_") for key in shown)
 
 
@@ -243,12 +244,14 @@ def test_an_assignment_shows_the_earlier_decision_not_the_extracted_value():
     ("doi_o", "final_doi_o", "", ""),                             # a cleared DOI stays cleared
     ("doi_o", "final_doi_o", None, "10.1/extracted"),
     ("outcome_robustness_quote", "final_robustness_quote", "", ""),  # an emptied axis quote too
+    ("outcome_quote", "final_outcome_quote", "", ""),             # a removed outcome quote too
+    ("outcome_quote", "final_outcome_quote", None, "Extracted quote."),
 ])
 def test_every_value_an_assignment_stores_is_the_one_it_showed(field, final, decided, expected):
     rec = {"title_r": "Extracted title", "url_r": "https://example.org/r",
            "abstract_r": "Extracted abstract.", "title_o": "Extracted original",
            "doi_o": "10.1/extracted", "outcome_robustness_quote": "Extracted axis quote.",
-           final: decided}
+           "outcome_quote": "Extracted quote.", final: decided}
     assert flora._effective_record(rec)[field] == expected
 
 
@@ -1022,3 +1025,17 @@ def test_other_views_no_longer_call_cant_tell_a_correction():
     assert '"the outcome is unclear"' in summary and "was_unsure_outcome" in summary
     detail = _js_function("function _detailCheckRow(label, extracted, checkVal, corrected, unsure = false)")
     assert "? Couldn't tell" in detail
+
+
+def test_the_decision_log_sees_a_removed_quote_and_its_source_go():
+    """A removed quote is '' (admin_resolve). The log compares published values, and
+    reading '' as "fall back to the extracted quote" would record no change at all."""
+    before = {"outcome_quote": "Extracted.", "out_quote_source": "abstract",
+              "final_outcome_quote": None, "final_out_quote_source": None}
+    after = {**before, "final_outcome_quote": ""}
+    for final, raw, old in (("final_outcome_quote", "outcome_quote", "Extracted."),
+                            ("final_out_quote_source", "out_quote_source", "abstract")):
+        assert flora._published(before, final, raw) == old
+        assert flora._published(after, final, raw) is None
+    # Any other blank decision still falls back, as before.
+    assert flora._published({"title_r": "Extracted", "final_title_r": ""}, "final_title_r", "title_r") == "Extracted"

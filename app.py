@@ -651,7 +651,8 @@ def _coded_originals(cur, doi_r, record_id) -> tuple[list[dict], int]:
 _EFFECTIVE_FIELDS = (
     ("type", "final_type", "value"),
     ("outcome", "final_outcome", "value"),
-    ("outcome_quote", "final_outcome_quote", "value"),
+    # A quote an admin removed is '' (admin_resolve), and stays removed.
+    ("outcome_quote", "final_outcome_quote", "set"),
     ("outcome_computation", "final_outcome_computation", "set"),
     ("outcome_computational_quote", "final_computational_quote", "set"),
     ("out_quote_computational_source", "final_computational_source", "set"),
@@ -3700,6 +3701,10 @@ def _published(row: dict, final: str | None, raw: str):
     value = row.get(final)
     if final == "final_doi_o":
         return value if value is not None else row.get(raw)
+    # A removed outcome quote is '' (admin_resolve): nothing is published, nor a source
+    # for it, so the log shows the removal instead of the extracted quote under it.
+    if final in ("final_outcome_quote", "final_out_quote_source") and row.get("final_outcome_quote") == "":
+        return None
     return value or row.get(raw)
 
 
@@ -6053,8 +6058,9 @@ def admin_approve(record_id: str, admin: dict = Depends(current_admin)):
                 _wid.get("oa_work_id_o"), _wid.get("oa_work_id_r"),
                 approved_type,
                 approved_outcome,
-                rec.get("final_outcome_quote") or rec["outcome_quote"],
-                rec.get("final_out_quote_source") or rec.get("out_quote_source"),
+                # approval_values keeps a quote an admin removed removed.
+                approved["outcome_quote"],
+                approved["out_quote_source"],
                 # Reproduction axes: consensus value if one was reached, else what the
                 # extractor coded. Approving must not blank a coded axis.
                 approved_computation,
@@ -6676,7 +6682,19 @@ def admin_resolve(record_id: str, req: AdminResolveRequest, admin: dict = Depend
             final_computational_source = None
             final_robustness_quote = None
             final_robustness_source = None
-        final_outcome_q = req.corrected_outcome_quote if req.corrected_outcome_quote else (rec.get("final_outcome_quote") or rec["outcome_quote"])
+        # None keeps the stored quote; '' is the admin emptying the box, which removes
+        # the quote and so its source (below). Before, '' also kept the stored quote,
+        # so an admin could not take a replication's quote off an entry they had
+        # turned into a reproduction (10.1111/ecin.13242). A removed quote is stored
+        # as '' in final_outcome_quote, as a cleared final_doi_o is, so that it stays
+        # removed instead of the extracted quote showing through; validated gets NULL.
+        stored_q = rec.get("final_outcome_quote")
+        if stored_q is None:
+            stored_q = rec["outcome_quote"]
+        final_outcome_q = req.corrected_outcome_quote if req.corrected_outcome_quote is not None else stored_q
+        quote_removed = final_outcome_q is not None and not final_outcome_q.strip()
+        if quote_removed:
+            final_outcome_q = None
         final_title_r    = corrected_title_r if corrected_title_r else rec.get("final_title_r") or rec["title_r"]
         final_doi_r      = req.corrected_doi_r      if req.corrected_doi_r      else rec.get("final_doi_r")      or rec["doi_r"]
         final_url_r      = req.corrected_url_r      if req.corrected_url_r      else rec.get("final_url_r")      or rec["url_r"]
@@ -6694,7 +6712,8 @@ def admin_resolve(record_id: str, req: AdminResolveRequest, admin: dict = Depend
         # when it spans them. Restricting this to the two computed values meant a
         # granular stored value matched no option in the admin form, so opening and
         # saving a record silently replaced it with an auto-detected guess.
-        final_src, final_src_by = admin_quote_source(
+        # A removed quote leaves no quote to place, so no source and no one's stamp.
+        final_src, final_src_by = (None, None) if quote_removed else admin_quote_source(
             req.out_quote_source, rec, final_outcome_q, final_abstract_r, admin_handle)
 
         # Admin confirmed this is not a replication → reject it, never insert into FLoRA
@@ -6757,7 +6776,8 @@ def admin_resolve(record_id: str, req: AdminResolveRequest, admin: dict = Depend
                 updated_at          = NOW()
             WHERE record_id = %s
             """,
-            (admin_handle, req.admin_notes, final_type, final_doi_o, final_title_o, final_outcome, final_outcome_q, final_title_r, final_doi_r, final_url_r, final_abstract_r, final_src, final_src_by, final_doi_r_pub, final_alt_ids, was_rejected,
+            (admin_handle, req.admin_notes, final_type, final_doi_o, final_title_o, final_outcome,
+             "" if quote_removed else final_outcome_q, final_title_r, final_doi_r, final_url_r, final_abstract_r, final_src, final_src_by, final_doi_r_pub, final_alt_ids, was_rejected,
              final_computation, final_computational_quote, final_computational_source,
              final_robustness, final_robustness_quote, final_robustness_source,
              record_id),
