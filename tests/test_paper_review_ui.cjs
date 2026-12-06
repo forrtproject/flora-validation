@@ -202,6 +202,113 @@ const PAIR = {
     assert.equal(await page.evaluate(() => localStorage.getItem(_PAPER_DRAFT_KEY("10.1234/paper"))), null);
     judged.length = 0;
 
+    // Where a check's edited quote is from, asked as on the one-record screen. The
+    // textarea stays open here, so the picker follows the words as they are typed.
+    const ADDED = " It did not hold up.", ELSEWHERE = QUOTE_B + ADDED;
+    const quoteBox = shared.locator("textarea");
+    const srcRow = shared.locator(".outcome-quote-source-row");
+    const srcSel = shared.locator('[data-pr-input="source"]');
+    const srcLabel = () => srcSel.evaluate(s => s.selectedOptions[0].textContent);
+    const sentNow = () => page.evaluate(() => Object.fromEntries(_prLive().map(o =>
+      [o.record_id, _buildJudgePayload({ ...state.paperReview.pair, ...o }, _prJudgementFor(o, false))])));
+    await show(PAIR);
+    await answerType();
+    await allCorrect();
+    await answerChecks();
+    await shared.locator('[data-pr="out"][data-v="better"]').click();
+    assert.equal(await srcRow.isVisible(), false, "no picker for the quote as extracted");
+    await quoteBox.fill("");
+    assert.equal(await srcRow.isVisible(), false, "nor for no quote");
+    await quoteBox.pressSequentially(QUOTE_B);
+    assert.equal(await srcRow.isVisible(), true, "an edited quote asks where it is from");
+    assert.equal(await srcLabel(), "Abstract (suggested)");
+    await quoteBox.pressSequentially(ADDED);
+    assert.equal(await srcLabel(), "Full text (suggested)", "the suggestion follows the typing");
+    for (let i = 0; i < ADDED.length; i++) await quoteBox.press("Backspace");
+    assert.equal(await srcLabel(), "Abstract (suggested)");
+    await quoteBox.pressSequentially(ADDED);
+    assert.equal(await quoteBox.evaluate(el => el === document.activeElement), true, "typing keeps the textarea's focus");
+    assert.equal(await quoteBox.inputValue(), ELSEWHERE);
+    let sent = await sentNow();
+    assert.equal(sent.a.corrected_out_quote_source, null, "an untouched suggestion claims nothing");
+    assert.equal(sent.a.additional_checks.quote_not_in_abstract, true);
+
+    // A pick holds for every original in the shared check, and the abstract check
+    // leaves a quote its validator placed outside the abstract alone.
+    await srcSel.selectOption("discussion");
+    assert.equal(await srcLabel(), "Discussion");
+    assert.equal(await quoteBox.inputValue(), ELSEWHERE, "picking leaves the text as typed");
+    sent = await sentNow();
+    for (const id of "ab") {
+      assert.equal(sent[id].corrected_outcome_quote, ELSEWHERE);
+      assert.equal(sent[id].corrected_out_quote_source, "discussion");
+      assert.equal(sent[id].additional_checks?.quote_not_in_abstract, undefined);
+    }
+    assert.equal(sent.c.corrected_out_quote_source, null);
+    await srcSel.selectOption("full_text");
+    assert.equal((await sentNow()).a.corrected_out_quote_source, null, "picking the suggestion is leaving it");
+    assert.equal(await srcLabel(), "Full text (suggested)");
+
+    // Reverting the text, or emptying it, takes the source with it.
+    await srcSel.selectOption("discussion");
+    await quoteBox.fill(QUOTE_A);
+    assert.equal(await srcRow.isVisible(), false);
+    assert.equal((await sentNow()).a.corrected_out_quote_source, null);
+    await quoteBox.fill(ELSEWHERE);
+    assert.equal(await srcLabel(), "Full text (suggested)", "the old pick does not come back");
+    await srcSel.selectOption("discussion");
+    await quoteBox.fill("");
+    assert.equal(await srcRow.isVisible(), false);
+    await quoteBox.fill(ELSEWHERE);
+    assert.equal(await srcLabel(), "Full text (suggested)");
+
+    // Switching between better and wrong keeps the pick, as it keeps the quote, and a
+    // full redraw draws it from the answers. Clearing the answer drops both.
+    await srcSel.selectOption("discussion");
+    await shared.locator('[data-pr="out"][data-v="wrong"]').click();
+    assert.equal(await srcSel.inputValue(), "discussion");
+    assert.equal(await quoteBox.inputValue(), ELSEWHERE);
+    await shared.locator('[data-pr="out"][data-v="better"]').click();
+    assert.equal(await srcSel.inputValue(), "discussion");
+    await shared.locator('[data-pr="out"][data-v="better"]').click();
+    await shared.locator('[data-pr="out"][data-v="better"]').click();
+    assert.equal(await srcRow.isVisible(), false);
+    await quoteBox.fill(ELSEWHERE);
+    assert.equal(await srcLabel(), "Full text (suggested)");
+
+    // A saved abstract redraws the suggestion against itself.
+    await page.locator("#edit-abstract-btn").click();
+    await page.locator("#abstract-edit").fill(`Abstract. ${ELSEWHERE}`);
+    await page.locator("#edit-abstract-btn").click();
+    assert.equal(await srcLabel(), "Abstract (suggested)");
+    await page.locator("#edit-abstract-btn").click();
+    await page.locator("#abstract-edit").fill(PAIR.abstract_r);
+    await page.locator("#edit-abstract-btn").click();
+    assert.equal(await srcLabel(), "Full text (suggested)");
+
+    // A restored draft shows the pick, and Enter in the picker settles it, not the paper.
+    await srcSel.selectOption("discussion");
+    await page.evaluate(() => { _prSaveDraft(); state.paperReview = null; });
+    await page.evaluate(p => { _pairBuffer = []; _showActivePair({ ...p }); }, PAIR);
+    await page.locator("#pr-foot").waitFor();
+    assert.equal(await srcRow.isVisible(), true);
+    assert.equal(await srcSel.inputValue(), "discussion");
+    assert.match(await footer(), /Ready: 5 judgements/);
+    await page.evaluate(() => { _pairShownAt = 0; });
+    await srcSel.press("Enter");
+    await page.evaluate(() => new Promise(r => setTimeout(r, 300)));
+    assert.equal(judged.length, 0);
+    assert.equal(await page.evaluate(() => !!state.paperReview), true);
+    await submit();
+    const placed = Object.fromEntries(judged.map(j => [j.record_id, j]));
+    for (const id of "ab") {
+      assert.equal(placed[id].corrected_outcome_quote, ELSEWHERE);
+      assert.equal(placed[id].corrected_out_quote_source, "discussion");
+      assert.equal(placed[id].additional_checks?.quote_not_in_abstract, undefined);
+    }
+    for (const id of "cde") assert.equal(placed[id].corrected_out_quote_source, null);
+    judged.length = 0;
+
     // Not either type answers for the whole paper.
     await show(PAIR);
     await pr('[data-pr="type"][data-v="not_validation"]').click();
@@ -455,6 +562,21 @@ const PAIR = {
     await page.locator("#pr-body .pr-draft").waitFor();
     assert.equal(await orig("s", "correct").evaluate(el => el.classList.contains("sel")), true);
     assert.equal(await pr('[data-pr-input="draft"][data-field="doi_or_url"]').count(), 1);
+
+    // An edited quote carried over brings where it is from.
+    await show(one);
+    await page.locator('#gate-1 [data-type="replication"]').click();
+    await page.locator('[data-original="correct"]').click();
+    await page.locator("[data-quote-fix]").click();
+    await page.locator("#outcome-quote-edit").fill(ELSEWHERE);
+    await page.locator("#edit-quote-btn").click();
+    await page.locator("#outcome-quote-source").selectOption("discussion");
+    await page.locator("#pr-add-another").click();
+    await page.locator("#pr-body .pr-draft").waitFor();
+    const carriedCheck = pr(".pr-check").first();
+    assert.equal(await carriedCheck.locator("textarea").inputValue(), ELSEWHERE);
+    assert.equal(await carriedCheck.locator('[data-pr-input="source"]').inputValue(), "discussion");
+    assert.equal(await page.evaluate(() => _prJudgementFor(_prLive()[0], false).edited_out_quote_source), "discussion");
     await page.unroute("**/api/paper-review/claim");
 
     // ── Admin: the paper panel and the removal banner.
@@ -825,7 +947,7 @@ const PAIR = {
     judgeHeld = null;
 
     assert.deepEqual(errors, []);
-    console.log("Paper review checks passed: table, merging, wrong paper, replacement, drafts, submit, neither, reproduction, fallback, one-record screen, add another, admin panel, skip, assignments, mode switch, discard.");
+    console.log("Paper review checks passed: table, merging, wrong paper, replacement, drafts, submit, an edited quote's source, neither, reproduction, fallback, one-record screen, add another, admin panel, skip, assignments, mode switch, discard.");
   } catch (error) {
     console.error(String(error).slice(0, 1200));
     console.error("page errors:", errors);

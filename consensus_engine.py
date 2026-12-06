@@ -463,7 +463,8 @@ def _resolve_quote_source(record: dict, suggested_quotes: list, abstract: str | 
     return record.get("out_quote_source")
 
 
-def _resolve_axes(record: dict, winner: dict, other: dict | None) -> dict:
+def _resolve_axes(record: dict, winner: dict, other: dict | None,
+                  abstract: str | None = None) -> dict:
     """Resolve each reproduction axis independently.
 
     The axes are independent by definition — a reproduction can fail
@@ -472,10 +473,15 @@ def _resolve_axes(record: dict, winner: dict, other: dict | None) -> dict:
     other. Each falls back to the extractor's value on its own.
 
     Quotes follow the same longest-wins rule as the replication outcome quote:
-    extra context is not a disagreement. Each selected quote keeps the source from
-    that same submission because these quotes legitimately come from named full-text
-    sections (results, discussion, etc.).
+    extra context is not a disagreement. Each selected quote keeps the source its
+    validator gave it, since these quotes legitimately come from named full-text
+    sections (results, discussion, etc.). One given none left the suggestion, so
+    it is detected against `abstract`, as the replication quote's is: callers pass
+    the abstract being published, and it defaults to the record's. The other
+    validator's source is never borrowed.
     """
+    if abstract is None:
+        abstract = record.get("abstract_r")
     resolved: dict = {}
     for coded, quote_f, source_f, out_coded, out_quote, out_source in _REPRO_AXES:
         judged = [h for h in (winner, other) if h]
@@ -497,8 +503,10 @@ def _resolve_axes(record: dict, winner: dict, other: dict | None) -> dict:
             resolved[out_quote] = chosen_quote
             # Quote and source are one evidence tuple. Combining the longest quote
             # from one validator with another validator's source fabricates a claim
-            # neither person submitted.
-            resolved[out_source] = chosen_source
+            # neither person submitted. Without one of its own, the source is
+            # detected for this quote: the extractor's was for another.
+            resolved[out_source] = (normalize_quote_source(chosen_source)
+                                    or quote_source_for(chosen_quote, abstract))
         else:
             resolved[out_quote] = record.get(out_quote)
             resolved[out_source] = record.get(out_source)
@@ -508,13 +516,19 @@ def _resolve_axes(record: dict, winner: dict, other: dict | None) -> dict:
 def _resolve_final(record: dict, winner: dict, other: dict | None = None) -> dict:
     """Build final consensus values using winner's corrections, falling back to original record.
     outcome_quote: when validators edited it, the longest edit wins (most context)."""
-    quotes = [h.get("corrected_outcome_quote") for h in [winner, other] if h and h.get("corrected_outcome_quote")]
+    # Each edited quote with the source its validator gave for it, as one piece of
+    # evidence: the longest quote never borrows a shorter edit's source, a claim
+    # nobody made about it (as _resolve_axes keeps each axis's pair together).
+    edits = [(h.get("corrected_outcome_quote"), h.get("corrected_out_quote_source"))
+             for h in [winner, other] if h and h.get("corrected_outcome_quote")]
+    quotes = [quote for quote, _ in edits]
+    longest = max(edits, key=lambda edit: len(edit[0])) if edits else None
     abstracts = [h.get("corrected_abstract") for h in [winner, other] if h and h.get("corrected_abstract")]
     # Keep the longest edited abstract (most complete) — deterministic and
     # reproducible, mirroring how the outcome quote is chosen below.
     final_abstract = max(abstracts, key=len) if abstracts else None
     final_type = _effective_corrected_type(winner) or record.get("type")
-    resolved_axes = _resolve_axes(record, winner, other)
+    resolved_axes = _resolve_axes(record, winner, other, final_abstract or record.get("abstract_r"))
     if final_type == "reproduction":
         legacy_computation, legacy_robustness = split_joined_outcome(
             winner.get("corrected_outcome")
@@ -562,10 +576,12 @@ def _resolve_final(record: dict, winner: dict, other: dict | None = None) -> dic
         # A reproduction's evidence is its two axis quotes (resolved_axes above); it has
         # no separate outcome quote or source. FLoRA builds the joined one from the axes.
         "outcome_quote": None if final_type == "reproduction"
-                         else max(quotes, key=len) if quotes else record.get("outcome_quote"),
-        # check the source against the same abstract we publish (corrected if present)
+                         else longest[0] if longest else record.get("outcome_quote"),
+        # The source its validator gave for the winning quote; else checked against
+        # the same abstract we publish (corrected if present).
         "out_quote_source": None if final_type == "reproduction"
-                            else _resolve_quote_source(record, quotes, final_abstract or record.get("abstract_r")),
+                            else normalize_quote_source(longest[1] if longest else None)
+                            or _resolve_quote_source(record, quotes, final_abstract or record.get("abstract_r")),
         "abstract_r": final_abstract,
         "doi_r_published": winner.get("doi_r_published") or record.get("doi_r_published"),
     }
@@ -711,8 +727,8 @@ def _insert_validated(cur, record: dict, final: dict) -> bool:
             None if final["type"] == "reproduction" else final.get("outcome_quote") or record.get("outcome_quote"),
             None if final["type"] == "reproduction" else final.get("out_quote_source") or record.get("out_quote_source"),
             # Already resolved against the record in _resolve_axes, so no second
-            # fallback here — that would resurrect an extractor value the winning
-            # validator deliberately left blank.
+            # fallback here. A winning validator quote got its source there, given
+            # or detected; the extractor's, falling through here, was for another quote.
             final.get("outcome_computation"),
             final.get("outcome_computational_quote"),
             final.get("out_quote_computational_source"),
@@ -755,7 +771,7 @@ def evaluate_consensus(cur, record_id: str, llm_answer: dict | None = None) -> N
                corrected_outcome_computation, corrected_computational_quote,
                corrected_computational_source, corrected_outcome_robustness,
                corrected_robustness_quote, corrected_robustness_source,
-               doi_r_published, additional_checks
+               doi_r_published, additional_checks, corrected_out_quote_source
         FROM validation_queue
         WHERE record_id = %s AND is_validated = TRUE
           AND validator_slot IN ('human_1', 'human_2')
@@ -775,7 +791,7 @@ def evaluate_consensus(cur, record_id: str, llm_answer: dict | None = None) -> N
                    "corrected_outcome_computation", "corrected_computational_quote",
                    "corrected_computational_source", "corrected_outcome_robustness",
                    "corrected_robustness_quote", "corrected_robustness_source",
-                   "doi_r_published", "additional_checks"]
+                   "doi_r_published", "additional_checks", "corrected_out_quote_source"]
     if rows and isinstance(rows[0], dict):
         humans = [dict(row) for row in rows]
     else:

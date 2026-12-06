@@ -62,6 +62,7 @@ from extractor_vocab import (
     derive_reproduction_outcome,
     normalize_axis_value,
     normalize_outcome,
+    normalize_quote_source,
     split_joined_outcome,
 )
 
@@ -754,6 +755,10 @@ class JudgeRequest(BaseModel):
     corrected_outcome: str | None = None
     corrected_type: str | None = None
     corrected_outcome_quote: str | None = None
+    # Where the validator says their edited replication quote came from. Unbounded
+    # like extra_originals below: a bad value is dropped (_validator_quote_source),
+    # never a 422 that would refuse the whole judgement.
+    corrected_out_quote_source: str | None = None
     corrected_abstract: str | None = None
     # Reproductions: two independently coded axes, each with its own evidence. A
     # validator judges them separately — one quote cannot justify two judgements —
@@ -1157,12 +1162,81 @@ def _no_outcome_request(req: JudgeRequest, corrected_title_o: str | None) -> Jud
         raise HTTPException(400, "corrected_type must be replication or reproduction")
     return req.model_copy(update={
         field: None for field in (
-            "corrected_outcome", "corrected_outcome_quote",
+            "corrected_outcome", "corrected_outcome_quote", "corrected_out_quote_source",
             "corrected_outcome_computation", "corrected_computational_quote",
             "corrected_computational_source", "corrected_outcome_robustness",
             "corrected_robustness_quote", "corrected_robustness_source",
         )
     })
+
+
+# The sources a validator can name for an edited quote: docs/app.js _QUOTE_SOURCES,
+# with its 'fulltext' stored as 'full_text', the value detection uses.
+_VALIDATOR_QUOTE_SOURCES = frozenset(
+    {"abstract", "full_text", "introduction", "results", "discussion", "conclusions", "title"})
+
+# Each source field a validator fills, with the edited quote it places and the type
+# whose evidence that quote is: a replication's outcome quote, a reproduction's axes.
+_VALIDATOR_SOURCE_FIELDS = {
+    "corrected_out_quote_source": ("corrected_outcome_quote", "replication"),
+    "corrected_computational_source": ("corrected_computational_quote", "reproduction"),
+    "corrected_robustness_source": ("corrected_robustness_quote", "reproduction"),
+}
+
+
+def _validator_quote_source(req: JudgeRequest, target_type: str | None,
+                            field: str = "corrected_out_quote_source") -> str | None:
+    """The source the validator gave in `field` for their edited quote, tidied, or
+    None. Only an edited quote of the type being submitted has a source to give: an
+    unedited one keeps the record's, a reproduction's evidence is its axes, and a
+    replication has no axes. A value outside the list is dropped rather than refused,
+    since a refusal would lose the whole judgement over a side field; consensus then
+    detects it instead."""
+    quote_field, quote_type = _VALIDATOR_SOURCE_FIELDS[field]
+    if target_type != quote_type or not (getattr(req, quote_field) or "").strip():
+        return None
+    parts = ["full_text" if part == "fulltext" else part
+             for part in normalize_quote_source(getattr(req, field)).split("|") if part]
+    if not parts or any(part not in _VALIDATOR_QUOTE_SOURCES for part in parts):
+        return None
+    return "|".join(dict.fromkeys(parts))
+
+
+def _with_vetted_quote_sources(req: JudgeRequest, target_type: str | None) -> JudgeRequest:
+    """The judgement with each quote source vetted for the type it stores."""
+    return req.model_copy(update={
+        field: _validator_quote_source(req, target_type, field) for field in _VALIDATOR_SOURCE_FIELDS})
+
+
+def _assignment_quote_source(req: JudgeRequest, final_type: str | None, final_quote: str | None,
+                             final_abstract: str | None, rec: dict) -> tuple[str | None, bool]:
+    """What an assignment stores as the outcome quote's source, and whether it drops
+    the name of whoever set the stored one: (source, clear_by).
+
+    No quote, or one an admin removed (''), has no source, nor does anything other
+    than a replication. Before, the stored source stayed when the quote went, as on
+    a switch to reproduction. A quote the validator edited takes the source they
+    gave, else the one detected for it; either way an earlier admin's name would
+    claim a source they chose for another quote. An unedited quote keeps both."""
+    if final_type != "replication" or not (final_quote or "").strip():
+        return None, True
+    if (req.corrected_outcome_quote or "").strip():
+        return (req.corrected_out_quote_source
+                or consensus_engine.quote_source_for(final_quote, final_abstract)), True
+    return rec.get("final_out_quote_source"), False
+
+
+def _assignment_axis_source(final_type: str | None, edited_quote: str | None, chosen: str | None,
+                            shown_source: str | None, final_abstract: str | None) -> str | None:
+    """What an assignment stores as one reproduction axis's source. An axis quote the
+    validator edited takes the source they gave (vetted), else the one detected for it,
+    as consensus does: the source on screen was the extractor's, for another quote. An
+    unedited axis keeps what was shown, and only a reproduction has axes."""
+    if final_type != "reproduction":
+        return None
+    if edited_quote is not None:
+        return chosen or consensus_engine.quote_source_for(edited_quote, final_abstract)
+    return shown_source
 
 
 def _with_quote_reworded(req: JudgeRequest, reworded: bool) -> JudgeRequest:
@@ -1562,6 +1636,7 @@ def get_my_judgement_detail(queue_id: str,
                 vq.corrected_title_o,
                 vq.corrected_outcome,
                 vq.corrected_outcome_quote,
+                vq.corrected_out_quote_source,
                 vq.corrected_outcome_computation,
                 vq.corrected_computational_quote,
                 vq.corrected_computational_source,
@@ -1666,6 +1741,7 @@ def get_my_judgement_detail(queue_id: str,
         "corrected_study_o":      row["corrected_title_o"],  # legacy response alias
         "corrected_outcome":      row["corrected_outcome"],
         "corrected_outcome_quote":row["corrected_outcome_quote"],
+        "corrected_out_quote_source": row["corrected_out_quote_source"],
         "corrected_outcome_computation": row["corrected_outcome_computation"],
         "corrected_computational_quote": row["corrected_computational_quote"],
         "corrected_computational_source": row["corrected_computational_source"],
@@ -2740,6 +2816,7 @@ def assignment_judge(req: JudgeRequest,
         is_not_val = final_type == "not_validation"
         reworded = _improved_outcome_evidence(req, shown, final_type)
         req = _with_quote_reworded(req, reworded)
+        req = _with_vetted_quote_sources(req, final_type)
         pts = _points_for(req, validator["vote_score"], improved_evidence=reworded) * 2   # assignments are double
         new_status = (
             "rejected" if is_not_val
@@ -2756,29 +2833,25 @@ def assignment_judge(req: JudgeRequest,
             if req.corrected_computational_quote is not None
             else shown.get("outcome_computational_quote")
         )
-        final_computational_source = (
-            req.corrected_computational_source
-            if req.corrected_computational_source is not None
-            else shown.get("out_quote_computational_source")
-        )
         final_robustness_quote = (
             req.corrected_robustness_quote
             if req.corrected_robustness_quote is not None
             else shown.get("outcome_robustness_quote")
         )
-        final_robustness_source = (
-            req.corrected_robustness_source
-            if req.corrected_robustness_source is not None
-            else shown.get("out_quote_robust_source")
-        )
         if final_type != "reproduction":
             final_computational_quote = None
-            final_computational_source = None
             final_robustness_quote = None
-            final_robustness_source = None
         final_title_r  = corrected_title_r             or shown.get("title_r")
         final_url_r    = req.corrected_url_r          or shown.get("url_r")
         final_abstract = req.corrected_abstract       or shown.get("abstract_r")
+        # Each axis's source goes with the quote stored above, checked against the
+        # abstract stored here.
+        final_computational_source = _assignment_axis_source(
+            final_type, req.corrected_computational_quote, req.corrected_computational_source,
+            shown.get("out_quote_computational_source"), final_abstract)
+        final_robustness_source = _assignment_axis_source(
+            final_type, req.corrected_robustness_quote, req.corrected_robustness_source,
+            shown.get("out_quote_robust_source"), final_abstract)
         # doi_o has a legitimate blank state (see admin_resolve) — the assignment
         # flow currently never sends '' (a blank client-side input collapses to
         # null before submission), but a prior deliberate clear stored on the
@@ -2789,6 +2862,8 @@ def assignment_judge(req: JudgeRequest,
         # A reproduction's evidence is its axis quotes; it has no separate outcome quote.
         final_quote    = (None if final_type == "reproduction"
                           else req.corrected_outcome_quote or shown.get("outcome_quote"))
+        final_quote_source, clear_source_by = _assignment_quote_source(
+            req, final_type, final_quote, final_abstract, rec)
         final_doi_pub  = _normalize_doi(req.doi_r_published) or rec.get("doi_r_published")
 
         summary = {
@@ -2806,6 +2881,7 @@ def assignment_judge(req: JudgeRequest,
             "corrected_outcome": req.corrected_outcome,
             "corrected_type": final_type if req.type_check == "incorrect" else None,
             "corrected_outcome_quote": req.corrected_outcome_quote,
+            "corrected_out_quote_source": req.corrected_out_quote_source,
             "corrected_abstract": req.corrected_abstract,
             # Reproduction axes. Captured here so an assignment-resolved
             # reproduction keeps its judgement; promoting them to final_* columns
@@ -2837,6 +2913,9 @@ def assignment_judge(req: JudgeRequest,
                 final_doi_o         = %s,
                 final_title_o       = %s,
                 final_outcome_quote = %s,
+                final_out_quote_source = %s,
+                -- A source written for a new quote is not the one an earlier admin chose.
+                out_quote_source_by = CASE WHEN %s THEN NULL ELSE out_quote_source_by END,
                 final_outcome_computation  = %s,
                 final_computational_quote  = %s,
                 final_computational_source = %s,
@@ -2851,6 +2930,7 @@ def assignment_judge(req: JudgeRequest,
             """,
             (new_status, final_type, final_outcome, final_title_r, final_url_r,
              final_abstract, final_doi_o, final_title_o, final_quote,
+             final_quote_source, clear_source_by,
              final_computation, final_computational_quote, final_computational_source,
              final_robustness, final_robustness_quote, final_robustness_source, final_doi_pub,
              json.dumps(summary), req.record_id),
@@ -2931,6 +3011,7 @@ def judge(req: JudgeRequest,
                 rec.get("outcome_computation"),
                 rec.get("outcome_robustness"),
             )
+        req = _with_vetted_quote_sources(req, target_type)
         corrected_outcome = (
             target_outcome
             if target_type == "replication"
@@ -2998,6 +3079,7 @@ def judge(req: JudgeRequest,
                     corrected_outcome = %s,
                     corrected_type = %s,
                     corrected_outcome_quote = %s,
+                    corrected_out_quote_source = %s,
                     corrected_abstract = %s,
                     corrected_outcome_computation = %s,
                     corrected_computational_quote = %s,
@@ -3024,6 +3106,7 @@ def judge(req: JudgeRequest,
                     corrected_outcome,
                     target_type if req.type_check == "incorrect" else None,
                     req.corrected_outcome_quote,
+                    req.corrected_out_quote_source,
                     req.corrected_abstract,
                     target_computation,
                     req.corrected_computational_quote,
@@ -3065,6 +3148,7 @@ def judge(req: JudgeRequest,
             "corrected_outcome": corrected_outcome,
             "corrected_type": target_type if req.type_check == "incorrect" else None,
             "corrected_outcome_quote": req.corrected_outcome_quote,
+            "corrected_out_quote_source": req.corrected_out_quote_source,
             "corrected_abstract": req.corrected_abstract,
             "corrected_outcome_computation": target_computation,
             "corrected_computational_quote": req.corrected_computational_quote,

@@ -70,6 +70,7 @@ def test_admin_and_history_render_axis_values_with_paired_evidence():
         "reproAxisRow", "corrected_computational_quote",
         "corrected_computational_source", "corrected_robustness_quote",
         "corrected_robustness_source", "_historyAxisCard",
+        "corrected_out_quote_source",
         "val_outcome_computation", "val_outcome_robustness",
     ):
         assert token in JS
@@ -77,6 +78,7 @@ def test_admin_and_history_render_axis_values_with_paired_evidence():
         '"corrected_outcome_computation": row["corrected_outcome_computation"]',
         '"corrected_computational_quote": row["corrected_computational_quote"]',
         '"corrected_computational_source": row["corrected_computational_source"]',
+        '"corrected_out_quote_source": row["corrected_out_quote_source"]',
         '"val_outcome_computation": row["val_outcome_computation"]',
         '"val_robustness_source": row["val_robustness_source"]',
     ):

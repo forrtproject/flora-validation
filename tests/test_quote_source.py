@@ -401,3 +401,80 @@ def test_export_metadata_lateral_query_reads_record_metadata():
     assert lateral, "could not locate the export metadata lateral query"
     assert re.search(r"\bFROM\s+record_metadata\b", lateral.group(1)), \
         "metadata export query has no source table"
+
+# ---------------------------------------------------------------------------
+# A validator's source for an edited replication quote
+# ---------------------------------------------------------------------------
+
+_REPLICATION = {"type": "replication", "outcome": "failed", "outcome_quote": "It failed.",
+                "out_quote_source": "discussion", "abstract_r": "We found it failed again."}
+
+
+def _edit(quote, source=None, **fields):
+    return {"type_check": "correct", "corrected_outcome_quote": quote,
+            "corrected_out_quote_source": source, **fields}
+
+
+def test_the_longest_edit_brings_its_own_source():
+    from consensus_engine import _resolve_final
+    final = _resolve_final(_REPLICATION, _edit("A longer quote from the results.", "results"),
+                           _edit("Short.", "discussion"))
+    assert final["outcome_quote"] == "A longer quote from the results."
+    assert final["out_quote_source"] == "results"
+
+
+def test_the_longest_edit_may_be_the_other_validators():
+    from consensus_engine import _resolve_final
+    final = _resolve_final(_REPLICATION, _edit("Short.", "results"),
+                           _edit("The longer one, from the discussion.", "abstract | discussion"))
+    assert final["outcome_quote"] == "The longer one, from the discussion."
+    assert final["out_quote_source"] == "abstract|discussion"
+
+
+def test_a_longest_edit_without_a_source_is_detected_not_given_the_shorter_ones():
+    """The shorter edit's source was said of another quote."""
+    from consensus_engine import _resolve_final
+    final = _resolve_final(_REPLICATION, _edit("Short.", "results"),
+                           _edit("It failed again, the longer edit.", None))
+    assert final["out_quote_source"] == "full_text"
+    final = _resolve_final(_REPLICATION, _edit("Short.", "results"), _edit("found it failed again"))
+    assert final["out_quote_source"] == "abstract"
+
+
+def test_a_tie_goes_to_the_winner_as_before():
+    from consensus_engine import _resolve_final
+    final = _resolve_final(_REPLICATION, _edit("Same size.", "results"), _edit("Size same.", "title"))
+    assert (final["outcome_quote"], final["out_quote_source"]) == ("Same size.", "results")
+
+
+def test_no_edit_keeps_the_records_source():
+    from consensus_engine import _resolve_final
+    final = _resolve_final(_REPLICATION, {"type_check": "correct"}, {"type_check": "correct"})
+    assert (final["outcome_quote"], final["out_quote_source"]) == ("It failed.", "discussion")
+
+
+def test_a_reproduction_has_no_quote_source_whatever_was_sent():
+    from consensus_engine import _resolve_final
+    final = _resolve_final(_REPLICATION, _edit("A quote.", "results", type_check="incorrect",
+                                               corrected_type="reproduction"))
+    assert final["outcome_quote"] is None and final["out_quote_source"] is None
+
+
+def test_a_summary_from_before_the_field_resolves_as_it_did():
+    """Stored judgements and LLM answers have no such key."""
+    from consensus_engine import _resolve_final
+    legacy = {"type_check": "correct", "corrected_outcome_quote": "It failed again, a longer edit."}
+    final = _resolve_final(_REPLICATION, legacy, {"type_check": "correct"})
+    assert final["out_quote_source"] == "full_text"
+
+
+def test_consensus_reads_the_source_in_the_order_it_zips_rows():
+    """Tuple rows are zipped against _human_cols, so the two lists must agree."""
+    src = (_ROOT / "consensus_engine.py").read_text(encoding="utf-8")
+    body = src[src.index("def evaluate_consensus("):]
+    select = re.search(r"SELECT (validator_slot,.*?)\s+FROM validation_queue", body, re.S).group(1)
+    selected = [column.strip() for column in select.split(",")]
+    cols = re.search(r"_human_cols = \[(.*?)\]", body, re.S).group(1)
+    named = re.findall(r'"([a-z_0-9]+)"', cols)
+    assert selected == named
+    assert "corrected_out_quote_source" in named

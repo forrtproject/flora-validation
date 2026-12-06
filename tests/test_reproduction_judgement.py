@@ -143,3 +143,25 @@ def test_quotes_are_not_required_to_submit():
     assert ready
     for field in ("edited_computational_quote", "edited_robustness_quote"):
         assert field not in ready.group(1), f"submission blocked on {field}"
+
+
+@pytest.mark.parametrize("axis", ["computational", "robustness"])
+def test_an_axis_source_is_sent_only_with_its_edited_quote(axis):
+    """Consensus takes an axis's evidence only from an edited quote, so a source sent
+    alone would be saved and never used. The picker is offered only for an edited
+    quote, and the payload holds to the same rule."""
+    payload = re.search(r"const payload = \{(.*?)\n  \};", _APP_JS, re.S).group(1)
+    sent = re.search(rf"corrected_{axis}_source:(.*?),\n", payload, re.S).group(1)
+    assert f"j.edited_{axis}_quote" in sent
+
+
+def test_the_axis_source_is_asked_for_an_edited_quote_only():
+    """The select used to be always on show, preset to the extractor's source, so an
+    untouched one sent nothing and an edited quote was saved without its source."""
+    block = re.search(r"function _reproAxisBlock\(.*?\n\}", _APP_JS, re.S).group(0)
+    assert re.search(r'<label class="outcome-quote-source-row hidden" id="repro-quote-source-row-\$\{key\}">',
+                     block)
+    assert re.search(r'<select [^>]*id="repro-quote-source-\$\{key\}"[^>]*></select>', block)
+    assert "_quoteSourceOptions" not in _APP_JS
+    # One picker for both: the replication quote's, and each axis's.
+    assert len(re.findall(r"= _wireEditedQuoteSource\(p, \{", _APP_JS)) == 2

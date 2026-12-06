@@ -35,6 +35,9 @@ function blankJudgement() {
     comment: "",
     edited_abstract: null,
     edited_outcome_quote: null,
+    // Where the validator says their edited replication quote is from. null leaves
+    // it to the server, which checks the quote against the abstract.
+    edited_out_quote_source: null,
     // "Right outcome, better quote": the category is right, the quote is not.
     // outcome stays "correct"; this only asks for the improved quote.
     outcome_quote_fix: false,
@@ -365,6 +368,7 @@ async function staticApi(path, method, body) {
       corrected_robustness_quote: j.corrected_robustness_quote || null,
       corrected_robustness_source: j.corrected_robustness_source || null,
       corrected_outcome_quote: j.corrected_outcome_quote || null,
+      corrected_out_quote_source: j.corrected_out_quote_source || null,
       corrected_abstract: j.corrected_abstract || null,
       corrected_type: j.corrected_type || null,
       corrected_title_r: j.corrected_title_r || j.corrected_study_r || null,
@@ -2078,6 +2082,7 @@ function renderHistDetail(d) {
          </div>
          ${d.outcome_quote ? `<div class="hd-row-val"><span class="hd-row-tag">Extracted</span><span>${escapeHtml(d.outcome_quote)}</span></div>` : ""}
          ${d.corrected_outcome_quote ? `<div class="hd-row-val hd-row-val-corr"><span class="hd-row-tag">Your edit</span><span>${escapeHtml(d.corrected_outcome_quote)}</span></div>` : ""}
+         ${d.corrected_outcome_quote && d.corrected_out_quote_source ? `<span class="hd-axis-source">${escapeHtml(_quoteSourceLabel(d.corrected_out_quote_source))}</span>` : ""}
        </div>`
     : "";
 
@@ -2558,11 +2563,13 @@ function _restoreDraftInputs(card, draft) {
     const editQuoteBtn = card.querySelector("#edit-quote-btn");
     if (editQuoteBtn) editQuoteBtn.textContent = "edit quote (✓ edited)";
   }
+  // And where it is from: the draft keeps edited_out_quote_source with the rest.
+  card.querySelector("#outcome-quote-source")?.dispatchEvent(new CustomEvent("quote-source:draw"));
 
   // Restore evidence even when changed record values require new gate answers.
-  for (const [key, qField, sField] of [
-    ["comp", "edited_computational_quote", "edited_computational_source"],
-    ["robust", "edited_robustness_quote", "edited_robustness_source"],
+  for (const [key, qField] of [
+    ["comp", "edited_computational_quote"],
+    ["robust", "edited_robustness_quote"],
   ]) {
     if (draft[qField]) {
       const display = card.querySelector(`#repro-quote-${key}`);
@@ -2572,10 +2579,8 @@ function _restoreDraftInputs(card, draft) {
       if (display) { display.textContent = `"${draft[qField]}"`; display.classList.remove("hidden"); }
       if (btn) btn.textContent = "edit quote (✓ edited)";
     }
-    if (draft[sField]) {
-      const sel = card.querySelector(`#repro-quote-source-${key}`);
-      if (sel) sel.value = draft[sField];
-    }
+    // And where it is from, as for the replication quote above.
+    card.querySelector(`#repro-quote-source-${key}`)?.dispatchEvent(new CustomEvent("quote-source:draw"));
   }
 
   // Restore the hard-mode "can't access" checkbox so state and UI stay in sync.
@@ -3800,6 +3805,10 @@ function renderPairInto(container, p, { onboarding, judgeCount }) {
               ${hasQuote ? "" : '<p id="outcome-quote-empty" style="margin:0.4rem 0"><em>No outcome quote was extracted.</em></p>'}
               <textarea class="outcome-quote-edit hidden" id="outcome-quote-edit" rows="3"></textarea>
               <button class="link-btn small" id="edit-quote-btn">edit / extend quote</button>
+              <label class="outcome-quote-source-row hidden" id="outcome-quote-source-row">
+                <span>Where is the new quote from?</span>
+                <select class="admin-select repro-quote-source" id="outcome-quote-source"></select>
+              </label>
             </div>
           </div>
           <div id="replication-outcome">
@@ -4096,6 +4105,10 @@ function wireEditButtons(container, p) {
     abstractText.classList.remove("hidden");
     abstractEdit.classList.add("hidden");
     editAbstractBtn.textContent = state.judgement.edited_abstract ? "edit abstract (✓ edited)" : "edit abstract";
+    // Each edited quote's suggested source is checked against this abstract, the
+    // paper review table's included.
+    container.querySelectorAll('#outcome-quote-source, [data-repro-source], [data-pr-input="source"]')
+      .forEach((sel) => sel.dispatchEvent(new CustomEvent("quote-source:draw")));
   };
   editAbstractBtn.onclick = () => {
     if (abstractEdit.classList.contains("hidden")) {
@@ -4143,6 +4156,13 @@ function wireEditButtons(container, p) {
   if (editQuoteBtn) {
     const quoteText    = container.querySelector("#outcome-quote-text");
     const quoteEdit    = container.querySelector("#outcome-quote-edit");
+    const sourceRow    = container.querySelector("#outcome-quote-source-row");
+    // Where the edited quote is from, asked as each reproduction axis asks it.
+    const drawSource   = _wireEditedQuoteSource(p, {
+      row: sourceRow, sel: container.querySelector("#outcome-quote-source"), editor: quoteEdit,
+      quoteKey: "edited_outcome_quote", sourceKey: "edited_out_quote_source",
+      extracted: p.outcome_phrase,
+    });
 
     // Saves the edit and closes the editor. `answer` is false when the save is a
     // side effect — focus leaving the textarea, or a choice being clicked — rather
@@ -4154,6 +4174,8 @@ function wireEditButtons(container, p) {
       if (quoteEdit.classList.contains("hidden")) return;
       const v = quoteEdit.value.trim();
       state.judgement.edited_outcome_quote = v && v !== (p.outcome_phrase || "").trim() ? v : null;
+      // A source belongs to the edited quote: none is left once that goes.
+      if (!state.judgement.edited_outcome_quote) state.judgement.edited_out_quote_source = null;
       const emptyMsg = container.querySelector("#outcome-quote-empty");
       if (quoteText) {
         quoteText.textContent = v ? `"${v}"` : "";
@@ -4166,6 +4188,7 @@ function wireEditButtons(container, p) {
         }
       }
       quoteEdit.classList.add("hidden");
+      drawSource();
 
       // Editing the quote is independent of the outcome judgement (for both
       // replication and reproduction). Just record the edit and update the button —
@@ -4196,6 +4219,13 @@ function wireEditButtons(container, p) {
         const sel = gate3.querySelector(".choice.selected[data-quote-fix]");
         if (sel && _hasBetterQuote(state.judgement, p)) {
           answerGate(gate3, getAnswerLabel(sel), getAnswerClass(sel));
+          // Left open, as "change ↩" leaves it, so the new quote's source picker is
+          // seen: collapsed, the gate would hide it the moment it appears.
+          if (sourceRow && !sourceRow.classList.contains("hidden")) {
+            gate3.querySelector(".gate-body")?.classList.add("open");
+            const changeBtn = gate3.querySelector(".gate-change-btn");
+            if (changeBtn) changeBtn.textContent = "collapse ↑";
+          }
         } else {
           _reopenGate(gate3);
           showToast("Change the quote's wording to continue, or choose “Looks right” if it already shows the outcome.");
@@ -4217,6 +4247,7 @@ function wireEditButtons(container, p) {
         quoteEdit.value = state.judgement.edited_outcome_quote || p.outcome_phrase || "";
         if (quoteText) quoteText.classList.add("hidden");
         quoteEdit.classList.remove("hidden");
+        sourceRow?.classList.add("hidden");
         editQuoteBtn.textContent = "save edited quote";
         quoteEdit.focus();
       } else {
@@ -4243,6 +4274,7 @@ function wireEditButtons(container, p) {
     container.querySelector(".pair-body")?.addEventListener("mousedown", (e) => {
       if (!quoteEdit.classList.contains("hidden") && e.target.closest("button, a")) e.preventDefault();
     });
+    drawSource();
   }
 
   // Reproduction axes: one quote + source per axis, edited independently. Simpler
@@ -4263,6 +4295,16 @@ function wireEditButtons(container, p) {
     const display = container.querySelector(`#repro-quote-${key}`);
     const edit    = container.querySelector(`#repro-quote-edit-${key}`);
     if (!display || !edit) return;
+    // The extracted quote's source, read-only, for as long as that quote is what the
+    // axis shows; an edited quote has the picker instead.
+    const extractedSource = container.querySelector(`#repro-extracted-source-${key}`);
+    const drawSource = _wireEditedQuoteSource(p, {
+      row: container.querySelector(`#repro-quote-source-row-${key}`),
+      sel: container.querySelector(`#repro-quote-source-${key}`), editor: edit,
+      quoteKey: keys.quote, sourceKey: keys.source, extracted: p[keys.extracted],
+      onDraw: (picking) => extractedSource?.classList.toggle("hidden",
+        picking || !edit.classList.contains("hidden") || display.classList.contains("hidden")),
+    });
 
     const _save = () => {
       if (edit.classList.contains("hidden")) return;
@@ -4272,9 +4314,12 @@ function wireEditButtons(container, p) {
       // correction. An emptied box IS a change, but we do not send '' — clearing
       // an axis quote is an admin action, not a validator one.
       state.judgement[keys.quote] = v && v !== original ? v : null;
+      // A source belongs to the edited quote: none is left once that goes.
+      if (!state.judgement[keys.quote]) state.judgement[keys.source] = null;
       display.textContent = v ? `"${v}"` : "";
       display.classList.toggle("hidden", !v);
       edit.classList.add("hidden");
+      drawSource();
       btn.textContent = state.judgement[keys.quote]
         ? "edit quote (✓ edited)" : (v ? "edit / extend quote" : "add a quote");
       updateSubmitState(container.querySelector(".pair-body"));
@@ -4285,6 +4330,7 @@ function wireEditButtons(container, p) {
         edit.value = state.judgement[keys.quote] || p[keys.extracted] || "";
         display.classList.add("hidden");
         edit.classList.remove("hidden");
+        drawSource();
         btn.textContent = "save edited quote";
         edit.focus();
       } else {
@@ -4295,14 +4341,7 @@ function wireEditButtons(container, p) {
       if (e.relatedTarget === btn) return;
       _save();
     });
-  });
-
-  container.querySelectorAll("[data-repro-source]").forEach((sel) => {
-    const keys = _AXIS_STATE[sel.dataset.reproSource];
-    if (!keys) return;
-    sel.addEventListener("change", () => {
-      state.judgement[keys.source] = sel.value || null;
-    });
+    drawSource();
   });
 }
 
@@ -4658,15 +4697,6 @@ function _replicationCorrectionChoices() {
 // upstream; they are offered as-is when already set rather than forced onto one.
 const _QUOTE_SOURCES = ["abstract", "introduction", "results", "discussion", "conclusions", "fulltext", "title"];
 
-function _quoteSourceOptions(selected) {
-  const opts = _QUOTE_SOURCES.includes(selected) || !selected
-    ? _QUOTE_SOURCES : [selected, ..._QUOTE_SOURCES];
-  return [`<option value="">— where is it from? —</option>`]
-    .concat(opts.map(s =>
-      `<option value="${escapeHtml(s)}" ${selected === s ? "selected" : ""}>${escapeHtml(s)}</option>`))
-    .join("");
-}
-
 // <option>s for one reproduction axis, from the [value, label, class] triples the
 // validator UI uses — one vocabulary, so the two forms cannot drift.
 function _axisOptions(values, selected) {
@@ -4693,6 +4723,37 @@ function _quoteSourceLabel(value) {
   return String(value || "").split("|").map((part) => part.trim()).filter(Boolean)
     .map((part) => ["full_text", "fulltext"].includes(part) ? "Full text" : part[0].toUpperCase() + part.slice(1))
     .join(" + ");
+}
+
+// The source picker under a validator's edited quote: the replication outcome quote, or
+// one reproduction axis's. Offered only for a saved edit with the editor closed, so the
+// picker never takes focus from the textarea. The suggestion is what the server would
+// detect; leaving it, or picking it, sends no source and the server detects the same.
+// `quoteKey` and `sourceKey` name the state.judgement fields, and `extracted` is the
+// quote as extracted, which is no edit. `onDraw(shown)` runs after each draw. Returns
+// the draw, which a restored draft and a saved abstract run by "quote-source:draw".
+function _wireEditedQuoteSource(p, { row, sel, editor, quoteKey, sourceKey, extracted, onDraw }) {
+  const suggested = () => suggestQuoteSource(
+    state.judgement[quoteKey], state.judgement.edited_abstract || p.abstract_r);
+  const draw = () => {
+    if (!row || !sel) return;
+    const quote = state.judgement[quoteKey];
+    const show = editor.classList.contains("hidden") && !!quote && quote !== (extracted || "").trim();
+    row.classList.toggle("hidden", !show);
+    onDraw?.(show);
+    if (!show) return;
+    const chosen = state.judgement[sourceKey];
+    const suggestion = suggested();
+    sel.innerHTML = _adminQuoteSourceOptions(chosen || suggestion,
+      { suggested: chosen ? null : suggestion, blank: null });
+  };
+  sel?.addEventListener("change", () => {
+    const value = sel.value || null;
+    state.judgement[sourceKey] = value === suggested() ? null : value;
+    draw();
+  });
+  sel?.addEventListener("quote-source:draw", draw);
+  return draw;
 }
 
 // Admin resolve panel. Offers the real sources: the same named ones, with 'full_text'
@@ -4808,6 +4869,9 @@ function _axisSourceOptions(source) {
 // A missing quote is a legal state, not a gap: the extractor supplies neither
 // quote on some reproductions. Say so plainly and let the validator add one,
 // rather than blocking submission on evidence that may not exist.
+//
+// The extracted source is shown, not asked: a source is asked only for a quote the
+// validator edited (_wireEditedQuoteSource), so a source alone is never a change.
 function _reproAxisBlock({ key, attr, values, eyebrow, label, extracted, quote, source }) {
   const hasQuote = !!(quote && String(quote).trim());
   // `cannot_be_determined` is expressed by the separate "Can't tell" review
@@ -4832,12 +4896,14 @@ function _reproAxisBlock({ key, attr, values, eyebrow, label, extracted, quote, 
                 ${hasQuote
                   ? `<div class="outcome-quote" id="repro-quote-${key}">"${escapeHtml(quote)}"</div>`
                   : `<p class="repro-quote-empty" id="repro-quote-${key}"><em>No quote was extracted for this axis.</em></p>`}
+                ${hasQuote && source ? `<span class="hd-axis-source repro-extracted-source" id="repro-extracted-source-${key}">From ${escapeHtml(_quoteSourceLabel(source))}</span>` : ""}
                 <textarea class="outcome-quote-edit hidden" id="repro-quote-edit-${key}" rows="3"
                           placeholder="Quote supporting this judgement…">${escapeHtml(quote || "")}</textarea>
                 <button class="link-btn small" data-repro-quote-edit="${key}">${hasQuote ? "edit / extend quote" : "add a quote"}</button>
-                <select class="admin-select repro-quote-source" id="repro-quote-source-${key}" data-repro-source="${key}">
-                  ${_quoteSourceOptions(source || "")}
-                </select>
+                <label class="outcome-quote-source-row hidden" id="repro-quote-source-row-${key}">
+                  <span>Where is the new quote from?</span>
+                  <select class="admin-select repro-quote-source" id="repro-quote-source-${key}" data-repro-source="${key}"></select>
+                </label>
               </div>
               <p class="repro-axis-prompt">Does this outcome match the evidence?</p>
               <div class="choices repro-axis-checks">
@@ -5171,9 +5237,13 @@ function _buildJudgePayload(p, j) {
   // consensus engine routes the record to need_review and the admin screen shows
   // a hint. Skipped where checking is meaningless: full-text-quote records, hard
   // mode / assignments (no reliable abstract), "not a replication" calls, or no
-  // quote/abstract to compare.
+  // quote/abstract to compare. Also an edited quote its validator placed outside
+  // the abstract: they already said it is not there.
+  const chosenSource = j.type === "replication" && j.edited_outcome_quote ? j.edited_out_quote_source : null;
+  const placedOutsideAbstract = !!chosenSource &&
+    !String(chosenSource).split("|").some((part) => part.trim() === "abstract");
   if (judgedOutcome && state.mode !== "hard" && !state.assignment &&
-      p.out_quote_source !== "full_text") {
+      p.out_quote_source !== "full_text" && !placedOutsideAbstract) {
     const effQuote    = (j.edited_outcome_quote || p.outcome_phrase || "").trim();
     const effAbstract = (j.edited_abstract || p.abstract_r || "").trim();
     if (effQuote && effAbstract && !quoteAppearsInAbstract(effQuote, effAbstract)) {
@@ -5210,15 +5280,21 @@ function _buildJudgePayload(p, j) {
     // validator switched type (to reproduction, or to "neither") stays in state
     // but describes a judgement they are no longer submitting.
     corrected_outcome_quote: isReplication && judgedOutcome ? (j.edited_outcome_quote || null) : null,
+    // With the quote it places; null leaves the server to detect it.
+    corrected_out_quote_source: isReplication && judgedOutcome && j.edited_outcome_quote
+      ? (j.edited_out_quote_source || null) : null,
     // Reproduction axes, sent unjoined. Null on replications, and null on the
     // axis the validator did not re-evidence — a blank quote means "no change",
-    // not "clear the extractor's".
+    // not "clear the extractor's". A source goes only with its axis's edited quote,
+    // as the replication one does.
     corrected_outcome_computation:  judgedOutcome ? (j.repro_computation || null) : null,
     corrected_computational_quote:  isReproduction && judgedOutcome ? (j.edited_computational_quote || null) : null,
-    corrected_computational_source: isReproduction && judgedOutcome ? (j.edited_computational_source || null) : null,
+    corrected_computational_source: isReproduction && judgedOutcome && j.edited_computational_quote
+      ? (j.edited_computational_source || null) : null,
     corrected_outcome_robustness:   judgedOutcome ? (j.repro_robustness || null) : null,
     corrected_robustness_quote:     isReproduction && judgedOutcome ? (j.edited_robustness_quote || null) : null,
-    corrected_robustness_source:    isReproduction && judgedOutcome ? (j.edited_robustness_source || null) : null,
+    corrected_robustness_source:    isReproduction && judgedOutcome && j.edited_robustness_quote
+      ? (j.edited_robustness_source || null) : null,
     corrected_abstract:      j.edited_abstract || null,
     corrected_title_r:       j.corrected_study_r || null,
     corrected_url_r:         j.corrected_url_r || null,
@@ -5369,6 +5445,10 @@ function _prChecks() {
 
 const _prAsked = (check) => check.rows.filter(_prNeedsOutcome);
 
+// Whether a check's quote is an edit by the table's measure: words other than the
+// extracted quote's, so punctuation alone is none. Only an edit has a source to give.
+const _prQuoteEdited = (quote, extracted) => !!(quote || "").trim() && _quoteWords(quote) !== _quoteWords(extracted);
+
 function _prCheckDone(check) {
   const answer = state.paperReview.out[check.key];
   if (!answer?.answer) return false;
@@ -5435,6 +5515,9 @@ async function _openPaperReview(pair, { addAnother = false } = {}) {
   const body = card.querySelector("#pr-body");
   body.addEventListener("click", _onPaperReviewClick);
   body.addEventListener("input", _onPaperReviewInput);
+  // A saved abstract asks each source picker to redraw. The event does not bubble, so
+  // it is caught on the way down.
+  body.addEventListener("quote-source:draw", (e) => _prDrawSource(e.target.closest(".pr-check")), true);
   _pairShownAt = Date.now();
   _clearDraft(pair.pair_id);
   // Saved header corrections live in state.judgement, outside the table's own events.
@@ -5509,10 +5592,13 @@ function _prCarryAnswers(j, pair) {
   pr.orig[id] = j.original;
   pr.fix[id] = { doi: j.corrected_doi_o || "", title: j.corrected_study_o || "" };
   if (j.outcome) {
+    const quote = j.edited_outcome_quote || row.outcome_phrase || "";
     pr.out[_prCheckKey(row)] = {
       answer: j.outcome === "correct" ? (j.outcome_quote_fix ? "better" : "right") : j.outcome,
       corrected: j.corrected_outcome || null,
-      quote: j.edited_outcome_quote || row.outcome_phrase || "",
+      quote,
+      // Where the edit is from comes with it, while the table still counts it an edit.
+      source: _prQuoteEdited(quote, row.outcome_phrase) ? (j.edited_out_quote_source || null) : null,
     };
   }
 }
@@ -5617,6 +5703,33 @@ function _prAnswerCell(o, checkRows) {
     </td>`;
 }
 
+// The source picker's options for a check's edited quote, or "" when the quote is no
+// edit and there is nothing to place. As on the one-record screen
+// (_wireEditedQuoteSource), the suggestion is what the server would detect, against
+// the abstract the validator sees, and picking it claims nothing.
+const _prSuggestedSource = (quote) =>
+  suggestQuoteSource(quote, state.judgement.edited_abstract || state.paperReview.pair.abstract_r);
+
+function _prSourceOptions(check) {
+  const answer = state.paperReview.out[check.key] || {};
+  if (!_prQuoteEdited(answer.quote, check.quote)) return "";
+  const suggestion = _prSuggestedSource(answer.quote);
+  return _adminQuoteSourceOptions(answer.source || suggestion,
+    { suggested: answer.source ? null : suggestion, blank: null });
+}
+
+// Redraws one check's picker in place. The quote's textarea stays open while the
+// validator types, so a keystroke or a pick redraws only this, never the table, which
+// would take the textarea's focus.
+function _prDrawSource(cell) {
+  const sel = cell?.querySelector('[data-pr-input="source"]');
+  const check = sel && _prChecks().find(c => c.key === sel.dataset.key);
+  if (!check) return;
+  const options = _prSourceOptions(check);
+  sel.parentElement.classList.toggle("hidden", !options);
+  if (options) sel.innerHTML = options;
+}
+
 function _prCheckCell(check) {
   const pr = state.paperReview, asked = _prAsked(check), key = escapeHtml(check.key);
   const answer = pr.out[check.key] || {};
@@ -5631,6 +5744,7 @@ function _prCheckCell(check) {
   const canAgree = !!_canonicalOutcome(check.outcome);
   const choices = [["right", "Looks right", "ok"], ["better", "Right outcome, better quote", "ok"],
                    ["wrong", "Mischaracterised", "no"], ["unsure", "Can't tell", "un"]];
+  const sourceOptions = _prSourceOptions(check);
   return `
     <td class="pr-check${asked.length > 1 ? " shared" : ""}" rowspan="${check.rows.length}">
       <div class="pr-check-head">
@@ -5649,7 +5763,11 @@ function _prCheckCell(check) {
             .map(v => `<button type="button" class="${answer.corrected === v ? "sel" : ""}" data-pr="corr" data-key="${key}" data-v="${escapeHtml(v)}">${escapeHtml(fmtOutcome(v))}</button>`).join("")}
         </div>` : ""}
       ${answer.answer === "better" || answer.answer === "wrong" ? `
-        <textarea class="pr-quote-edit" rows="2" data-pr-input="quote" data-key="${key}" placeholder="A quote that shows it…">${escapeHtml(answer.quote ?? check.quote)}</textarea>` : ""}
+        <textarea class="pr-quote-edit" rows="2" data-pr-input="quote" data-key="${key}" placeholder="A quote that shows it…">${escapeHtml(answer.quote ?? check.quote)}</textarea>
+        <label class="outcome-quote-source-row${sourceOptions ? "" : " hidden"}">
+          <span>Where is the new quote from?</span>
+          <select class="admin-select repro-quote-source" data-pr-input="source" data-key="${key}">${sourceOptions}</select>
+        </label>` : ""}
     </td>`;
 }
 
@@ -5782,7 +5900,9 @@ function _onPaperReviewClick(e) {
   else if (action === "out") {
     const check = _prChecks().find(c => c.key === key);
     const previous = pr.out[key] || {};
-    pr.out[key] = previous.answer === value ? {} : { answer: value, corrected: null, quote: previous.quote ?? check?.quote ?? "" };
+    // The quote and where it is from carry over to another answer, and go with a cleared one.
+    pr.out[key] = previous.answer === value ? {}
+      : { answer: value, corrected: null, quote: previous.quote ?? check?.quote ?? "", source: previous.source || null };
   } else if (action === "corr") pr.out[key].corrected = value;
   else if (action === "draft-add") pr.drafts.push(_blankXo());
   else if (action === "draft-remove") pr.drafts.splice(Number(el.dataset.i), 1);
@@ -5794,8 +5914,18 @@ function _onPaperReviewInput(e) {
   const el = e.target, kind = el.dataset.prInput, pr = state.paperReview;
   if (!kind) return;
   if (kind === "note") state.judgement.comment = el.value;
-  else if (kind === "quote") pr.out[el.dataset.key].quote = el.value;
-  else if (kind === "draft") pr.drafts[Number(el.dataset.i)][el.dataset.field] = el.value;
+  else if (kind === "quote") {
+    const answer = pr.out[el.dataset.key], check = _prChecks().find(c => c.key === el.dataset.key);
+    answer.quote = el.value;
+    // A source belongs to the edited quote: none is left once the words are the extracted ones.
+    if (!_prQuoteEdited(answer.quote, check?.quote)) answer.source = null;
+    _prDrawSource(el.closest(".pr-check"));
+  } else if (kind === "source") {
+    // The select's own input event. Picking the suggestion is leaving it.
+    const answer = pr.out[el.dataset.key];
+    answer.source = el.value && el.value !== _prSuggestedSource(answer.quote) ? el.value : null;
+    _prDrawSource(el.closest(".pr-check"));
+  } else if (kind === "draft") pr.drafts[Number(el.dataset.i)][el.dataset.field] = el.value;
   else {
     const id = el.dataset.id, row = pr.originals.find(o => o.record_id === id);
     const had = _prHasReplacement(row);
@@ -5831,6 +5961,8 @@ function _prJudgementFor(o, attachSuggestions) {
     outcome_quote_fix: answer.answer === "better",
     corrected_outcome: answer.answer === "wrong" ? answer.corrected : null,
     edited_outcome_quote: edited || null,
+    // A shared check places its quote for every original in it.
+    edited_out_quote_source: edited ? (answer.source || null) : null,
     has_extra_originals: attachSuggestions && pr.drafts.length > 0,
     extra_originals: attachSuggestions ? pr.drafts : [],
   };
@@ -6142,6 +6274,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     if (e.target.tagName === "TEXTAREA" && !(e.metaKey || e.ctrlKey)) return;
     if (e.target.tagName === "INPUT" && !(e.metaKey || e.ctrlKey)) return;
+    // Nor does a quote's source picker: Enter there settles the pick, not the paper.
+    if (e.target.tagName === "SELECT" && !(e.metaKey || e.ctrlKey)) return;
     // A button or link reached from the keyboard answers Enter itself: Tab to
     // "Right outcome, better quote" and Enter must choose it, not submit the
     // previous answer. One that merely kept focus after a mouse click still
@@ -9352,8 +9486,9 @@ function renderAdminDetail(data) {
       return `<div class="chk-row-long"><div class="chk-row-long-head"><span class="chk-label">${fieldLabel}</span>${verdict}</div>${origBlock}${corrBlock}</div>`;
     };
 
-    // Edit-only block row for freeform corrections (Title fix, Quote, Abstract)
-    const editRow = (fieldLabel, origVal, corrVal, collapsible = false) => {
+    // Edit-only block row for freeform corrections (Title fix, Quote, Abstract).
+    // `note` is markup shown under the correction, such as where a quote is from.
+    const editRow = (fieldLabel, origVal, corrVal, collapsible = false, note = "") => {
       if (!corrVal) return "";
       const origBlock = origVal
         ? `<div class="chk-long-group"><span class="chk-long-tag">${baselineLabel}</span><span class="chk-long-val">${escapeHtml(origVal)}</span></div>` : "";
@@ -9367,13 +9502,13 @@ function renderAdminDetail(data) {
               <span class="chk-edit-badge">✎ ${who} edited</span>
               <span class="chk-collapse-preview">${preview}</span>
             </summary>
-            ${origBlock}${corrBlock}
+            ${origBlock}${corrBlock}${note}
           </details>
         </div>`;
       }
       return `<div class="chk-row-long">
         <div class="chk-row-long-head"><span class="chk-label">${fieldLabel}</span><span class="chk-edit-badge">✎ ${who} edited</span></div>
-        ${origBlock}${corrBlock}
+        ${origBlock}${corrBlock}${note}
       </div>`;
     };
 
@@ -9463,7 +9598,8 @@ function renderAdminDetail(data) {
         ${repDoiCorrRow}
         ${repUrlCorrRow}
         ${pubDoiRow}
-        ${editRow("Quote",      shown.outcome_quote, v.corrected_outcome_quote, true)}
+        ${editRow("Quote",      shown.outcome_quote, v.corrected_outcome_quote, true,
+                  v.corrected_out_quote_source ? `<span class="hd-axis-source">From ${escapeHtml(_quoteSourceLabel(v.corrected_out_quote_source))}</span>` : "")}
         ${editRow("Abstract",   shown.abstract_r,    v.corrected_abstract,      true)}
         ${v.validator_notes ? `<div class="chk-row-long"><div class="chk-row-long-head"><span class="chk-label">Notes</span></div><p class="chk-notes-text">${escapeHtml(v.validator_notes)}</p></div>` : ""}
       </div>
@@ -9585,9 +9721,16 @@ function renderAdminDetail(data) {
     return a && b && a === b ? a : null;
   };
   const _agreedType = (() => { const t = _agreed("corrected_type"); return t === "not_validation" ? null : t; })();
-  // Quote edits mirror consensus _resolve_final: the longest edit wins.
-  const _quoteEdits = [v1, v2].map((v) => ((v && v.corrected_outcome_quote) || "").trim()).filter(Boolean);
-  const proposedQuote = _quoteEdits.length ? _quoteEdits.reduce((a, b) => (b.length > a.length ? b : a)) : null;
+  // Quote edits mirror consensus _resolve_final: the longest edit wins, and the source
+  // that validator gave it comes with it. A shorter edit's source is never borrowed.
+  const _quoteEdits = [v1, v2]
+    .map((v) => ({ quote: ((v && v.corrected_outcome_quote) || "").trim(), source: (v && v.corrected_out_quote_source) || null }))
+    .filter((e) => e.quote);
+  const _proposedEdit = _quoteEdits.length ? _quoteEdits.reduce((a, b) => (b.quote.length > a.quote.length ? b : a)) : null;
+  const proposedQuote = _proposedEdit ? _proposedEdit.quote : null;
+  // Offered only while the form proposes that validator's quote: a stored final quote
+  // keeps its stored source. Resolving saves it as the admin's pick, as with the quote.
+  const proposedSource = rec.final_outcome_quote == null && _proposedEdit ? _proposedEdit.source : null;
 
   // Final values for the unified edit form: stored final → validators' agreed
   // correction → raw extracted. stored* is what the DB holds (change-detection base).
@@ -9635,11 +9778,16 @@ function renderAdminDetail(data) {
   const outcomeOpts = _outcomeOptionsFor(finalType, finalOutcome);
 
   // Reproduction axes: stored final -> validators' agreed correction -> extractor.
-  // Evidence stays paired with the validator quote it describes.
+  // Evidence stays paired with the validator quote it describes. A validator who
+  // named no source left the suggestion, so that is proposed for their quote, against
+  // the abstract this form shows, as consensus detects it.
   const _axisEvidence = (quoteKey, sourceKey, fallbackQuote, fallbackSource) => {
     const candidates = [v1, v2]
       .filter(Boolean)
-      .map((v) => ({ quote: (v[quoteKey] || "").trim(), source: v[sourceKey] || "" }))
+      .map((v) => {
+        const quote = (v[quoteKey] || "").trim();
+        return { quote, source: v[sourceKey] || suggestQuoteSource(quote, finalAbstractR) || "" };
+      })
       .filter((item) => item.quote);
     if (!candidates.length) return { quote: fallbackQuote, source: fallbackSource };
     return candidates.reduce((a, b) => (b.quote.length > a.quote.length ? b : a));
@@ -9859,7 +10007,10 @@ function renderAdminDetail(data) {
             <textarea id="ar-quote" class="admin-textarea" placeholder="Outcome quote…">${escapeHtml(finalQuote || "")}</textarea>
 
             <label class="admin-form-label" for="ar-quote-source">Outcome Quote Source</label>
-            <select id="ar-quote-source" class="admin-select" data-stored="${escapeHtml(finalSource)}" aria-describedby="ar-quote-source-hint"></select>
+            <!-- A validator's source for the proposed quote starts as chosen, so it is sent. -->
+            <select id="ar-quote-source" class="admin-select" data-stored="${escapeHtml(finalSource)}"${
+              proposedSource && proposedSource !== finalSource ? ` data-chosen="1"` : ""} aria-describedby="ar-quote-source-hint">${
+              proposedSource && proposedSource !== finalSource ? `<option value="${escapeHtml(proposedSource)}" selected></option>` : ""}</select>
             <p id="ar-quote-source-hint" class="admin-source-hint hidden"></p>
           </div>
 

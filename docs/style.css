@@ -1502,6 +1502,19 @@ details[open] .senior-reject-summary::before { content: "▾ "; }
   max-width: 22rem;
   font-size: 13px;
 }
+/* The extracted quote's source, read-only: under the quote, above its edit button.
+   Scoped so it outranks .hd-axis-source, defined further down. */
+.repro-axis-evidence .repro-extracted-source {
+  display: block;
+  margin: 0 0 0.4rem;
+}
+/* On its own line below the edit button, not run on after it. */
+.outcome-quote-source-row {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
 .repro-axis-prompt {
   margin: 0 0 0.45rem;
   font-size: 0.82rem;

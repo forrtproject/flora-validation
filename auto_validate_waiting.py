@@ -51,7 +51,7 @@ _HUMAN_COLUMNS = (
     "corrected_abstract, corrected_outcome_quote, corrected_outcome_computation, "
     "corrected_computational_quote, corrected_computational_source, "
     "corrected_outcome_robustness, corrected_robustness_quote, corrected_robustness_source, "
-    "doi_r_published, additional_checks"
+    "doi_r_published, additional_checks, corrected_out_quote_source"
 )
 
 

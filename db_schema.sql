@@ -1067,6 +1067,8 @@ ALTER TABLE validation_queue ADD COLUMN IF NOT EXISTS corrected_computational_so
 ALTER TABLE validation_queue ADD COLUMN IF NOT EXISTS corrected_outcome_robustness       TEXT;
 ALTER TABLE validation_queue ADD COLUMN IF NOT EXISTS corrected_robustness_quote         TEXT;
 ALTER TABLE validation_queue ADD COLUMN IF NOT EXISTS corrected_robustness_source        TEXT;
+-- Where a replication's edited quote came from, as the validator said; NULL lets consensus detect it.
+ALTER TABLE validation_queue ADD COLUMN IF NOT EXISTS corrected_out_quote_source         TEXT;
 
 -- Vocabulary for the two axes. Kept in step with extractor_vocab.REPRODUCTION_*
 -- by test_extractor_vocab.py. 'technical failure' is new and has no equivalent in

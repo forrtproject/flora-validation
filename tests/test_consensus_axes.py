@@ -79,6 +79,49 @@ def test_quote_and_source_are_selected_as_one_evidence_pair():
     assert out["out_quote_computational_source"] == "discussion"
 
 
+def test_a_longest_quote_without_a_source_gets_one_detected():
+    """A validator who left the suggested source sends none. Consensus detects it for
+    that quote, as for a replication quote, rather than publishing the axis without
+    one or keeping the extractor's, which was for another quote."""
+    record = {**_RECORD, "abstract_r": "We reran the code; it ran cleanly."}
+    out = _resolve_axes(record, _human(corrected_computational_quote="It ran cleanly."), _human())
+    assert out["outcome_computational_quote"] == "It ran cleanly."
+    assert out["out_quote_computational_source"] == "abstract"
+    out = _resolve_axes(record, _human(corrected_robustness_quote="A sentence from the results."), _human())
+    assert out["out_quote_robust_source"] == "full_text"
+    # The other axis, unedited, keeps the record's quote and source.
+    assert out["outcome_computational_quote"] == "the code ran"
+    assert out["out_quote_computational_source"] == "results"
+
+
+def test_the_longest_quote_never_borrows_the_shorter_edits_source():
+    out = _resolve_axes(
+        _RECORD,
+        _human(corrected_computational_quote="short", corrected_computational_source="discussion"),
+        _human(corrected_computational_quote="a considerably longer quote"),
+    )
+    assert out["outcome_computational_quote"] == "a considerably longer quote"
+    assert out["out_quote_computational_source"] == "full_text"     # detected, not "discussion"
+
+
+def test_the_longest_quotes_own_source_beats_detection():
+    """A quote that is in the abstract can still be placed elsewhere by its validator."""
+    record = {**_RECORD, "abstract_r": "It held under alternatives."}
+    out = _resolve_axes(record, _human(corrected_robustness_quote="It held under alternatives.",
+                                       corrected_robustness_source="discussion"), _human())
+    assert out["out_quote_robust_source"] == "discussion"
+
+
+def test_resolve_final_detects_axis_sources_against_the_published_abstract():
+    """The abstract a corrected one replaces is not the one published, so detection
+    reads the validator's, as for the replication quote."""
+    winner = _human(corrected_computational_quote="It ran cleanly.",
+                    corrected_abstract="We reran the code; it ran cleanly.")
+    final = _resolve_final(_RECORD, winner, _human())
+    assert final["out_quote_computational_source"] == "abstract"
+    assert final["out_quote_robust_source"] == "discussion"
+
+
 def test_a_source_without_its_own_quote_does_not_replace_extractor_evidence():
     out = _resolve_axes(
         _RECORD,

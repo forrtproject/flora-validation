@@ -1056,3 +1056,236 @@ def test_the_decision_log_shows_no_separate_quote_on_a_reproduction():
     assert flora._published(turned, "final_outcome_quote", "outcome_quote") is None
     back = {**row, "final_type": "replication"}
     assert flora._published(back, "final_outcome_quote", "outcome_quote") == "Extracted."
+
+
+# ── where a validator's edited replication quote is from ──────────────────────
+
+@pytest.mark.parametrize("sent,stored", [
+    ("discussion", "discussion"),
+    ("Results", "results"),
+    (" abstract | discussion ", "abstract|discussion"),
+    ("fulltext", "full_text"),                       # the validator list's spelling
+    ("full_text", "full_text"),
+    ("abstract|fulltext|full_text", "abstract|full_text"),
+    ("discussion|discussion", "discussion"),
+])
+def test_a_named_source_is_kept_tidied(sent, stored):
+    req = _request(corrected_out_quote_source=sent)
+    assert flora._validator_quote_source(req, "replication") == stored
+
+
+@pytest.mark.parametrize("sent", [
+    None, "", "  ", "|", "methods", "abstract|methods", "<b>abstract</b>",
+])
+def test_anything_else_is_dropped_not_refused(sent):
+    """A 422 would park the whole judgement in the browser over a side field."""
+    req = _request(corrected_out_quote_source=sent)
+    assert flora._validator_quote_source(req, "replication") is None
+
+
+def test_the_request_model_does_not_bound_the_source():
+    """Bounded, an oversized value would be refused with the judgement it came with."""
+    req = flora.JudgeRequest(**{**_request().model_dump(), "corrected_out_quote_source": "x" * 100_000})
+    assert flora._validator_quote_source(req, "replication") is None
+
+
+@pytest.mark.parametrize("target_type,quote", [
+    ("reproduction", "Edited before switching type."),
+    ("not_validation", "Edited before switching type."),
+    ("replication", None),
+    ("replication", "   "),
+])
+def test_only_an_edited_replication_quote_has_a_source(target_type, quote):
+    req = _request(corrected_outcome_quote=quote, corrected_out_quote_source="discussion")
+    assert flora._validator_quote_source(req, target_type) is None
+
+
+def test_the_allowed_sources_are_the_ones_the_validator_is_offered():
+    import re
+    listed = re.search(r"const _QUOTE_SOURCES = \[(.*?)\];", APP_JS).group(1)
+    offered = {"full_text" if s == "fulltext" else s for s in re.findall(r'"([a-z_]+)"', listed)}
+    assert offered == flora._VALIDATOR_QUOTE_SOURCES
+
+
+def test_a_judgement_with_no_outcome_has_no_quote_source():
+    req = _request(original_check="incorrect", outcome_check="not_applicable",
+                   corrected_outcome=None, additional_checks=None,
+                   corrected_out_quote_source="discussion")
+    assert flora._no_outcome_request(req, None).corrected_out_quote_source is None
+
+
+def test_a_source_alone_is_not_a_better_quote():
+    """Naming where the shown quote is from is not rewording it."""
+    req = _request(corrected_outcome_quote="Extracted sentence.", corrected_out_quote_source="results")
+    assert not flora._improved_outcome_evidence(req, {"outcome_quote": "Extracted sentence."}, "replication")
+    assert all("corrected_out_quote_source" not in pair
+               for pairs in flora._OUTCOME_EVIDENCE_FIELDS.values() for pair in pairs)
+
+
+_ABSTRACT = "We found it failed again."
+
+
+@pytest.mark.parametrize("quote,source,expected", [
+    ("Validator's longer quote.", "discussion", ("discussion", True)),
+    ("Validator's longer quote.", None, ("full_text", True)),     # detected
+    ("it failed again", None, ("abstract", True)),
+])
+def test_an_assignment_stores_the_source_of_an_edited_quote(quote, source, expected):
+    req = _request(corrected_outcome_quote=quote, corrected_out_quote_source=source)
+    rec = {"final_out_quote_source": "results", "out_quote_source_by": "sophie"}
+    assert flora._assignment_quote_source(req, "replication", quote, _ABSTRACT, rec) == expected
+
+
+def test_an_assignment_keeps_the_source_and_its_name_for_an_unedited_quote():
+    req = _request(corrected_outcome_quote=None)
+    rec = {"final_out_quote_source": "results", "out_quote_source_by": "sophie"}
+    assert flora._assignment_quote_source(req, "replication", "Shown.", _ABSTRACT, rec) == ("results", False)
+
+
+@pytest.mark.parametrize("final_type,final_quote", [
+    ("reproduction", None),          # a switch to reproduction drops the quote
+    ("not_validation", "Shown."),
+    ("replication", None),
+    ("replication", ""),             # an admin removed it
+])
+def test_an_assignment_with_no_replication_quote_stores_no_source(final_type, final_quote):
+    req = _request(corrected_out_quote_source="discussion")
+    rec = {"final_out_quote_source": "results", "out_quote_source_by": "sophie"}
+    assert flora._assignment_quote_source(req, final_type, final_quote, _ABSTRACT, rec) == (None, True)
+
+
+APP_PY = (ROOT / "app.py").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _endpoint(name):
+    body = APP_PY[APP_PY.index(f"def {name}("):]
+    return body[:body.index("\n@app.")]
+
+
+def test_the_source_travels_from_the_request_to_both_stores():
+    import re
+    model = re.search(r"class JudgeRequest\(BaseModel\):(.*?)\n\nclass ", APP_PY, re.S).group(1)
+    assert re.search(r"^\s+corrected_out_quote_source: str \| None = None$", model, re.M)
+    update = re.search(r"UPDATE validation_queue SET\s+is_validated = TRUE(.*?)WHERE queue_id",
+                       APP_PY, re.S).group(1)
+    assert "corrected_out_quote_source = %s" in update
+    assert APP_PY.count('"corrected_out_quote_source": req.corrected_out_quote_source') == 2
+    sql = (ROOT / "db_schema.sql").read_text(encoding="utf-8")
+    assert re.search(r"ALTER TABLE validation_queue ADD COLUMN IF NOT EXISTS\s+"
+                     r"corrected_out_quote_source\s+TEXT", sql)
+    assert '"corrected_out_quote_source": row["corrected_out_quote_source"]' in APP_PY
+
+
+def test_both_judge_endpoints_vet_the_sources_for_the_type_they_store():
+    """Both endpoints vet every source (the replication quote's and each axis's)
+    once the type is known and before anything stores or reads them."""
+    judge = _endpoint("judge")
+    vetted = judge.index("req = _with_vetted_quote_sources(req, target_type)")
+    assert judge.index("target_type, target_outcome,") < vetted
+    assert vetted < judge.index("UPDATE validation_queue SET")
+    assignment = _endpoint("assignment_judge")
+    vetted = assignment.index("req = _with_vetted_quote_sources(req, final_type)")
+    assert assignment.index("req = _with_quote_reworded(req, reworded)") < vetted
+    assert vetted < assignment.index("final_computational_quote = (")
+    assert vetted < assignment.index("summary = {")
+    assert set(flora._VALIDATOR_SOURCE_FIELDS) == {
+        "corrected_out_quote_source", "corrected_computational_source", "corrected_robustness_source"}
+
+
+# ── where a validator's edited reproduction axis quote is from ────────────────
+
+def _repro_request(**fields):
+    base = dict(corrected_outcome=None, corrected_outcome_quote=None,
+                corrected_outcome_computation="computational issues",
+                corrected_computational_quote="The code needed two fixes to run.",
+                corrected_outcome_robustness="robust",
+                corrected_robustness_quote="The conclusion held under every specification.")
+    base.update(fields)
+    return _request(**base)
+
+
+_AXES = [("corrected_computational_source", "corrected_computational_quote"),
+         ("corrected_robustness_source", "corrected_robustness_quote")]
+
+
+@pytest.mark.parametrize("field,quote_field", _AXES)
+@pytest.mark.parametrize("sent,stored", [
+    ("discussion", "discussion"),
+    (" Results ", "results"),
+    ("fulltext", "full_text"),
+    ("abstract | fulltext", "abstract|full_text"),
+])
+def test_an_axis_source_is_vetted_like_the_replication_one(field, quote_field, sent, stored):
+    req = _repro_request(**{field: sent})
+    assert flora._validator_quote_source(req, "reproduction", field) == stored
+
+
+@pytest.mark.parametrize("field,quote_field", _AXES)
+@pytest.mark.parametrize("sent", ["", "methods", "abstract|methods", "<b>results</b>",
+                                  pytest.param("x" * 100_000, id="oversized")])
+def test_a_bad_axis_source_is_dropped_not_refused(field, quote_field, sent):
+    req = _repro_request(**{field: sent})
+    assert flora._validator_quote_source(req, "reproduction", field) is None
+
+
+@pytest.mark.parametrize("field,quote_field", _AXES)
+@pytest.mark.parametrize("target_type,quote", [
+    ("reproduction", None),          # a source alone, with no edited quote
+    ("reproduction", "   "),
+    ("replication", "Edited before switching type."),
+    ("not_validation", "Edited before switching type."),
+])
+def test_only_an_edited_axis_quote_of_a_reproduction_has_a_source(field, quote_field, target_type, quote):
+    req = _repro_request(**{field: "discussion", quote_field: quote})
+    assert flora._validator_quote_source(req, target_type, field) is None
+
+
+def test_vetting_takes_each_source_on_its_own_quote():
+    """One axis's edited quote says nothing about the other's source, and a
+    reproduction's axes never vet the replication quote's source or the reverse."""
+    req = _repro_request(corrected_computational_source="fulltext",
+                         corrected_robustness_quote=None, corrected_robustness_source="discussion",
+                         corrected_outcome_quote="A replication quote.", corrected_out_quote_source="results")
+    vetted = flora._with_vetted_quote_sources(req, "reproduction")
+    assert (vetted.corrected_computational_source, vetted.corrected_robustness_source,
+            vetted.corrected_out_quote_source) == ("full_text", None, None)
+    vetted = flora._with_vetted_quote_sources(req, "replication")
+    assert (vetted.corrected_computational_source, vetted.corrected_robustness_source,
+            vetted.corrected_out_quote_source) == (None, None, "results")
+
+
+_AXIS_ABSTRACT = "The code ran after two fixes."
+
+
+@pytest.mark.parametrize("edited,chosen,expected", [
+    ("A sentence from the results.", "results", "results"),       # their own
+    ("A sentence from the results.", None, "full_text"),          # detected
+    ("the code ran after two fixes", None, "abstract"),
+    (None, None, "discussion"),                                    # unedited: as shown
+])
+def test_an_assignment_axis_source_goes_with_its_quote(edited, chosen, expected):
+    assert flora._assignment_axis_source(
+        "reproduction", edited, chosen, "discussion", _AXIS_ABSTRACT) == expected
+
+
+@pytest.mark.parametrize("final_type", ["replication", "not_validation"])
+def test_an_assignment_stores_no_axis_source_off_a_reproduction(final_type):
+    assert flora._assignment_axis_source(final_type, "Quote.", "results", "discussion", _AXIS_ABSTRACT) is None
+    assert flora._assignment_axis_source(final_type, None, None, "discussion", _AXIS_ABSTRACT) is None
+
+
+def test_the_assignment_checks_axis_sources_against_the_abstract_it_stores():
+    assignment = _endpoint("assignment_judge")
+    abstract = assignment.index("final_abstract = req.corrected_abstract")
+    for axis in ("computational", "robustness"):
+        call = assignment.index(f"final_{axis}_source = _assignment_axis_source(")
+        assert abstract < call
+        assert f"req.corrected_{axis}_quote, req.corrected_{axis}_source," in assignment[call:call + 300]
+    assert "else shown.get(\"out_quote_computational_source\")" not in assignment
+
+
+def test_the_assignment_writes_the_source_and_drops_a_stale_name():
+    assignment = _endpoint("assignment_judge")
+    assert "final_out_quote_source = %s," in assignment
+    assert "out_quote_source_by = CASE WHEN %s THEN NULL ELSE out_quote_source_by END" in assignment
+    assert "final_quote_source, clear_source_by," in assignment
