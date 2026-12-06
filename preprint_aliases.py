@@ -17,6 +17,18 @@ OSF's _v1, _v2 DOIs name versions of one preprint. Reference lists cite them
 individually, so every version DOI OpenAlex lists is recorded once one version of
 that preprint matches the record (or is already recorded).
 
+OSF itself lists a preprint's versions. For every OSF preprint DOI a record side
+already has (doi_o/r or alt_identifier_o/r), the other version DOIs OSF reports
+(api.osf.io/v2/preprints/{guid}/versions/) are added. DOIs are never built from
+the _vN pattern, so the unversioned DOI, which OSF does not report, is not added.
+A version is automatic only when OSF reports it accepted (every published version
+checked on PsyArXiv, SocArXiv and the unmoderated OSF Preprints is "accepted"),
+not withdrawn, with a registered DOI (preprint_doi_created), under a DOI prefix the
+record side already uses. Anything else is held for review. Versions that another
+record cites as its DOI, and preprints that records cite in different versions,
+are deferred. Version lists are refreshed after 7 days; at most 30 new ones are
+requested per run (--max-osf-lookups), and none after one fails.
+
 New lookups are capped per run (--max-lookups), so the first pass over FLoRA
 spreads over several nightly runs. Journal articles published more than three
 years ago are looked up once and not refreshed: a new preprint version is then
@@ -45,6 +57,9 @@ ROOT = Path(__file__).parent
 TITLE_THRESHOLD = .90
 CACHE_DAYS = 30
 SETTLED_AFTER_YEARS = 3
+OSF_CACHE_DAYS = 7
+OSF_MAX_LOOKUPS = 30
+OSF_FIELDS = 'title,preprint_doi_created,date_withdrawn,reviews_state'
 COLUMNS = ['record_id', 'flora_id', 'side', 'doi', 'alias', 'status', 'reason',
            'title_sim', 'first_author', 'alias_first_author', 'title', 'alias_title',
            'evidence_url']
@@ -59,6 +74,36 @@ def osf_version(doi):
     """
     match = _OSF.match(doi)
     return (match[1], int(match[2] or 0)) if match else (doi, 0)
+
+
+def osf_guid(doi):
+    """The base GUID of an OSF preprint DOI, any version; None for other DOIs."""
+    match = _OSF.match(doi)
+    return match[1].rsplit('/', 1)[1] if match and is_preprint_identifier(doi) else None
+
+
+def osf_request(guid):
+    """URL and parameters of one preprint's OSF version list; also its cache key."""
+    return (f'https://api.osf.io/v2/preprints/{guid}/versions/',
+            {'fields[preprints]': OSF_FIELDS, 'page[size]': 100})
+
+
+def osf_versions(data):
+    """The version DOIs OSF reports (first page), each with the reason it needs
+    review: withdrawn, not accepted, or no registered DOI. attributes.doi is the
+    journal article's DOI and never an alias."""
+    versions = []
+    for item in data.get('data') or []:
+        attributes = item.get('attributes') or {}
+        state = attributes.get('reviews_state')
+        problem = ('OSF reports this version withdrawn' if attributes.get('date_withdrawn') or state == 'withdrawn'
+                   else f'OSF review state is {state}, not accepted' if state != 'accepted'
+                   else '' if attributes.get('preprint_doi_created')
+                   else 'OSF reports no registered DOI (withdrawn or not yet registered)')
+        doi = dedup.normalize_doi((item.get('links') or {}).get('preprint_doi'))
+        if doi:
+            versions.append({'doi': doi, 'title': attributes.get('title') or '', 'problem': problem})
+    return sorted(versions, key=lambda v: v['doi'])
 
 
 def is_journal_doi(doi):
@@ -125,8 +170,9 @@ def check(record, side, group, client, bibliographies, verified=False):
     return list(results.values())
 
 
-def scan(frame, client, max_lookups=None, this_year=None):
-    """Alias candidates for every journal DOI, one OpenAlex lookup per DOI."""
+def scan(frame, client, max_lookups=None, this_year=None, osf_client=None, max_osf_lookups=None):
+    """Alias candidates for every journal DOI, one OpenAlex lookup per DOI, then
+    for every recorded OSF preprint when osf_client is given."""
     cited = {side: set(frame['doi_' + side].map(dedup.normalize_doi)) for side in ('o', 'r')}
     by_doi = {}
     for side in ('o', 'r'):
@@ -175,6 +221,76 @@ def scan(frame, client, max_lookups=None, this_year=None):
             for key, group in groups.items():
                 rows.extend({**base, **result} for result in
                             check(record, side, group, client, bibliographies, key in known_bases))
+    if osf_client is not None:
+        osf_rows, osf_stats = osf_scan(frame, osf_client, rows, max_osf_lookups)
+        rows, stats = rows + osf_rows, {**stats, **osf_stats}
+    return rows, stats
+
+
+def osf_scan(frame, client, prior, max_lookups=None):
+    """Rows for the version DOIs OSF lists for each recorded OSF preprint, one
+    lookup per preprint. OpenAlex rows (prior) win: OSF adds no second row."""
+    cited = set(frame['doi_o'].map(dedup.normalize_doi)) | set(frame['doi_r'].map(dedup.normalize_doi))
+    proposed = {(r['record_id'], r['side'], r['alias']) for r in prior}
+    flagged = {(r['record_id'], r['side']) for r in prior if r['status'] == 'self_pair'}
+    by_guid = {}
+    for index, record in frame.iterrows():
+        for side in ('o', 'r'):
+            for doi in recorded(record, side):
+                if osf_guid(doi):
+                    by_guid.setdefault(osf_guid(doi), {}).setdefault((index, side), set()).add(doi)
+    rows, failed = [], False
+    stats = {'osf_preprints': len(by_guid), 'osf_lookups': 0, 'deferred_osf_lookups': 0, 'osf_truncated': 0}
+    for guid, sides in sorted(by_guid.items()):
+        request = osf_request(guid)
+        if not client.fresh(*request):
+            if failed or (max_lookups is not None and stats['osf_lookups'] >= max_lookups):
+                stats['deferred_osf_lookups'] += 1
+                continue
+            stats['osf_lookups'] += 1
+        errors = len(client.errors)
+        data = client.get(*request)
+        if len(client.errors) > errors:
+            failed = True  # e.g. a Retry-After beyond the budget: ask OSF again next run
+            continue
+        stats['osf_truncated'] += bool((data.get('links') or {}).get('next'))
+        versions = [v for v in osf_versions(data) if osf_guid(v['doi']) == guid]
+        # Records citing different versions of one preprint as their DOI may be duplicates.
+        own = {d for d in (dedup.normalize_doi(frame.loc[i].get('doi_' + s)) for i, s in sides)
+               if osf_guid(d) == guid}
+        for (index, side), dois in sides.items():
+            record = frame.loc[index]
+            rid, doi = record.get('id', ''), dedup.normalize_doi(record.get('doi_' + side))
+            if not versions or (rid, side) in flagged:
+                continue
+            via = doi if doi in dois else min(dois)
+            base = {'record_id': rid, 'flora_id': record.get('flora_id', ''), 'side': side, 'doi': doi,
+                    'evidence_url': request[0], 'origin': 'osf:' + via}
+            other = recorded(record, 'o' if side == 'r' else 'r')
+            clash = sorted(d for d in other if osf_guid(d) == guid)
+            if clash:
+                rows.append({**base, 'alias': clash[0], 'status': 'self_pair',
+                             'reason': 'OSF lists the original and replication as versions of one preprint'})
+                continue
+            if {osf_guid(d) for d in other} & ({osf_guid(d) for d in recorded(record, side)} - {None}):
+                continue  # another preprint pairs this side with the other: held, as OpenAlex holds it
+            known, prefixes = recorded(record, side), {d.split('/')[0] for d in dois}
+            title = str(record.get('title_' + side) or '')
+            for version in versions:
+                alias = version['doi']
+                if alias in known or (rid, side, alias) in proposed:
+                    continue
+                status, reason = (
+                    ('deferred', 'records cite different versions of this preprint; check for a duplicate')
+                    if len(own) > 1 and doi in own
+                    else ('deferred', 'another record cites this OSF version as its DOI') if alias in cited
+                    else ('review', version['problem']) if version['problem']
+                    else ('review', 'OSF lists this preprint under another DOI prefix')
+                    if alias.split('/')[0] not in prefixes
+                    else ('auto', 'OSF version of recorded preprint ' + via))
+                rows.append({**base, 'alias': alias, 'status': status, 'reason': reason, 'title': title,
+                             'alias_title': version['title'],
+                             'title_sim': round(dedup.title_similarity(title, version['title']), 4)})
     return rows, stats
 
 
@@ -196,7 +312,7 @@ def apply_aliases(cur, rows):
     wanted = {}
     for row in rows:
         if row['status'] == 'auto':
-            wanted.setdefault((row['record_id'], row['side'], row['doi']), []).append(row['alias'])
+            wanted.setdefault((row['record_id'], row['side'], row['doi']), []).append(row)
     for record_id in sorted({key[0] for key in wanted}):
         cur.execute("SELECT pg_advisory_xact_lock(hashtext('flora_record_changes'), hashtext(%s))", (record_id,))
     results = []
@@ -205,16 +321,24 @@ def apply_aliases(cur, rows):
         if record is None:
             continue
         fields, notes = {}, {}
-        for (rid, side, doi), aliases in wanted.items():
-            # Never alias a record whose DOI changed since discovery.
+        for (rid, side, doi), group in wanted.items():
+            # Never alias a record whose DOI changed since discovery, nor add OSF
+            # versions of a preprint the live record no longer records.
             if rid != record_id or dedup.normalize_doi(record.get('doi_' + side)) != doi:
                 continue
+            live = recorded(record, side)
+            group = [r for r in group if not r.get('origin', '').startswith('osf:') or r['origin'][4:] in live]
+            openalex = [r['alias'] for r in group if not r.get('origin')]
+            osf = [r['alias'] for r in group if r.get('origin')]
             field = 'alt_identifier_' + side
-            value = planned_alias(record.get(field), aliases)
+            value = planned_alias(record.get(field), openalex + osf)
             if value:
                 fields[field] = value
-                notes[field] = ('Preprint version listed by OpenAlex; preprint title and first '
-                                'author match: ' + ', '.join(aliases))[:flora_edits.NOTE_LIMIT]
+                notes[field] = '; '.join(
+                    (['Preprint version listed by OpenAlex; preprint title and first author match: '
+                      + ', '.join(openalex)] if openalex else [])
+                    + (['Versions OSF lists for the recorded preprint: ' + ', '.join(osf)] if osf else [])
+                )[:flora_edits.NOTE_LIMIT]
         if fields:
             version = flora_edits.version(cur, record['export_id'])
             results.append(flora_service.update_record(cur, record['export_id'], fields, [],
@@ -245,12 +369,16 @@ def main():
     parser.add_argument('--cache', type=Path, default=ROOT / 'cache/preprint_aliases')
     parser.add_argument('--max-lookups', type=int, default=1000,
                         help='uncached OpenAlex lookups per run; the rest wait for a later run')
+    parser.add_argument('--max-osf-lookups', type=int, default=OSF_MAX_LOOKUPS,
+                        help='uncached OSF version lists per run; the rest wait for a later run')
     args = parser.parse_args()
-    client = Client(args.cache, ttl_days=CACHE_DAYS)
+    # One cache directory: entries are keyed by request URL, and the TTL applies on read.
+    client, osf = Client(args.cache, ttl_days=CACHE_DAYS), Client(args.cache, ttl_days=OSF_CACHE_DAYS)
+    lookups = {'max_lookups': args.max_lookups, 'osf_client': osf, 'max_osf_lookups': args.max_osf_lookups}
     if not args.apply:
         frame = pd.read_csv(args.input, dtype=str).fillna('')
-        rows, stats = scan(frame, client, args.max_lookups)
-        print(json.dumps(write(rows, stats, args.output, client.errors), indent=2))
+        rows, stats = scan(frame, client, **lookups)
+        print(json.dumps(write(rows, stats, args.output, {**client.errors, **osf.errors}), indent=2))
         return 0
     from dotenv import load_dotenv
     import psycopg2
@@ -262,11 +390,12 @@ def main():
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             frame = live_frame(cur)
         conn.rollback()  # no open transaction during external lookups
-        rows, stats = scan(frame, client, args.max_lookups)
+        rows, stats = scan(frame, client, **lookups)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             results = apply_aliases(cur, rows)
         conn.commit()
-        status = write(rows, {**stats, 'records_updated': len(results)}, args.output, client.errors)
+        errors = {**client.errors, **osf.errors}
+        status = write(rows, {**stats, 'records_updated': len(results)}, args.output, errors)
         print(json.dumps(status, indent=2))
     except Exception:
         conn.rollback()
@@ -274,7 +403,7 @@ def main():
     finally:
         conn.close()
     # Failed lookups skip only their DOIs; flag them without discarding verified aliases.
-    return 1 if client.errors else 0
+    return 1 if errors else 0
 
 
 if __name__ == '__main__':

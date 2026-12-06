@@ -108,6 +108,20 @@ one version matches (or is already recorded), every version DOI OpenAlex lists i
 added, so downstream users need not normalise versions. DOIs OpenAlex does not
 list are never constructed.
 
+OSF itself lists a preprint's versions. For every OSF preprint DOI a record side
+already has (doi_o/r or alt_identifier_o/r), the job reads
+`api.osf.io/v2/preprints/{guid}/versions/` and adds the other version DOIs OSF
+reports. For example, VAL-000385 cites `10.31234/osf.io/ezp6d_v1` and gains
+`10.31234/osf.io/ezp6d_v2`. DOIs are never built from the _vN pattern, so the
+unversioned DOI, which OSF does not report, is not added. A version is added
+automatically only when OSF reports it accepted (every published version checked
+on PsyArXiv, SocArXiv and the unmoderated OSF Preprints is "accepted"), not
+withdrawn, with a registered DOI (`preprint_doi_created`), under a DOI prefix the
+record side already uses; anything else goes to review. The journal DOI that OSF
+serves as `attributes.doi` is never an alias. OSF version lists are refreshed after
+seven days. At most 30 new lists are requested per run (`--max-osf-lookups`), and
+after one request fails no new ones are made that run; cached lists are still used.
+
 ```sh
 # Preview from the release CSV; writes output/preprint_alias_candidates.csv.
 python3 preprint_aliases.py
@@ -116,12 +130,16 @@ python3 preprint_aliases.py --apply
 ```
 
 Statuses in the candidate CSV: `auto` (added on --apply), `review` (renamed,
-another first author or a failed lookup), `deferred` (another record cites the
-preprint as its DOI, on either side, so the pair is a duplicate for the
-published-version resolver), and `self_pair` (OpenAlex lists the row's original and replication as
-versions of one paper, including through the other side's aliases or another OSF
-version; the row needs a person's check). Aliases are written with
-actor `automation:preprint-aliases` and can be reverted in the FLoRA editor.
+another first author or a failed lookup; for OSF versions, withdrawn, not accepted,
+no registered DOI, or listed under another DOI prefix), `deferred` (another record
+cites the preprint as its DOI, on either side, so the pair is a duplicate for the
+published-version resolver; for OSF versions also when records cite different
+versions of one preprint as their DOI), and `self_pair` (OpenAlex or OSF lists the
+row's original and replication as versions of one paper, including through the
+other side's aliases or another OSF version; the row needs a person's check). An
+alias both sources propose gets one row, OpenAlex's. Aliases are written with
+actor `automation:preprint-aliases` and can be reverted in the FLoRA editor; OSF
+versions are noted as "Versions OSF lists for the recorded preprint".
 
 In the December 2026 check, 17 of 340 randomly sampled journal DOIs (5%) had a
 preprint OpenAlex knew and FLoRA did not record, and every inspected candidate
@@ -191,7 +209,8 @@ at least .5 seconds apart, with bounded retries and Retry-After handling.
 Cooldowns longer than 60 seconds are reported as failed lookups without waiting
 or retrying before the provider permits; both seconds and HTTP dates are supported. Resolver
 responses including 404/410 misses expire after seven days. The alias job keeps
-them for 30 days, and indefinitely for journal articles over three years old.
+them for 30 days (indefinitely for journal articles over three years old) and
+OSF version lists for seven days.
 Transient failures are not cached as absence. Actions cache preserves successful results between runs.
 Discovery failures remain visible in logs and the status artifact and do not block
 a validated release. Failed automatic batches roll back; review-only candidates

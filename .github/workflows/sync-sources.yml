@@ -104,10 +104,12 @@ jobs:
           restore-keys: preprint-aliases-${{ runner.os }}-
 
       # Preprint versions that OpenAlex lists for FLoRA's journal DOIs become
-      # alt_identifier aliases when the preprint's title and first author match.
-      # New lookups are capped per run, so the first pass over FLoRA spreads over
-      # a few nights; articles over three years old are not looked up again, and
-      # newer ones are refreshed after 30 days. Others stay in the review artifact.
+      # alt_identifier aliases when the preprint's title and first author match,
+      # and so do the other registered versions OSF lists for a recorded OSF
+      # preprint. New lookups are capped per run, so the first pass over FLoRA
+      # spreads over a few nights; articles over three years old are not looked up
+      # again, newer ones are refreshed after 30 days and OSF version lists after
+      # seven (at most 30 new per run). Others stay in the review artifact.
       - name: Record verified preprint aliases
         id: preprint_aliases
         continue-on-error: true
