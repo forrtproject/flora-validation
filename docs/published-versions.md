@@ -15,7 +15,8 @@ python3 published_versions.py
 
 ## Evidence and confidence
 
-The [OSF API](https://developer.osf.io/) supplies `article_doi`. Crossref's
+The [OSF API](https://developer.osf.io/) supplies the journal article's DOI as
+`attributes.doi` (OSF's article_doi field). Crossref's
 [relation metadata](https://www.crossref.org/documentation/schema-library/markup-guide-metadata-segments/relationships/)
 is checked in both directions: is-preprint-of/is-version-of on a preprint, and
 has-preprint/has-version on journal records found through paginated relation.object

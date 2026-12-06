@@ -203,7 +203,8 @@ def linked_versions(doi, client, title='', author=''):
     if guid:
         url = f'https://api.osf.io/v2/preprints/{guid}/'
         data = client.get(url).get('data', {})
-        target = normalize_doi(data.get('attributes', {}).get('article_doi', ''))
+        # OSF serves the journal article's DOI (its article_doi) as attributes.doi.
+        target = normalize_doi(data.get('attributes', {}).get('doi') or '')
         if target:
             links.setdefault(target, []).append(('osf:article_doi', url))
     work = client.work(doi)

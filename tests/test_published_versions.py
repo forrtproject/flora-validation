@@ -27,7 +27,7 @@ class FakeClient:
         if 'api.openalex.org' in url:
             return {}
         if 'api.osf.io' in url:
-            return {'data': {'attributes': {'article_doi': self.article_doi}}}
+            return {'data': {'attributes': {'doi': self.article_doi}}}
         return {'message': {'items': self.reverse}}
 
     def work(self, doi):
