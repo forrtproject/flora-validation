@@ -446,9 +446,18 @@ is empty. `admin_resolve` stores the removal as `''` in `final_outcome_quote`, a
 cleared `final_doi_o` is, and NULL in `validated`. `''` then stays removed wherever the
 quote is read (the form, `approval_values` and its `_apPublished` copy, and
 `_effective_record` for assignments), while NULL still means no decision, so the
-extracted quote. Before, a blank box kept the stored quote and source. On a reproduction
-the *Outcome* select is hidden, since resolving never sent it for one, and the quote
-box notes that FLoRA shows the axis quotes instead.
+extracted quote. Before, a blank box kept the stored quote and source.
+
+A reproduction has no separate outcome quote or source: its evidence is the quote and
+source on each axis, and FLoRA builds its outcome quote from those two
+(`transform_sources.derive_quote`). So the resolve form hides *Outcome*, *Outcome Quote*
+and *Outcome Quote Source* for a reproduction and sends nothing for them, and every
+path that saves or publishes one (`admin_resolve`, `_resolve_final` and the consensus
+insert, `approval_values` and `_apPublished`, `assignment_judge`) writes NULL for both,
+whatever was extracted or sent. The extractor's own `outcome_quote` on a reproduction is
+left in place, unused. Rows written before this get a one-off cleanup (December 2026):
+an axis with no quote of its own and a real judgement (not "not checked") takes the
+separate quote and its source, then the separate quote is cleared.
 
 ### Modes
 

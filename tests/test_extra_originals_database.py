@@ -907,3 +907,30 @@ def test_a_quote_left_alone_is_kept(admin_api, local_database):
     assert _resolve(client, record_id, corrected_outcome_quote="We found no effect.").status_code == 200
     published = _row(local_database, "validated", record_id)
     assert (published["outcome_quote"], published["out_quote_source"]) == ("We found no effect.", "abstract")
+
+
+def test_a_reproduction_is_resolved_without_a_separate_quote(admin_api, local_database):
+    """10.1111/ecin.13242: turned into a reproduction, the entry kept its replication
+    quote and "Abstract". A reproduction's evidence is the quote and source on each
+    axis, so even a separate quote sent with the resolve is not stored or published."""
+    client, _ = admin_api
+    with local_database, _cursor(local_database) as cur:
+        record_id = _pending_entry(cur, outcome="mixed", outcome_quote="We found no effect.",
+                                   out_quote_source="abstract")
+    response = _resolve(client, record_id, type_check="incorrect", corrected_type="reproduction",
+                        outcome_check="incorrect", corrected_outcome_quote="We found no effect.",
+                        out_quote_source="abstract",
+                        corrected_outcome_computation="computational issues",
+                        corrected_computational_quote="We found no effect.",
+                        corrected_computational_source="abstract",
+                        corrected_outcome_robustness="not checked")
+    assert response.status_code == 200, response.text
+
+    published = _row(local_database, "validated", record_id)
+    assert published["type"] == "reproduction"
+    assert (published["outcome_quote"], published["out_quote_source"], published["out_quote_source_by"]) \
+        == (None, None, None)
+    assert (published["outcome_computational_quote"], published["out_quote_computational_source"]) \
+        == ("We found no effect.", "abstract")
+    row = _row(local_database, "unvalidated", record_id)
+    assert (row["final_outcome_quote"], row["final_out_quote_source"]) == (None, None)

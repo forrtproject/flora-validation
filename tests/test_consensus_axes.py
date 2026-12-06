@@ -154,3 +154,21 @@ def test_axis_quotes_do_not_count_toward_corrections_agreeing():
     for field in ("corrected_computational_quote", "corrected_robustness_quote",
                   "corrected_computational_source", "corrected_robustness_source"):
         assert field not in _CORRECTION_FIELDS
+
+
+def test_a_reproduction_resolves_no_separate_quote():
+    """A reproduction's evidence is its axis quotes; the separate outcome quote and its
+    source, even the extractor's or a validator's, are not carried into final."""
+    from consensus_engine import _resolve_final
+    record = {"type": "replication", "outcome": "mixed", "outcome_quote": "A replication quote.",
+              "out_quote_source": "abstract", "abstract_r": "A replication quote."}
+    winner = {"corrected_type": "reproduction", "type_check": "incorrect",
+              "corrected_outcome_quote": "Another quote.",
+              "corrected_outcome_computation": "computational issues",
+              "corrected_outcome_robustness": "robustness challenges"}
+    final = _resolve_final(record, winner)
+    assert final["type"] == "reproduction"
+    assert (final["outcome_quote"], final["out_quote_source"]) == (None, None)
+    # A replication still carries one.
+    final = _resolve_final({**record}, {"type_check": "correct"})
+    assert final["outcome_quote"] == "A replication quote."

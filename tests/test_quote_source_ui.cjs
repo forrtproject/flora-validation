@@ -159,22 +159,32 @@ const entry = (over = {}) => ({
     await review(entry());
     assert.equal((await resolve()).corrected_outcome_quote, IN_ABSTRACT);
 
-    // ---- A reproduction is coded on its axes: the replication outcome select is not offered.
+    // ---- A reproduction is coded on its axes, each with its own quote and source: the
+    // replication outcome, quote and source are not offered, and nothing is sent for them.
     const outcomeSel = page.locator("#ar-outcome-sel");
-    await review(entry({ type: "reproduction", outcome: "mixed" }));
-    assert.equal(await outcomeSel.isVisible(), false);
-    assert.equal(await page.locator("#ar-outcome-label").isVisible(), false);
-    assert.equal(await page.locator("#ar-quote-repro-note").isVisible(), true);
+    const replicationOnly = async (shown, why) => {
+      for (const el of [outcomeSel, page.locator("#ar-outcome-label"), quote, source]) {
+        assert.equal(await el.isVisible(), shown, why);
+      }
+    };
+    await review(entry({ type: "reproduction", outcome: "mixed", out_quote_source: "abstract" }));
+    await replicationOnly(false, "a reproduction");
+    assert.equal(await page.locator("#ar-repro-axes").isVisible(), true);
+    assert.equal(await page.locator(".final-preview-card .fp-row", { hasText: "Quote source" }).count(), 0);
     await page.locator("#ar-type-sel").selectOption("replication");
-    assert.equal(await outcomeSel.isVisible(), true);
-    assert.equal(await page.locator("#ar-quote-repro-note").isVisible(), false);
+    await replicationOnly(true, "switched to a replication");
     await page.locator("#ar-type-sel").selectOption("reproduction");
-    assert.equal(await outcomeSel.isVisible(), false);
+    await replicationOnly(false, "and back");
     await review(entry({ outcome: "mixed" }));
-    assert.equal(await outcomeSel.isVisible(), true);
-    assert.equal(await page.locator("#ar-quote-repro-note").isVisible(), false);
+    await replicationOnly(true, "a replication");
     await page.locator("#ar-type-sel").selectOption("reproduction");
-    assert.equal(await outcomeSel.isVisible(), false, "a replication turned reproduction");
+    await replicationOnly(false, "a replication turned reproduction");
+    for (const select of ["#ar-outcome-computation", "#ar-outcome-robustness"]) {
+      await page.locator(select).selectOption({ index: 1 });
+    }
+    const asReproduction = await resolve();
+    assert.equal(asReproduction.corrected_outcome_quote, null, "no separate quote for a reproduction");
+    assert.equal(asReproduction.out_quote_source, null);
 
     // ---- A validators' proposal is what the form holds, so it is what is checked.
     await review(entry({ outcome_quote: NOT_IN_ABSTRACT, validator_1: { corrected_outcome_quote: IN_ABSTRACT } }));

@@ -205,3 +205,15 @@ def test_a_removed_quote_is_not_published_and_takes_its_source_with_it():
     # NULL is no decision: the extracted quote and source stand, as before.
     published = approval_values(EXTRACTED)
     assert (published["outcome_quote"], published["out_quote_source"]) == ("It failed.", "abstract")
+
+
+@pytest.mark.parametrize("record", [
+    REPRODUCTION,
+    {**REPRODUCTION, **CORRECTED_AXES, "final_outcome_quote": "A separate quote.",
+     "final_out_quote_source": "abstract"},
+    {**EXTRACTED, "final_type": "reproduction", **CORRECTED_AXES},   # turned into one
+])
+def test_a_reproduction_publishes_no_separate_quote(record):
+    """Its evidence is the axis quotes; FLoRA joins those into the outcome quote."""
+    published = approval_values(record)
+    assert (published["outcome_quote"], published["out_quote_source"]) == (None, None)

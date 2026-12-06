@@ -366,7 +366,8 @@ def test_an_untouched_suggestion_is_sent_as_null():
     and a stamped source is locked against the backfill: a suggestion nobody touched must
     not get there."""
     app_js = (_ROOT / "docs" / "app.js").read_text(encoding="utf-8")
-    assert 'out_quote_source:        _quoteSourceToSend($("#ar-quote-source"))' in app_js
+    assert ('out_quote_source:        newType === "reproduction" ? null : '
+            '_quoteSourceToSend($("#ar-quote-source"))') in app_js
 
 
 # ---------------------------------------------------------------------------

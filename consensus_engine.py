@@ -266,7 +266,8 @@ def approval_values(rec: dict) -> dict:
                 or outcome == "not_a_replication":
             raise ValueError("Resolve a valid replication outcome before approval")
     final_doi_o = rec.get("final_doi_o")
-    quote_removed = rec.get("final_outcome_quote") == ""
+    # A reproduction has no separate outcome quote: its evidence is the axis quotes.
+    no_outcome_quote = approved_type == "reproduction" or rec.get("final_outcome_quote") == ""
     return {
         "type": approved_type,
         "outcome": outcome,
@@ -279,8 +280,9 @@ def approval_values(rec: dict) -> dict:
         "title_o": rec.get("final_title_o") or rec.get("title_o"),
         # '' is a quote an admin removed (admin_resolve): it stays removed, and a
         # removed quote has no source. NULL means no decision, so the extracted one.
-        "outcome_quote": None if quote_removed else (rec.get("final_outcome_quote") or rec.get("outcome_quote")),
-        "out_quote_source": None if quote_removed else (
+        # A reproduction publishes neither, whatever is stored.
+        "outcome_quote": None if no_outcome_quote else (rec.get("final_outcome_quote") or rec.get("outcome_quote")),
+        "out_quote_source": None if no_outcome_quote else (
             rec.get("final_out_quote_source") or rec.get("out_quote_source")),
         "doi_r_published": rec.get("doi_r_published"),
     }
@@ -557,9 +559,13 @@ def _resolve_final(record: dict, winner: dict, other: dict | None = None) -> dic
         "title_o": winner.get("corrected_title_o") or record.get("title_o"),
         "outcome": final_outcome,
         "type":    final_type,
-        "outcome_quote": max(quotes, key=len) if quotes else record.get("outcome_quote"),
+        # A reproduction's evidence is its two axis quotes (resolved_axes above); it has
+        # no separate outcome quote or source. FLoRA builds the joined one from the axes.
+        "outcome_quote": None if final_type == "reproduction"
+                         else max(quotes, key=len) if quotes else record.get("outcome_quote"),
         # check the source against the same abstract we publish (corrected if present)
-        "out_quote_source": _resolve_quote_source(record, quotes, final_abstract or record.get("abstract_r")),
+        "out_quote_source": None if final_type == "reproduction"
+                            else _resolve_quote_source(record, quotes, final_abstract or record.get("abstract_r")),
         "abstract_r": final_abstract,
         "doi_r_published": winner.get("doi_r_published") or record.get("doi_r_published"),
     }
@@ -701,8 +707,9 @@ def _insert_validated(cur, record: dict, final: dict) -> bool:
             wid_r,
             final["type"],
             final["outcome"],
-            final.get("outcome_quote") or record.get("outcome_quote"),
-            final.get("out_quote_source") or record.get("out_quote_source"),
+            # A reproduction has none (see _resolve_final): no fallback to the record's.
+            None if final["type"] == "reproduction" else final.get("outcome_quote") or record.get("outcome_quote"),
+            None if final["type"] == "reproduction" else final.get("out_quote_source") or record.get("out_quote_source"),
             # Already resolved against the record in _resolve_axes, so no second
             # fallback here — that would resurrect an extractor value the winning
             # validator deliberately left blank.

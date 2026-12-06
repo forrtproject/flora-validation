@@ -777,21 +777,25 @@ def _decided(conn, record_id):
     return row
 
 
-def test_an_assignment_shows_and_keeps_the_earlier_decision(api, local_database):
+@pytest.mark.parametrize("decided_quote, shown_quote", [
+    (None, "We found no effect."),     # no decision falls back to the extracted quote
+    ("", ""),                          # a quote an admin removed (admin_resolve) stays removed
+])
+def test_an_assignment_shows_and_keeps_the_earlier_decision(api, local_database, decided_quote, shown_quote):
     client, coder_id = api
-    record_id = _record(local_database, final_outcome="successful", final_outcome_quote="",
+    record_id = _record(local_database, final_outcome="successful", final_outcome_quote=decided_quote,
                         final_title_r="A corrected title")
     _assign(local_database, record_id, coder_id)
     pair = client.get(f"/api/assignment/{record_id}").json()["pair"]
     assert pair["outcome"] == "successful"
-    assert pair["outcome_phrase"] == "We found no effect."     # a blank decision falls back
+    assert pair["outcome_phrase"] == shown_quote
     assert pair["title_r"] == "A corrected title"
     response = client.post("/api/assignment-judge", json=_judge_payload(
         record_id, additional_checks={"shown_outcome": pair["outcome"]}))
     assert response.status_code == 200, response.text
     # "Looks right" stored exactly what the screen showed.
     assert _decided(local_database, record_id) == {
-        "final_outcome": "successful", "final_outcome_quote": "We found no effect.",
+        "final_outcome": "successful", "final_outcome_quote": shown_quote,
         "final_title_r": "A corrected title"}
 
 
@@ -1039,3 +1043,16 @@ def test_the_decision_log_sees_a_removed_quote_and_its_source_go():
         assert flora._published(after, final, raw) is None
     # Any other blank decision still falls back, as before.
     assert flora._published({"title_r": "Extracted", "final_title_r": ""}, "final_title_r", "title_r") == "Extracted"
+
+
+def test_the_decision_log_shows_no_separate_quote_on_a_reproduction():
+    """A reproduction publishes its axis quotes only; the extractor's separate quote
+    under a NULL final must not read as published (or as changed) in the log."""
+    row = {"type": "reproduction", "final_type": None, "outcome_quote": "Extracted.",
+           "out_quote_source": "abstract", "final_outcome_quote": None, "final_out_quote_source": None}
+    assert flora._published(row, "final_outcome_quote", "outcome_quote") is None
+    assert flora._published(row, "final_out_quote_source", "out_quote_source") is None
+    turned = {**row, "type": "replication", "final_type": "reproduction"}
+    assert flora._published(turned, "final_outcome_quote", "outcome_quote") is None
+    back = {**row, "final_type": "replication"}
+    assert flora._published(back, "final_outcome_quote", "outcome_quote") == "Extracted."

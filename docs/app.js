@@ -7283,9 +7283,10 @@ function _apPublished(rec) {
     // A deliberately blank original DOI stays blank.
     doi_o: rec.final_doi_o != null ? rec.final_doi_o : rec.doi_o,
     title_o: rec.final_title_o || rec.title_o,
-    // '' is a quote an admin removed: it stays removed, with no source (approval_values).
-    outcome_quote: rec.final_outcome_quote === "" ? null : rec.final_outcome_quote || rec.outcome_quote,
-    out_quote_source: rec.final_outcome_quote === "" ? null : rec.final_out_quote_source || rec.out_quote_source,
+    // '' is a quote an admin removed: it stays removed, with no source, and a
+    // reproduction has neither: its evidence is the axis quotes (approval_values).
+    outcome_quote: repro || rec.final_outcome_quote === "" ? null : rec.final_outcome_quote || rec.outcome_quote,
+    out_quote_source: repro || rec.final_outcome_quote === "" ? null : rec.final_out_quote_source || rec.out_quote_source,
   };
 }
 
@@ -9509,7 +9510,8 @@ function renderAdminDetail(data) {
       finalDoiO      !== rec.doi_o                            ? ["Original DOI",      rec.doi_o,          finalDoiO]      : null,
       finalType      && finalType      !== rec.type           ? ["Type",              rec.type,           finalType]      : null,
       finalOutcome   && finalOutcome   !== rec.outcome        ? ["Outcome",           fmtOutcome(rec.outcome), fmtOutcome(finalOutcome)] : null,
-      finalQuote     && finalQuote     !== rec.outcome_quote  ? ["Quote",             rec.outcome_quote,  finalQuote]     : null,
+      finalQuote     && finalQuote     !== rec.outcome_quote  && finalType !== "reproduction"
+                                                              ? ["Quote",             rec.outcome_quote,  finalQuote]     : null,
       finalAbstractR && finalAbstractR !== rec.abstract_r     ? ["Abstract",          rec.abstract_r,     finalAbstractR] : null,
       finalPubDoiR   && finalPubDoiR   !== storedPubDoi       ? ["Published DOI",     storedPubDoi,       finalPubDoiR]   : null,
     ].filter(Boolean);
@@ -9551,8 +9553,8 @@ function renderAdminDetail(data) {
         ${finalType === "reproduction" ? `
           <div class="fp-row"><span class="fp-label">Computation</span><span class="fp-value">${escapeHtml(fmtOutcome(finalComputation) || "Not coded")}</span></div>
           <div class="fp-row"><span class="fp-label">Robustness</span><span class="fp-value">${escapeHtml(fmtOutcome(finalRobustness) || "Not coded")}</span></div>` : ""}
-        ${finalQuote ? `<div class="fp-row fp-quote-row"><span class="fp-label">Quote</span><span class="fp-value fp-quote">"${escapeHtml(finalQuote)}"</span></div>` : ""}
-        ${finalQuote ? `<div class="fp-row"><span class="fp-label">Quote source</span><span class="fp-value">${sourceText}${rec.out_quote_source_by ? ` <span class="fp-src-by">· set by ${escapeHtml(rec.out_quote_source_by)}</span>` : ""}</span></div>` : ""}
+        ${finalQuote && finalType !== "reproduction" ? `<div class="fp-row fp-quote-row"><span class="fp-label">Quote</span><span class="fp-value fp-quote">"${escapeHtml(finalQuote)}"</span></div>` : ""}
+        ${finalQuote && finalType !== "reproduction" ? `<div class="fp-row"><span class="fp-label">Quote source</span><span class="fp-value">${sourceText}${rec.out_quote_source_by ? ` <span class="fp-src-by">· set by ${escapeHtml(rec.out_quote_source_by)}</span>` : ""}</span></div>` : ""}
       </div>
       ${finalAbstractR ? `<details class="fp-abstract"><summary>Abstract${finalAbstractR !== rec.abstract_r ? " (edited)" : ""}</summary><p class="fp-abstract-text">${escapeHtml(finalAbstractR)}</p></details>` : ""}
       ${changesSection}
@@ -9625,7 +9627,8 @@ function renderAdminDetail(data) {
     finalStudyR !== storedStudyR || finalStudyO !== storedStudyO ||
     finalDoiO !== storedDoiO || finalType !== storedType ||
     finalOutcome !== storedOutcome || finalUrlR !== storedUrlR ||
-    (finalQuote || "") !== (storedQuote || "") ||
+    // A reproduction's separate quote is hidden and never sent, so it proposes nothing.
+    (finalType !== "reproduction" && (finalQuote || "") !== (storedQuote || "")) ||
     finalAbstractR !== storedAbstractR || finalPubDoiR !== storedPubDoi;
 
 
@@ -9848,12 +9851,17 @@ function renderAdminDetail(data) {
           <label id="ar-outcome-label" class="admin-form-label${finalType === "reproduction" ? " hidden" : ""}" for="ar-outcome-sel">Outcome</label>
           <select id="ar-outcome-sel" class="admin-select${finalType === "reproduction" ? " hidden" : ""}">${outcomeOpts}</select>
 
-          <label class="admin-form-label">Outcome Quote<span id="ar-quote-repro-note" class="admin-label-note${finalType === "reproduction" ? "" : " hidden"}">FLoRA shows the axis quotes below for a reproduction; empty this box to remove this quote and its source</span></label>
-          <textarea id="ar-quote" class="admin-textarea" placeholder="Outcome quote…">${escapeHtml(finalQuote || "")}</textarea>
+          <!-- A replication's quote and source. A reproduction has none of its own: its
+               evidence is the quote and source on each axis below, so these are hidden
+               and resolving sends nothing for them. -->
+          <div id="ar-quote-fields" class="${finalType === "reproduction" ? "hidden" : ""}">
+            <label class="admin-form-label" for="ar-quote">Outcome Quote</label>
+            <textarea id="ar-quote" class="admin-textarea" placeholder="Outcome quote…">${escapeHtml(finalQuote || "")}</textarea>
 
-          <label class="admin-form-label">Outcome Quote Source</label>
-          <select id="ar-quote-source" class="admin-select" data-stored="${escapeHtml(finalSource)}" aria-describedby="ar-quote-source-hint"></select>
-          <p id="ar-quote-source-hint" class="admin-source-hint hidden"></p>
+            <label class="admin-form-label" for="ar-quote-source">Outcome Quote Source</label>
+            <select id="ar-quote-source" class="admin-select" data-stored="${escapeHtml(finalSource)}" aria-describedby="ar-quote-source-hint"></select>
+            <p id="ar-quote-source-hint" class="admin-source-hint hidden"></p>
+          </div>
 
           <!-- Two independently coded axes, each with its own evidence. A reproduction
                can fail computationally and still find the conclusion robust, so these
@@ -9969,8 +9977,7 @@ function renderAdminDetail(data) {
     if (sel) sel.innerHTML = _outcomeOptionsFor(ev.target.value, "");
     const repro = ev.target.value === "reproduction";
     $("#ar-repro-axes")?.classList.toggle("hidden", !repro);
-    for (const id of ["#ar-outcome-label", "#ar-outcome-sel"]) $(id)?.classList.toggle("hidden", repro);
-    $("#ar-quote-repro-note")?.classList.toggle("hidden", !repro);
+    for (const id of ["#ar-outcome-label", "#ar-outcome-sel", "#ar-quote-fields"]) $(id)?.classList.toggle("hidden", repro);
     // The other-type button always offers the type the form is not set to.
     const other = $("#admin-other-type-btn");
     if (other) {
@@ -10386,7 +10393,8 @@ async function submitAdminResolve(recordId) {
     corrected_title_o:       studyOChanged   ? (newStudyO    || null)   : null,
     corrected_outcome:       newType === "replication" && outcomeChanged ? newOutcome : null,
     // '' is meaningful: an emptied box removes the quote, and its source with it.
-    corrected_outcome_quote: newQuote,
+    // A reproduction has no separate quote (the fields are hidden), so nothing goes.
+    corrected_outcome_quote: newType === "reproduction" ? null : newQuote,
     corrected_title_r:       studyRChanged   ? (newStudyR    || null)   : null,
     corrected_doi_r:         doiRChanged     ? (newDoiR      || null)   : null,
     corrected_url_r:         urlRChanged     ? (newUrlR      || null)   : null,
@@ -10394,7 +10402,7 @@ async function submitAdminResolve(recordId) {
     // '' is meaningful here (clear the stored value); null means unchanged.
     doi_r_published:         newPubDoi !== origPubDoi ? newPubDoi : null,
     alt_identifier_r:        newAltIds !== origAltIds ? newAltIds : null,
-    out_quote_source:        _quoteSourceToSend($("#ar-quote-source")),
+    out_quote_source:        newType === "reproduction" ? null : _quoteSourceToSend($("#ar-quote-source")),
     // Reproduction axes. Absent from the form on a replication, so these send null
     // and the resolve handler leaves the stored values alone.
     corrected_outcome_computation:  newType === "reproduction" ? newComputation : null,

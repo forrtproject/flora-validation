@@ -2786,7 +2786,9 @@ def assignment_judge(req: JudgeRequest,
         final_doi_o    = (req.corrected_doi_o if req.corrected_doi_o is not None
                           else shown.get("doi_o"))
         final_title_o  = corrected_title_o             or shown.get("title_o")
-        final_quote    = req.corrected_outcome_quote  or shown.get("outcome_quote")
+        # A reproduction's evidence is its axis quotes; it has no separate outcome quote.
+        final_quote    = (None if final_type == "reproduction"
+                          else req.corrected_outcome_quote or shown.get("outcome_quote"))
         final_doi_pub  = _normalize_doi(req.doi_r_published) or rec.get("doi_r_published")
 
         summary = {
@@ -3703,7 +3705,10 @@ def _published(row: dict, final: str | None, raw: str):
         return value if value is not None else row.get(raw)
     # A removed outcome quote is '' (admin_resolve): nothing is published, nor a source
     # for it, so the log shows the removal instead of the extracted quote under it.
-    if final in ("final_outcome_quote", "final_out_quote_source") and row.get("final_outcome_quote") == "":
+    # A reproduction publishes no separate quote at all: its evidence is the axis quotes.
+    if final in ("final_outcome_quote", "final_out_quote_source") and (
+            row.get("final_outcome_quote") == ""
+            or (row.get("final_type") or row.get("type")) == "reproduction"):
         return None
     return value or row.get(raw)
 
@@ -6688,12 +6693,15 @@ def admin_resolve(record_id: str, req: AdminResolveRequest, admin: dict = Depend
         # turned into a reproduction (10.1111/ecin.13242). A removed quote is stored
         # as '' in final_outcome_quote, as a cleared final_doi_o is, so that it stays
         # removed instead of the extracted quote showing through; validated gets NULL.
+        # A reproduction has no separate quote or source at all: its evidence is the
+        # two axis quotes above, and FLoRA builds the joined quote from those.
         stored_q = rec.get("final_outcome_quote")
         if stored_q is None:
             stored_q = rec["outcome_quote"]
         final_outcome_q = req.corrected_outcome_quote if req.corrected_outcome_quote is not None else stored_q
-        quote_removed = final_outcome_q is not None and not final_outcome_q.strip()
-        if quote_removed:
+        quote_removed = (final_type != "reproduction"
+                         and final_outcome_q is not None and not final_outcome_q.strip())
+        if quote_removed or final_type == "reproduction":
             final_outcome_q = None
         final_title_r    = corrected_title_r if corrected_title_r else rec.get("final_title_r") or rec["title_r"]
         final_doi_r      = req.corrected_doi_r      if req.corrected_doi_r      else rec.get("final_doi_r")      or rec["doi_r"]
@@ -6712,8 +6720,9 @@ def admin_resolve(record_id: str, req: AdminResolveRequest, admin: dict = Depend
         # when it spans them. Restricting this to the two computed values meant a
         # granular stored value matched no option in the admin form, so opening and
         # saving a record silently replaced it with an auto-detected guess.
-        # A removed quote leaves no quote to place, so no source and no one's stamp.
-        final_src, final_src_by = (None, None) if quote_removed else admin_quote_source(
+        # A removed quote leaves no quote to place, so no source and no one's stamp;
+        # nor does a reproduction, which has no separate quote.
+        final_src, final_src_by = (None, None) if quote_removed or final_type == "reproduction" else admin_quote_source(
             req.out_quote_source, rec, final_outcome_q, final_abstract_r, admin_handle)
 
         # Admin confirmed this is not a replication → reject it, never insert into FLoRA

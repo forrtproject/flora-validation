@@ -59,8 +59,8 @@ def test_admin_type_conversion_has_dynamic_required_axis_controls():
     assert '$("#ar-type-sel")?.addEventListener("change"' in JS
     assert 'const repro = ev.target.value === "reproduction";' in JS
     assert '$("#ar-repro-axes")?.classList.toggle("hidden", !repro);' in JS
-    # A replication's outcome select is hidden for a reproduction, not offered.
-    assert 'for (const id of ["#ar-outcome-label", "#ar-outcome-sel"]) $(id)?.classList.toggle("hidden", repro);' in JS
+    # A replication's outcome select, quote and source are hidden for a reproduction.
+    assert 'for (const id of ["#ar-outcome-label", "#ar-outcome-sel", "#ar-quote-fields"]) $(id)?.classList.toggle("hidden", repro);' in JS
     assert "Choose both reproduction axes before resolving this record." in JS
     assert "Choose a replication outcome before resolving this record." in JS
 
