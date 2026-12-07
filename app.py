@@ -37,6 +37,7 @@ import consensus_engine
 import extra_originals
 import paper_review
 from consensus_engine import DECIDED_STATUSES, NO_OUTCOME, removal_proposed
+import flora_exclusions
 import flora_service
 import flora_store
 import manual_records
@@ -7514,6 +7515,86 @@ def admin_flora_manual_restore(ref: str, req: ManualRecordAction, request: Reque
                detail={"manual_id": done["manual_id"], "note": req.reason.strip() or None})
     with db() as cur:
         return manual_records.saved(cur, done["manual_id"], head=f"Restored {done['display_id']}.")
+
+
+# Records excluded in this tab (flora_exclusions.py): one transform_exclusions row per
+# pair or replication paper, keyed as the build's step 3 sees it, and restored by
+# deleting those rows. The record leaves the tab at once and the public data at the
+# next pipeline run. Declared before /flora/{flora_id}, which would otherwise take
+# "exclusions" for a record id. The logic lives in flora_exclusions.py.
+
+def _exclusion_call(fn, *args, **kwargs):
+    """Run a flora_exclusions call, turning its refusals into HTTP errors."""
+    try:
+        return fn(*args, **kwargs)
+    except flora_exclusions.ExclusionRefused as exc:
+        raise HTTPException(exc.status, detail=exc.detail) from exc
+
+
+class FloraExclusion(BaseModel):
+    scope: Literal["pair", "paper"] = "pair"
+    # Generous bound, there to refuse a runaway body; the rule (3 to 500 characters)
+    # is flora_exclusions.clean_reason's, which says what to fix.
+    reason: str = Field(max_length=2000)
+    # The records the preview showed. The exclusion is refused if they have changed;
+    # without them, if it would take any record but this one.
+    expected_removals: list[str] | None = Field(default=None, max_length=1000)
+    # The identifiers it showed (matches_on: doi_o, doi_r, url_r). Refused if they
+    # have changed; not checked when absent.
+    expected_matches: list[dict[str, str | None]] | None = Field(default=None, max_length=1000)
+
+
+class FloraExclusionRestore(BaseModel):
+    note: str = Field("", max_length=500)
+
+
+@app.get("/api/admin/flora/exclusions")
+def admin_flora_exclusions(admin: dict = Depends(current_admin)):
+    """Exclusions made in this tab, and by scripts before it, newest first: one
+    entry per exclusion, whatever number of rows it added."""
+    with db() as cur:
+        return flora_exclusions.list_exclusions(cur)
+
+
+@app.post("/api/admin/flora/exclusions/{exclusion_id}/restore")
+def admin_flora_exclusion_restore(exclusion_id: UUID, req: FloraExclusionRestore,
+                                  request: Request, admin: dict = Depends(current_admin)):
+    """Undo an exclusion: its rows are deleted, so the record is back in this tab at
+    once and in the public data at the next pipeline run, under the same FLoRA ID.
+    Exclusions from the Exclusions sheet are removed there (409)."""
+    with db() as cur:
+        result = _exclusion_call(flora_exclusions.restore, cur, str(exclusion_id), req.note, admin)
+        # The rows are gone; what they were, and the note, are kept here.
+        _audit(cur, security_events.FLORA_EXCLUSION_RESTORED, request, actor=admin,
+               target_kind="flora_record",
+               target_id=result["export_id"] or result["flora_id"] or str(exclusion_id),
+               detail=flora_exclusions.restore_audit_detail(result))
+    return result
+
+
+@app.get("/api/admin/flora/{flora_id}/exclude-preview")
+def admin_flora_exclude_preview(flora_id: str, scope: Literal["pair", "paper"] = "pair",
+                                admin: dict = Depends(current_admin)):
+    """What excluding a record would do: the exclusion rows, the records that would
+    leave, or why it cannot be done here (`refusal`). Reads only."""
+    with db() as cur:
+        return _exclusion_call(flora_exclusions.plan, cur, flora_id, scope)
+
+
+@app.post("/api/admin/flora/{flora_id}/exclude", status_code=201)
+def admin_flora_exclude(flora_id: str, req: FloraExclusion, request: Request,
+                        admin: dict = Depends(current_admin)):
+    """Exclude a record fed by entry-sheet rows, with a reason. It leaves this tab at
+    once and the public data at the next pipeline run, which retires its FLoRA ID.
+    A record of another source is refused, naming where it is taken out instead."""
+    with db() as cur:
+        result = _exclusion_call(flora_exclusions.exclude, cur, flora_id, req.scope, req.reason,
+                                 req.expected_removals, admin,
+                                 expected_matches=req.expected_matches)
+        _audit(cur, security_events.FLORA_EXCLUDED, request, actor=admin,
+               target_kind="flora_record", target_id=result["export_id"] or result["flora_id"],
+               detail=flora_exclusions.audit_detail(result))
+    return result
 
 
 @app.get("/api/admin/flora/{flora_id}")

@@ -1867,6 +1867,37 @@ ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS doi_o TEXT;
 CREATE INDEX IF NOT EXISTS idx_transform_exclusions_doi ON transform_exclusions (lower(doi_r));
 CREATE INDEX IF NOT EXISTS idx_transform_exclusions_url ON transform_exclusions (lower(url_r));
 
+-- The FLoRA record an admin excluded from the FLoRA tab (flora_exclusions.py), by both
+-- of its IDs: the rows of one exclusion share them and added_at, and are listed and
+-- restored together. NULL for the rows the exclusions sync writes and for rows added
+-- by a script. The build does not read them.
+ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS flora_id TEXT;
+ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS export_id TEXT;
+
+-- Who excluded a record in the FLoRA tab and who restored it, kept for good: a restore
+-- deletes the transform_exclusions rows, and security_events are pruned after a year.
+-- One row per action, written in the same transaction as the action by
+-- flora_exclusions.py; never updated or deleted. `exclusions` holds the rows the action
+-- added or deleted (doi_o, doi_r, url_r; on a restore also their reason, added_by and
+-- added_at, so who excluded it stays known). `records` are the FLoRA IDs it took out
+-- (excluded) or brought back (restored). `note` is the restore's optional note.
+CREATE TABLE IF NOT EXISTS flora_exclusion_log (
+    log_id      UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    action      TEXT        NOT NULL CHECK (action IN ('excluded', 'restored')),
+    flora_id    TEXT,
+    export_id   TEXT,
+    scope       TEXT,
+    exclusions  JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    reason      TEXT,
+    note        TEXT,
+    records     TEXT[]      NOT NULL DEFAULT '{}',
+    done_by     TEXT        NOT NULL,
+    done_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_flora_exclusion_log_done ON flora_exclusion_log (done_at DESC);
+-- The loop at the end would enable it too; said here so the table never depends on it.
+ALTER TABLE flora_exclusion_log ENABLE ROW LEVEL SECURITY;
+
 -- Admin rulings on preprint/publication duplicate pairs, made in the FLoRA tab.
 -- Same vocabulary as cache/confirmed_preprint_duplicates.csv, relative to the pair
 -- as stored here: keep_1 keeps doi_1, keep_2 keeps doi_2, keep_both = not the same

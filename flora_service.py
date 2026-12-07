@@ -179,6 +179,13 @@ def _current(cur) -> "tuple[pd.DataFrame, list]":
     # Taken before the joins below: attrs are metadata, and the review queue must
     # not depend on whether a later frame operation carries them along.
     dedup_log = list(frame.attrs.get("preprint_dedup_log") or [])
+    # The same for what an exclusion made here works from (flora_exclusions.py): the
+    # rows feeding each record, what step 3 matches each row on, and the rows whose
+    # identifiers were corrected, which step 6c checks against the exclusions again.
+    # Shared, not copied: every filter and page of the tab would otherwise deep-copy
+    # these dicts of one entry per source row. Nothing changes them after the build.
+    feeders = {key: transform_sources.SharedAttr(frame.attrs.get(key) or {})
+               for key in ("merged_record_ids", "exclusion_keys", "identifier_edits")}
     frame = flora_registry.attach_ids(cur, frame)
     frame = _attach_merged_ids(cur, frame)
     frame = flora_edits.apply(cur, frame)
@@ -186,6 +193,7 @@ def _current(cur) -> "tuple[pd.DataFrame, list]":
     # Pinned on the cached frame too, so a caller holding the frame reads the log of
     # that same build — not whatever a concurrent build left in the cache since.
     frame.attrs["preprint_dedup_log"] = dedup_log
+    frame.attrs.update(feeders)
 
     with _lock:
         _cache["signature"] = signature
@@ -421,6 +429,7 @@ def list_records(cur, filters: dict, sort: str = "", direction: str = "asc",
         record["open_findings"] = ({level: found[level] for level in (PROBLEM, POSSIBLE_PROBLEM)}
                                    if found else None)
 
+    import flora_exclusions                         # local: it imports this module
     return {
         "records": records,
         "total": int(len(filtered)),
@@ -430,7 +439,11 @@ def list_records(cur, filters: dict, sort: str = "", direction: str = "asc",
                    # Drives the badge on the tab's review button, so nobody has to
                    # open the queue to learn whether it is empty.
                    "preprint_pending": len(preprint_dedup.unresolved(
-                       frame.attrs.get("preprint_dedup_log") or []))},
+                       frame.attrs.get("preprint_dedup_log") or [])),
+                   # Exclusions made in this tab, for the Excluded chip. Not records
+                   # of the frame: an excluded record is not in it. None without a
+                   # cursor, as _open_findings.
+                   "excluded": flora_exclusions.count(cur) if cur is not None else None},
     }
 
 

@@ -786,7 +786,7 @@ def load_rules(cur):
     cur.execute("SELECT raw_value, canonical_value FROM outcome_alias")
     aliases = {r["raw_value"]: r["canonical_value"] for r in cur.fetchall()}
 
-    cur.execute("SELECT doi_o, doi_r, url_r, reason FROM transform_exclusions")
+    cur.execute("SELECT doi_o, doi_r, url_r, reason, added_by FROM transform_exclusions")
     exclusions = [dict(r) for r in cur.fetchall()]
     return aliases, exclusions
 
@@ -1117,6 +1117,17 @@ def join_metadata_again(df, rows, side, meta, fallbacks, kept_urls=()):
         df.loc[rows, column] = part[column]
 
 
+class SharedAttr(dict):
+    """A frame attribute the frames made from this one share rather than copy.
+
+    pandas deep-copies attrs on every frame operation; a dict with an entry per
+    source row then costs more than a filter of the frame itself, on every page of
+    the FLoRA tab. For values nobody changes after build()."""
+
+    def __deepcopy__(self, memo):
+        return self
+
+
 def build(cur, verbose: bool = True,
           review_issue: bool = False, *,
           rows: "pd.DataFrame | None" = None,
@@ -1263,6 +1274,20 @@ def build(cur, verbose: bool = True,
         df, normalise_outcome=_normalise_outcome, verbose=verbose,
         conflicts_out=conflicts, rulings=dedup_decisions, hand_fills=hand_fills,
         publication_guards=publication_guards)
+
+    # What step 3 matches each row on, for an exclusion made in the FLoRA tab
+    # (flora_exclusions.py). Neither the source's identifiers nor FLoRA's: 2b has just
+    # rewritten doi_o, and 6b and 6c change identifiers later. A row folded into
+    # another at 2b leaves with that row, so it carries that row's key.
+    exclusion_keys = SharedAttr()
+    folded = (df["merged_record_ids"] if "merged_record_ids" in df.columns
+              else pd.Series(None, index=df.index, dtype=object))
+    for record_id, doi_o, doi_r, url_r, merged in zip(
+            df["record_id"], df["doi_o"], df["doi_r"], df["url_r"], folded):
+        key = (clean_doi(doi_o), clean_doi(doi_r), _s(url_r) or None)
+        exclusion_keys[record_id] = key
+        for other in merged if isinstance(merged, list) else []:
+            exclusion_keys.setdefault(str(other), key)
 
     # 3 ── exclusions
     # Runs BEFORE url_r is stripped: an operator registering an exclusion copies
@@ -1640,6 +1665,7 @@ def build(cur, verbose: bool = True,
     # serialised into the CSV, and only the registry needs it.
     out.attrs["merged_record_ids"] = dict(zip(df["record_id"], df["merged_record_ids"]))
     out.attrs["dedup_key"] = dict(zip(df["record_id"], df["dedup_key"]))
+    out.attrs["exclusion_keys"] = exclusion_keys
     out.attrs["outcome_conflicts"] = conflicts
     # NaN never equals itself, and pandas compares attrs when it combines frames.
     out.attrs["preprint_dedup_log"] = [

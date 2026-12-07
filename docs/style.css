@@ -7516,6 +7516,19 @@ body.has-maint-banner #admin-screen {
 .flora-manual-table td { vertical-align: top; }
 .flora-manual-where { max-width: 16rem; }
 
+/* Excluding a record: the editor's way out, the dialog's warnings, and the list under
+   Excluded with each restore confirmed in place. */
+.flora-exclusion-box { margin: 0 0 1.25rem; font-size: 0.85rem; }
+.flora-exclude-dialog .flora-warning { margin: 0.25rem 0; color: var(--amber); }
+#flora-exclude-reason { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid var(--rule);
+  border-radius: 6px; font-family: inherit; font-size: 0.9rem; resize: vertical; }
+.flora-exclusions-table td { vertical-align: top; }
+.flora-exclusions-reason { max-width: 22rem; word-break: break-word; }
+.flora-exclusions-actions .flora-exclusions-confirm { min-width: 16rem; margin-top: 0; }
+.flora-exclusions-actions .src-input { width: 100%; box-sizing: border-box; }
+.flora-exclusions-stale { color: var(--amber); font-size: 0.85rem; }
+.flora-exclusions-history-head { margin: 1.5rem 0 0.5rem; font-size: 0.95rem; }
+
 
 /* ---------- Paper review: every original of a paper on one screen ---------- */
 .card.paper-review .pair-header { border-radius: 1.5rem 1.5rem 0 0; }

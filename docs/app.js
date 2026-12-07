@@ -13138,6 +13138,7 @@ function resetFloraView() {
   });
   resetFloraDedupView();
   resetFloraManualView();
+  resetFloraExclusionsView();
 }
 
 function floraQueryParams() {
@@ -13223,6 +13224,7 @@ function renderFloraRecords(data) {
   set("#ffc-conflict", counts.conflicts);
   set("#ffc-problems", counts.problems);
   set("#ffc-possible", counts.possible_problems);
+  if (counts.excluded != null) set("#ffc-excluded", counts.excluded);
   fillFloraSelects(counts);
   setFloraDedupCount(counts.preprint_pending);
 
@@ -13362,9 +13364,11 @@ $("#flora-filters")?.addEventListener("click", (e) => {
   _floraFilter = btn.dataset.filter;
   _floraPage = 1;
   // Added by hand lists the entries themselves: one merged into another record has
-  // no row of its own in the grid.
+  // no row of its own in the grid. So does Excluded: an excluded record has none.
   if (_floraFilter === "manual") { showFloraManualView(); return; }
+  if (_floraFilter === "excluded") { showFloraExclusionsView(); return; }
   resetFloraManualView();
+  resetFloraExclusionsView();
   fetchFloraRecords();
 });
 
@@ -13743,6 +13747,7 @@ function renderFloraRecord(rec) {
       '<div class="src-group"><h4>' + escapeHtml(g.name) + "</h4>" + g.fields.map(floraField).join("") + "</div>"
     ).join("") +
     floraTypeChange(rec) +
+    floraExclusionBox(rec) +
     contextTable +
     floraChangeLog(editing) +
     floraSourceEdits(editing) +
@@ -14238,6 +14243,7 @@ async function restoreFloraRecord(changeId) {
 $("#flora-detail-body")?.addEventListener("click", (e) => {
   if (e.target.closest("#flora-save-btn")) { saveFloraRecord(); return; }
   if (e.target.closest("#flora-type-submit")) { changeFloraType(); return; }
+  if (e.target.closest("#flora-exclude-start")) { excludeFloraRecord(); return; }
   const entry = e.target.closest(".flora-manual-open");
   if (entry) { openManualRecord(entry.dataset.manualId); return; }
   const choose = e.target.closest(".flora-choose-btn");
@@ -14820,6 +14826,7 @@ function resetFloraManualView() {
 
 function showFloraManualView() {
   floraManualGrid().forEach((el) => el?.classList.add("hidden"));
+  $("#flora-exclusions-view")?.classList.add("hidden");
   $("#flora-manual-view")?.classList.remove("hidden");
   fetchManualEntries();
 }
@@ -14948,6 +14955,282 @@ $("#flora-manual-body")?.addEventListener("click", (e) => {
   if (restore) manualLifecycleAction("/restore", { reason: $("#flora-manual-restore-note").value.trim() }, restore);
 });
 
+/* ---------- FLoRA: excluding a record ----------
+   A record fed by entry-sheet rows is taken out of FLoRA with a transform_exclusions
+   row per pair, or per replication paper (flora_exclusions.py). It leaves this tab at
+   once and the public data at the next pipeline run; Excluded lists it with Restore.
+   A record of another source is refused, naming where it is taken out instead. */
+
+const FLORA_EXCLUDE_SCOPES = [
+  { value: "pair", label: "This pair only",
+    note: "This original and this replication. The replication’s other pairs stay in FLoRA." },
+  { value: "paper", label: "The whole replication paper",
+    note: "Every pair of this replication, whatever its original." },
+];
+let _floraExclusionsSeq = 0;    // a list that comes back after a newer one is dropped
+
+/** In the record editor: the way out of FLoRA. */
+function floraExclusionBox(rec) {
+  if (!rec.flora_id) return "";
+  return '<div class="flora-exclusion-box"><button type="button" class="ghost-btn" id="flora-exclude-start">' +
+    "Exclude from FLoRA…</button> <span class=\"src-dim2\">For a record that should not be in FLoRA at all. " +
+    "Its source records are kept, and Excluded lists it to restore.</span></div>";
+}
+
+/** One exclusion row's identifiers: a pair, or a replication paper by DOI or link. */
+function floraExclusionKey(e) {
+  const code = (v) => '<code class="flora-doi">' + escapeHtml(v) + "</code>";
+  if (e.doi_o && e.doi_r) return code(e.doi_o) + " → " + code(e.doi_r);
+  if (e.doi_r) return code(e.doi_r) + ' <span class="src-dim2">(every pair)</span>';
+  if (e.url_r) return '<span class="flora-url">' + escapeHtml(e.url_r) + '</span> <span class="src-dim2">(every pair)</span>';
+  return '<span class="flora-missing">no identifier</span>';
+}
+
+function floraRecordIdentifiers(r) {
+  const code = (v) => '<code class="flora-doi">' + escapeHtml(v) + "</code>";
+  return (r.doi_o ? code(r.doi_o) : '<span class="flora-missing">no original DOI</span>') + " → " +
+    (r.doi_r ? code(r.doi_r) : r.url_r ? '<span class="flora-url">' + escapeHtml(r.url_r) + "</span>"
+                              : '<span class="flora-missing">no replication DOI</span>');
+}
+
+// What excluding would do, from GET …/exclude-preview.
+function _floraExcludePreviewHtml(p) {
+  if (p.refusal) return '<p class="withdraw-blocked">' + escapeHtml(p.refusal.message) + "</p>";
+  const removes = (p.removes || []).map((r) =>
+    '<li><code class="flora-id">' + escapeHtml(r.label) + "</code>" +
+    (r.export_id && r.export_id !== r.label ? ' <span class="admin-reject-note">CSV ' + escapeHtml(r.export_id) + "</span>" : "") +
+    " " + floraRecordIdentifiers(r) + "</li>").join("");
+  const matches = (p.matches_on || []).map((m) => "<li>" + floraExclusionKey(m) + "</li>").join("");
+  return "<p>Leaves FLoRA:</p><ul class=\"withdraw-pairs\">" + removes + "</ul>" +
+    "<p>Matched on, as the build compares them (before corrections and automatic preprint rules):</p>" +
+    '<ul class="withdraw-pairs">' + matches + "</ul>" +
+    (p.warnings || []).map((w) => '<p class="flora-warning">⚠ ' + escapeHtml(w) + "</p>").join("") +
+    '<p class="admin-reject-note">' + escapeHtml(p.effect || "") + "</p>";
+}
+
+// The exclude dialog: a scope, its live preview and a required reason. Exclude stays
+// off while the preview loads or refuses, and until the reason is long enough.
+// Resolves to the request body, or null when cancelled.
+async function _askFloraExclude(rec) {
+  const scopes = FLORA_EXCLUDE_SCOPES.map((s) => s.value === "paper" && !rec.doi_r
+    ? { ...s, label: "The whole report", note: "This report, matched on its link, with every row that gives the same link." }
+    : s);
+  const pending = showDialog({
+    title: "Exclude " + rec.flora_id + " from FLoRA",
+    wide: true,
+    message: `
+      <div class="withdraw-dialog flora-exclude-dialog">
+        <p>For a record that should not be in FLoRA. Its source records are not changed, and it can be restored under Excluded.</p>
+        <fieldset class="withdraw-scopes"><legend>What to exclude</legend>
+          ${scopes.map((s) => `
+          <label class="withdraw-scope"><input type="radio" name="flora-exclude-scope" value="${s.value}"${s.value === "pair" ? " checked" : ""}>
+            <span><strong>${escapeHtml(s.label)}</strong><span class="admin-reject-note">${escapeHtml(s.note)}</span></span></label>`).join("")}
+        </fieldset>
+        <div id="flora-exclude-preview" class="withdraw-preview" aria-live="polite"></div>
+        <label for="flora-exclude-reason" class="withdraw-reason-label">Reason <span class="withdraw-req">(required, 3 to 500 characters)</span></label>
+        <textarea id="flora-exclude-reason" rows="3" maxlength="500" placeholder="e.g. The original is this replication’s own preprint; the correct pair is FLORA-000816."></textarea>
+      </div>`,
+    rawHtml: true,
+    buttons: [
+      { label: "Cancel", value: false },
+      { label: "Exclude", value: true, primary: true },
+    ],
+    layout: "row",
+  });
+  const box = $("#flora-exclude-preview");
+  const submit = $("#dialog-buttons .btn-primary");
+  const reason = () => ($("#flora-exclude-reason")?.value || "").trim();
+  let preview = null;
+  let seq = 0;
+  const ready = () => { if (submit) submit.disabled = !(preview && !preview.refusal && reason().length >= 3); };
+  const load = async (scope) => {
+    // The admin may switch scope while this runs: only the answer for the scope
+    // chosen last is shown.
+    const mine = ++seq;
+    preview = null;
+    ready();
+    box.innerHTML = '<p class="admin-reject-note">Working out what this would take out of FLoRA…</p>';
+    try {
+      const p = await adminApi("/flora/" + encodeURIComponent(rec.flora_id) + "/exclude-preview?scope=" + scope);
+      if (mine !== seq) return;
+      preview = p;
+      box.innerHTML = _floraExcludePreviewHtml(p);
+    } catch (e) {
+      if (mine !== seq) return;
+      box.innerHTML = '<p class="withdraw-blocked">' + escapeHtml(e.message) + "</p>";
+    }
+    ready();
+  };
+  document.querySelectorAll('input[name="flora-exclude-scope"]').forEach((input) => {
+    input.addEventListener("change", () => load(input.value));
+  });
+  $("#flora-exclude-reason")?.addEventListener("input", ready);
+  load("pair");
+  if (!(await pending) || !preview || preview.refusal) return null;
+  return { scope: preview.scope, reason: reason(), expected_removals: (preview.removes || []).map((r) => r.label),
+           expected_matches: (preview.matches_on || []).map((m) => ({ doi_o: m.doi_o ?? null, doi_r: m.doi_r ?? null, url_r: m.url_r ?? null })) };
+}
+
+async function excludeFloraRecord() {
+  const rec = _floraCurrent;
+  if (!rec || !rec.flora_id) return;
+  const seq = _floraOpenSeq;
+  const body = await _askFloraExclude(rec);
+  if (!body) return;
+  try {
+    const res = await adminApi("/flora/" + encodeURIComponent(rec.flora_id) + "/exclude", "POST", body);
+    if (seq === _floraOpenSeq) closeFloraRecord();
+    showToast(res.head + " It has left the FLoRA tab; the public data changes at the next pipeline run.",
+              undefined, 6000);
+    fetchFloraRecords();
+  } catch (e) {
+    // plan_changed among them: the message says to open the preview again.
+    await showAlert("Not excluded. " + e.message);
+  }
+}
+
+function resetFloraExclusionsView() {
+  $("#flora-exclusions-view")?.classList.add("hidden");
+}
+
+function showFloraExclusionsView() {
+  floraManualGrid().forEach((el) => el?.classList.add("hidden"));
+  $("#flora-manual-view")?.classList.add("hidden");
+  $("#flora-exclusions-view")?.classList.remove("hidden");
+  fetchFloraExclusions();
+}
+
+async function fetchFloraExclusions() {
+  const box = $("#flora-exclusions-list");
+  if (!box) return;
+  const seq = ++_floraExclusionsSeq;
+  box.innerHTML = '<p class="admin-loading">Loading…</p>';
+  try {
+    const data = await adminApi("/flora/exclusions");
+    if (seq === _floraExclusionsSeq) renderFloraExclusions(data);
+  } catch (e) {
+    if (seq !== _floraExclusionsSeq) return;
+    box.innerHTML = '<p class="admin-loading">Error: ' + escapeHtml(e.message) + "</p>";
+  }
+}
+
+function renderFloraExclusions(data) {
+  const entries = data.exclusions || [];
+  const count = $("#ffc-excluded");
+  if (count && data.count != null) count.textContent = data.count;
+  $("#flora-exclusions-summary").textContent = entries.length + (entries.length === 1 ? " exclusion" : " exclusions");
+  const box = $("#flora-exclusions-list");
+  renderFloraExclusionHistory(data.history || []);
+  if (!entries.length) {
+    box.innerHTML = '<p class="admin-empty">No records are excluded in this tab now.</p>';
+    return;
+  }
+  box.innerHTML = '<div class="admin-table-wrap"><table class="admin-table src-table flora-exclusions-table"><thead><tr>' +
+    "<th>Record</th><th>Scope</th><th>Matched on</th><th>Reason</th><th>Excluded</th><th></th>" +
+    "</tr></thead><tbody>" + entries.map((e) => {
+      const records = (e.records || []).map((r) => '<code class="flora-id">' + escapeHtml(r.flora_id) + "</code>" +
+        (r.export_id && r.export_id !== r.flora_id ? '<br><small title="Permanent ID in the CSV">CSV: ' + escapeHtml(r.export_id) + "</small>" : "")).join("<br>");
+      const id = escapeHtml(e.exclusion_id);
+      // It no longer does what it says: its identifiers changed (a preprint ruling, a
+      // correction, a sheet edit), so the record is back in FLoRA.
+      const stale = !e.matches_now || (e.back_in_flora || []).length
+        ? '<br><span class="flora-exclusions-stale">No longer excludes ' +
+          escapeHtml((e.back_in_flora || []).join(", ") || "anything") +
+          ": its identifiers changed. Restore it to clear it, then exclude again.</span>" : "";
+      return "<tr><td>" + (records || '<span class="src-dim2">—</span>') +
+        (e.by_script ? '<br><span class="src-dim2">added by a script</span>' : "") + stale + "</td>" +
+        "<td>" + (e.scope === "pair" ? "This pair" : "Whole paper") + "</td>" +
+        "<td>" + (e.identifiers || []).map(floraExclusionKey).join("<br>") + "</td>" +
+        '<td class="flora-exclusions-reason">' + escapeHtml(e.reason || "") + "</td>" +
+        "<td>" + escapeHtml(e.added_by || "—") + '<br><span class="src-dim2">' +
+          escapeHtml(new Date(e.added_at).toLocaleDateString()) + "</span></td>" +
+        '<td class="flora-exclusions-actions"><button type="button" class="ghost-btn flora-exclusions-restore-start" data-exclusion-id="' +
+          id + '">Restore…</button>' +
+        '<div class="flora-manual-confirm flora-exclusions-confirm hidden" data-confirm-for="' + id + '">' +
+          "<p>It comes back in this tab at once, under the same FLoRA ID, and in the public data at the next " +
+          "pipeline run, unless another exclusion still matches it.</p>" +
+          '<input class="src-input flora-exclusions-note" type="text" maxlength="500" placeholder="Note (optional)" ' +
+          'aria-label="Note on the restore">' +
+          '<div class="flora-manual-error flora-exclusions-error" hidden></div>' +
+          '<div class="flora-manual-confirm-actions"><button type="button" class="btn-primary flora-exclusions-restore" ' +
+          'data-exclusion-id="' + id + '">Restore</button> <button type="button" class="ghost-btn flora-exclusions-cancel">' +
+          "Keep it excluded</button></div></div></td></tr>";
+    }).join("") + "</tbody></table></div>";
+}
+
+// Every exclude and restore, newest first (flora_exclusion_log): who excluded a record
+// stays here after it is restored.
+function renderFloraExclusionHistory(entries) {
+  const box = $("#flora-exclusions-history");
+  if (!box) return;
+  if (!entries.length) {
+    box.innerHTML = "";
+    return;
+  }
+  const day = (value) => (value ? new Date(value).toLocaleDateString() : "");
+  box.innerHTML = '<h4 class="flora-exclusions-history-head">History</h4>' +
+    '<div class="admin-table-wrap"><table class="admin-table src-table flora-exclusions-table flora-exclusions-history"><thead><tr>' +
+    "<th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Reason or note</th>" +
+    "</tr></thead><tbody>" + entries.map((h) => {
+      const ids = (h.records || []).length ? h.records : [h.flora_id || h.export_id].filter(Boolean);
+      const record = ids.map((id) => '<code class="flora-id">' + escapeHtml(id) + "</code>").join("<br>") ||
+        '<span class="src-dim2">—</span>';
+      const csv = h.export_id && !ids.includes(h.export_id)
+        ? '<br><small title="Permanent ID in the CSV">CSV: ' + escapeHtml(h.export_id) + "</small>" : "";
+      const restored = h.action === "restored";
+      const action = restored
+        ? "Restored" + (h.excluded_by ? '<br><span class="src-dim2">excluded by ' + escapeHtml(h.excluded_by) +
+            (h.excluded_at ? ", " + escapeHtml(day(h.excluded_at)) : "") + "</span>" : "") +
+          ((h.records || []).length ? "" : '<br><span class="src-dim2">no record came back</span>')
+        : "Excluded" + (h.scope ? '<br><span class="src-dim2">' + (h.scope === "pair" ? "This pair" : "Whole paper") +
+            "</span>" : "");
+      const text = restored
+        ? (h.note ? escapeHtml(h.note) : '<span class="src-dim2">no note</span>') +
+          (h.reason ? '<br><span class="src-dim2">excluded because: ' + escapeHtml(h.reason) + "</span>" : "")
+        : escapeHtml(h.reason || "");
+      return "<tr><td>" + escapeHtml(day(h.done_at)) + "</td><td>" + escapeHtml(h.done_by || "—") + "</td>" +
+        "<td>" + action + "</td><td>" + record + csv + "</td>" +
+        '<td class="flora-exclusions-reason">' + text + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+}
+
+async function restoreFloraExclusion(button) {
+  const confirm = button.closest(".flora-exclusions-confirm");
+  const error = confirm.querySelector(".flora-exclusions-error");
+  button.disabled = true;
+  error.hidden = true;
+  try {
+    const res = await adminApi("/flora/exclusions/" + encodeURIComponent(button.dataset.exclusionId) + "/restore",
+                               "POST", { note: confirm.querySelector(".flora-exclusions-note").value.trim() });
+    showToast(res.head + (res.effect ? " " + res.effect : ""), undefined, 6000);
+    fetchFloraExclusions();
+  } catch (e) {
+    error.textContent = e.message;
+    error.hidden = false;
+    button.disabled = false;
+  }
+}
+
+$("#flora-exclusions-list")?.addEventListener("click", (e) => {
+  const start = e.target.closest(".flora-exclusions-restore-start");
+  if (start) {
+    const confirm = start.parentElement.querySelector(".flora-exclusions-confirm");
+    start.classList.add("hidden");
+    confirm.classList.remove("hidden");
+    confirm.querySelector(".flora-exclusions-note").focus();
+    return;
+  }
+  const cancel = e.target.closest(".flora-exclusions-cancel");
+  if (cancel) {
+    const cell = cancel.closest(".flora-exclusions-actions");
+    cell.querySelector(".flora-exclusions-confirm").classList.add("hidden");
+    cell.querySelector(".flora-exclusions-restore-start").classList.remove("hidden");
+    return;
+  }
+  const restore = e.target.closest(".flora-exclusions-restore");
+  if (restore) restoreFloraExclusion(restore);
+});
+
 /* ---------- FLoRA: preprint duplicate review ---------- */
 
 // Pairs that may be one paper under two DOIs, which the build could not settle.
@@ -14976,6 +15259,7 @@ function resetFloraDedupView() {
 function showFloraDedupView() {
   floraDedupGrid().forEach((el) => el?.classList.add("hidden"));
   $("#flora-manual-view")?.classList.add("hidden");
+  $("#flora-exclusions-view")?.classList.add("hidden");
   $("#flora-dedup-view")?.classList.remove("hidden");
   fetchFloraDedup();
 }
@@ -15276,7 +15560,9 @@ async function undoFloraDedup(button) {
 $("#flora-dedup-btn")?.addEventListener("click", showFloraDedupView);
 $("#flora-dedup-back")?.addEventListener("click", () => {
   resetFloraDedupView();
-  if (_floraFilter === "manual") showFloraManualView(); else fetchFloraRecords();
+  if (_floraFilter === "manual") showFloraManualView();
+  else if (_floraFilter === "excluded") showFloraExclusionsView();
+  else fetchFloraRecords();
 });
 $("#flora-unregistered")?.addEventListener("click", (e) => {
   if (e.target.closest(".flora-dedup-open")) showFloraDedupView();
@@ -16324,7 +16610,7 @@ function srcDriftStateCell(r, f, name, display) {
   });
   if (f.state === "not_validated") {
     out += '<div class="src-drift-hint">The sheet says “' + escapeHtml(f.value_in_sheet || "") +
-      "”. To take the record out of FLoRA, use the Exclusions sheet or a duplicate ruling.</div>";
+      "”. To take the record out of FLoRA, use Exclude from FLoRA in its record, the Exclusions sheet or a duplicate ruling.</div>";
   }
   const kept = f.kept;
   if (kept && kept.current) {

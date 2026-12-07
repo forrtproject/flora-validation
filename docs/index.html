@@ -488,7 +488,7 @@
               comes from the row this one was merged into, or the build changed it.</dd>
             <dt>No longer marked validated in the sheet</dt>
             <dd>The row's status is no longer an accepted one. FLoRA still has the record: remove it
-              through the Exclusions sheet or a duplicate ruling, or keep it with a note.</dd>
+              with Exclude from FLoRA in its record, the Exclusions sheet or a duplicate ruling, or keep it with a note.</dd>
             <dt>Row deleted from the sheet</dt>
             <dd>The row's sheet ID is gone from the sheet. If the paper was entered again under a
               new ID, it shows under Duplicates.</dd>
@@ -710,6 +710,7 @@
         <button class="admin-filter-btn" data-filter="problems" title="Records the entry checks found a problem in that nobody has marked not a problem">Problems <span class="filter-count" id="ffc-problems">—</span></button>
         <button class="admin-filter-btn" data-filter="possible_problems" title="Records the entry checks found a possible problem in that nobody has marked not a problem. A person decides whether each one is a problem">Possible problems <span class="filter-count" id="ffc-possible">—</span></button>
         <button class="admin-filter-btn" data-filter="manual" title="Records added by hand in this tab, including those merged into a record another source holds">Added by hand <span class="filter-count" id="ffc-manual">—</span></button>
+        <button class="admin-filter-btn" data-filter="excluded" title="Records excluded in this tab, each with Restore. Exclusions from the Exclusions sheet are not listed">Excluded <span class="filter-count" id="ffc-excluded">—</span></button>
       </div>
 
       <div class="admin-search-bar src-toolbar">
@@ -789,6 +790,23 @@
           the grid. Open an entry to change it until it, or the record it is merged into, has a
           FLoRA ID (then the fix is made in that record&rsquo;s editor), or to withdraw it.</p>
         <div id="flora-manual-list"></div>
+      </div>
+
+      <!-- Records excluded in this tab (flora_exclusions.py), one entry per exclusion. An
+           excluded record has no row in the grid, so it is found and restored here. -->
+      <div id="flora-exclusions-view" class="hidden">
+        <div class="src-dup-toolbar">
+          <span id="flora-exclusions-summary" class="src-dim2"></span>
+        </div>
+        <p class="flora-blurb flora-dedup-help">Records taken out of FLoRA in this tab, newest first,
+          and any a script excluded before it. Each left this tab at once and the public data
+          (Download full CSV, the public API) at the next pipeline run, which retired its FLoRA ID.
+          Restore brings it back here at once, under the same FLoRA ID, and into the public data at
+          the next run. Exclusions from the Exclusions sheet are not listed: remove those in the sheet.</p>
+        <div id="flora-exclusions-list"></div>
+        <!-- Every exclude and restore made here, kept for good (flora_exclusion_log), so who
+             excluded a record is still known after it is restored. -->
+        <div id="flora-exclusions-history"></div>
       </div>
     </div>
 

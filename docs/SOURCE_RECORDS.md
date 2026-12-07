@@ -656,7 +656,7 @@ collide on the `display_id` index.
 |---|---|
 | `outcome_alias` | Replication outcome spelling → canonical value (11 rows) |
 | `reproduction_outcome_map` | `(computational, robustness)` → single label (12 rows) |
-| `transform_exclusions` | Rows dropped from the output, by `doi_r` or `url_r`, with a reason |
+| `transform_exclusions` | Rows dropped from the output, by `doi_r` or `url_r`, or by the pair when `doi_o` is set, with a reason. `added_by` says whose: `sheet`, `notebook` and `notebook-cos` rows are replaced by the nightly exclusions sync; any other is an admin's (the FLoRA tab's rows also carry the record's `flora_id` and `export_id`, §11) and is left alone |
 | `preprint_dedup_decisions` | Admin rulings on preprint duplicate pairs (`keep_1` / `keep_2` / `keep_both`), made in the FLoRA tab |
 
 These replace values hardcoded in the R notebook. They are read at transform time, so
@@ -696,7 +696,9 @@ shown exactly as the source supplied them. Nothing in the panel can be edited.
 
 - At the top, the FLoRA record this row feeds, with **Open in FLoRA to correct**.
   A row absorbed into another by deduplication names the record it was absorbed into.
-  A row ruled a duplicate, excluded or deleted feeds none, and the panel says so
+  A row ruled a duplicate, excluded or deleted feeds none, and the panel says so.
+  Sheet edits name who excluded a row: the Exclusions sheet, the R notebook's list,
+  or the admin, whose exclusions the FLoRA tab lists under Excluded
 - Edits made in this panel before corrections moved to FLoRA are listed at the bottom
 - A row added by hand (§3.3) says who added it, when and why, with **Open entry**
 - ‹ and › walk the rows of the *current filter* without returning to the grid; the
@@ -764,7 +766,7 @@ at once.
 |---|:-:|---|
 | Sheet changed, FLoRA not yet | yes | **Use sheet value**, or Keep FLoRA value |
 | Changed in both places | yes | Decide: Use sheet value, or Keep FLoRA value |
-| No longer marked validated in the sheet | yes | Keep in FLoRA, or remove it through the Exclusions sheet or a duplicate ruling |
+| No longer marked validated in the sheet | yes | Keep in FLoRA, or remove it with Exclude from FLoRA in its record (§11), the Exclusions sheet or a duplicate ruling |
 | Row deleted from the sheet | yes | Keep in FLoRA, or Review duplicates when the paper was re-entered under a new UUID |
 | FLoRA already has the sheet's value | no | Nothing |
 | FLoRA uses publisher data | no | Nothing: metadata wins for references and years |
@@ -847,6 +849,8 @@ A **pure function of the database** — it writes nothing back. Six operations, 
    whitespace, so everything from the first space is dropped.
 3. **Apply exclusions** from `transform_exclusions`. Runs *before* step 4, because an
    operator registering a url-keyed exclusion copies the URL as it appears in the UI.
+   The identifiers each row is compared on here are kept beside the frame
+   (`attrs["exclusion_keys"]`): an exclusion made in the FLoRA tab is keyed on them (§11).
 4. **Strip redundant `url_r`.** 1,403 of the replication rows carry
    `https://doi.org/<doi_r>` — the DOI written twice. In FLoRA, `url_r` means "a link
    to something that is not the DOI".
@@ -1260,6 +1264,10 @@ rather than after an arbitrary delay.
 | `GET /api/admin/flora/checks/summary` | Open findings by check and level, and the last run of each part (§9.5) |
 | `POST` / `DELETE /api/admin/flora/findings/dismiss` | Mark a finding "Not a problem" (`{finding_key, note}`), or withdraw the mark (`{finding_key}`) (§9.5) |
 | `/api/admin/flora/manual…` | Records added by hand: add, check for duplicates, list, change, withdraw, restore (§3.3) |
+| `GET /api/admin/flora/{flora_id}/exclude-preview?scope=pair\|paper` | What excluding a record would do: the exclusion rows, the records that would leave, or why it is refused (§11) |
+| `POST /api/admin/flora/{flora_id}/exclude` | Exclude a record fed by entry-sheet rows `{scope, reason, expected_removals, expected_matches}` (§11) |
+| `GET /api/admin/flora/exclusions` | The exclusions made in this tab, and by scripts before it, one entry per exclusion, with the latest excludes and restores (`history`, §11) |
+| `POST /api/admin/flora/exclusions/{exclusion_id}/restore` | `{note}`: undo one; a sheet or notebook row is refused (409) |
 
 The export uses the same column order as the nightly artifact — `FLORA_COLUMNS` then
 `PROVENANCE_COLUMNS` — so the two files are interchangeable rather than subtly
@@ -1605,13 +1613,53 @@ VALUES ('computational issues', 'partially robust', 'computational issues, parti
 
 ### Exclude a paper from the output
 
-```sql
-INSERT INTO transform_exclusions (doi_r, reason, added_by)
-VALUES ('10.31234/osf.io/jfmsz', 'Withdrawn paper', 'lukas');
-```
+A replication paper that should never be in FLoRA goes in the Exclusions sheet
+(`doi_r` or `url_r`, `reason`); the nightly sync copies it here as `added_by = 'sheet'`.
+
+To take out one record, or one pair whose replication has other valid pairs, open
+the record in the FLoRA tab and choose **Exclude from FLoRA…** (`flora_exclusions.py`):
+
+- **This pair only** adds one row per (`doi_o`, `doi_r`) pair the record's source rows
+  carry. It needs both DOIs: without `doi_o` an exclusion would take the whole paper.
+- **The whole replication paper** adds one row per `doi_r`, or per `url_r` for a report
+  without a DOI. A link matches every row that gives it, with a DOI or without.
+- The rows are keyed on the identifiers step 3 of the transform compares (after
+  confirmed preprint rulings, before automatic ones and corrections), which the build
+  records in `attrs["exclusion_keys"]`; FLoRA's values can differ.
+- The dialog previews the records that would leave, and a record corrected onto
+  these identifiers leaves too (step 6c). The save repeats the preview, refuses it if
+  the records changed (`plan_changed`), rebuilds once in its transaction, and keeps
+  nothing unless the record is gone, no row of another source went, and no record the
+  preview did not show went.
+- Records of other sources are refused, naming where they are taken out: a record
+  added by hand is withdrawn under Added by hand, an adjudicated answer in
+  Disagreements, a website-validated record is sent back in Entries.
+- The record leaves the FLoRA tab at once. Download full CSV and the public API change
+  at the next pipeline run, which retires its FLoRA ID; its corrections stay in its log.
+- The preview also names records that stay but lose source rows merged into them. The
+  save sends the records and the identifiers the preview showed (`expected_removals`,
+  `expected_matches`) and is refused (`plan_changed`) if either differs, and again if a
+  record the preview said would leave is still there after the rebuild.
+- An exclusion keyed on identifiers that later change (a preprint ruling, a correction,
+  a sheet edit) matches nothing any more, so its record comes back at the next run.
+  **Excluded** flags it ("No longer excludes …"), and a new exclusion of that record is
+  refused (`stale_exclusion`) until the old one is restored.
+- **Excluded** lists these exclusions, one per action, with the rows a script added
+  before the screen, each with every record its rows take out: the records built on the
+  rows they match as their own, so a whole-paper exclusion names all of them, and a
+  record that only loses a row merged into it is not listed. Restore deletes
+  the rows: the record is back in the tab at once under the same FLoRA ID, and public
+  at the next run, unless another exclusion still matches it, which the answer names.
+- Who did it is kept for good in `flora_exclusion_log`: one row per exclude and per
+  restore, in the same transaction, never updated or deleted. A restore's row keeps the
+  deleted rows with their `added_by`, `added_at` and reason, so who excluded the record
+  is still known once it is back (the audit event in `security_events` is pruned after a
+  year). **Excluded** shows the latest 200 under History.
 
 The row stays in `source_records` — it is a true record of what the sheet said — but
-drops out of the transform output.
+drops out of the transform output. The nightly sync replaces only its own rows
+(`sheet`, `notebook`, `notebook-cos`), so the ones added in the tab stay; a handle with
+one of those names is refused.
 
 ### Add or repoint a sheet
 

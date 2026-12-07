@@ -8,16 +8,18 @@ Until this existed, `transform_exclusions` was EMPTY and the transform was exclu
 nothing at all, so the published dataset carried rows the exclusions list had removed
 from the R output for months.
 
-THREE KINDS OF ROW, DISTINGUISHED BY added_by
----------------------------------------------
+FOUR KINDS OF ROW, DISTINGUISHED BY added_by
+--------------------------------------------
 `sheet`     Mirrors the exclusions Google Sheet. Replaced wholesale on every run, so
             deleting a row from the sheet genuinely un-excludes the paper — the sheet
             is the authority for these, exactly as it is for the R pipeline.
 `notebook`  The four exclusions hard-coded in the R notebook rather than in the
             sheet. Seeded here so they live somewhere visible and editable instead of
             inside a code block, and re-seeded every run so the set stays complete.
-anything    Added by an admin through the app. NEVER touched by this sync: a decision
-else        made here is not the sheet's to overrule.
+`notebook-cos`  The COS pairs the R notebook judged not to be replications (below).
+anything    Added by an admin in the FLoRA tab (flora_exclusions.py, which also notes
+else        the record's flora_id and export_id), or by a script before it. NEVER
+            touched by this sync: a decision made there is not the sheet's to overrule.
 
 Usage:
     python sync_exclusions.py

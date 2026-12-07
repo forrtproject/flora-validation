@@ -657,6 +657,17 @@ def _reentered(cur, rows: list) -> dict:
             for r in rows}
 
 
+def _excluded_by(exclusion: dict) -> str:
+    """Who an exclusion is from, by its added_by (sync_exclusions.py names its own)."""
+    who = (exclusion.get("added_by") or "").strip()
+    if who == "sheet":
+        return "Excluded by the Exclusions sheet"
+    if who in ("notebook", "notebook-cos"):
+        return "Excluded by the R notebook's list"
+    # An admin's, from the FLoRA tab or a script before it: both are listed there.
+    return (f"Excluded by {who}" if who else "Excluded") + " (FLoRA tab, Excluded)"
+
+
 def _not_in_flora(record_row: dict, links: list, exclusions: list, displays: dict) -> dict:
     """Why a row feeds no live FLoRA record."""
     if record_row.get("deleted_at"):
@@ -673,8 +684,7 @@ def _not_in_flora(record_row: dict, links: list, exclusions: list, displays: dic
         exclusions, record_row.get("doi_o"), record_row.get("doi_r"), record_row.get("url_r"))
     if exclusion is not None:
         why = (exclusion.get("reason") or "").strip()
-        return {"reason": "excluded",
-                "text": "Excluded by the Exclusions sheet" + (f": {why}" if why else ".")}
+        return {"reason": "excluded", "text": _excluded_by(exclusion) + (f": {why}" if why else ".")}
     if links:
         return {"reason": "retired", "text": "Retired from FLoRA: a later run no longer built it."}
     return {"reason": "not_built", "text": "Not in FLoRA yet: the next pipeline run builds it."}
