@@ -1,12 +1,12 @@
 # FLoRA release notes
 
-Generated: 2026-12-07T04:01:59+00:00
+Generated: 2026-12-08T04:01:19+00:00
 
 Version: not assigned
 
-Dataset: flora.csv (3,050 rows)
+Dataset: flora.csv (3,077 rows)
 
-SHA-256: `c5815ebf90f5c461185fd93acd25db708de9a3c1e13037d61efb1a8cda272b92`
+SHA-256: `c8b3ffafc506434ea112c63d4cb89471e71e0410e28c4ec22f4600a08ea36601`
 
 Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.
 
