@@ -188,18 +188,21 @@ def test_apply_writes_only_current_records_through_editor_log(monkeypatch):
     from preprint_aliases import ACTOR, apply_aliases
     records = {'FLORA-000001': {'export_id': 'FLORA-000001', 'doi_r': JOURNAL, 'alt_identifier_r': '10.1/a'},
                'FLORA-000002': {'export_id': 'FLORA-000002', 'doi_r': '10.1/changed', 'alt_identifier_r': ''}}
-    monkeypatch.setattr(flora_service, 'get_record', lambda cur, rid: records.get(rid))
+    frame = pd.DataFrame(records.values()).assign(flora_id=None)
+    monkeypatch.setattr(flora_service, 'dataset', lambda cur: frame)
     monkeypatch.setattr(flora_edits, 'version', lambda cur, rid: 5)
     save = Mock(return_value={'change_id': 6})
-    monkeypatch.setattr(flora_service, 'update_record', save)
+    monkeypatch.setattr(flora_edits, 'save', save)
+    monkeypatch.setattr(flora_edits, 'publish', Mock())
     rows = [{'record_id': rid, 'side': 'r', 'doi': JOURNAL, 'alias': PREPRINT, 'status': 'auto'}
             for rid in records] + [{'record_id': 'FLORA-000001', 'side': 'r', 'doi': JOURNAL,
                                     'alias': '10.2139/ssrn.9', 'status': 'review'}]
     apply_aliases(Mock(), rows)
     assert save.call_count == 1
     args = save.call_args.args
-    assert args[1] == 'FLORA-000001' and args[2] == {'alt_identifier_r': '10.1/a, ' + PREPRINT}
-    assert args[4] == 5 and args[5] == {'handle': ACTOR}
+    assert args[1]['export_id'] == 'FLORA-000001'
+    assert args[3] == {'alt_identifier_r': '10.1/a, ' + PREPRINT}
+    assert args[5] == 5 and args[6] == {'handle': ACTOR}
 
 
 def test_failed_bibliography_lookup_is_never_automatic():
@@ -353,16 +356,19 @@ def test_apply_notes_osf_versions_and_skips_removed_preprints(monkeypatch):
     from preprint_aliases import apply_aliases
     live = {'FLORA-000001': {'export_id': 'FLORA-000001', 'doi_r': JOURNAL, 'alt_identifier_r': EZP + '_v1'},
             'FLORA-000002': {'export_id': 'FLORA-000002', 'doi_r': JOURNAL, 'alt_identifier_r': ''}}
-    monkeypatch.setattr(flora_service, 'get_record', lambda cur, rid: live.get(rid))
+    frame = pd.DataFrame(live.values()).assign(flora_id=None)
+    monkeypatch.setattr(flora_service, 'dataset', lambda cur: frame)
     monkeypatch.setattr(flora_edits, 'version', lambda cur, rid: 5)
     save = Mock(return_value={'change_id': 6})
-    monkeypatch.setattr(flora_service, 'update_record', save)
+    monkeypatch.setattr(flora_edits, 'save', save)
+    monkeypatch.setattr(flora_edits, 'publish', Mock())
     osf = {'side': 'r', 'doi': JOURNAL, 'alias': EZP + '_v2', 'status': 'auto', 'origin': 'osf:' + EZP + '_v1'}
     rows = [{**osf, 'record_id': rid} for rid in live] + [
         {'record_id': 'FLORA-000001', 'side': 'r', 'doi': JOURNAL, 'alias': PREPRINT, 'status': 'auto'}]
     apply_aliases(Mock(), rows)
     assert save.call_count == 1
     args = save.call_args.args
-    assert args[1] == 'FLORA-000001' and args[2] == {'alt_identifier_r': f'{EZP}_v1, {PREPRINT}, {EZP}_v2'}
-    assert args[6] == {'alt_identifier_r': 'Preprint version listed by OpenAlex; preprint title and first author '
+    assert args[1]['export_id'] == 'FLORA-000001'
+    assert args[3] == {'alt_identifier_r': f'{EZP}_v1, {PREPRINT}, {EZP}_v2'}
+    assert args[7] == {'alt_identifier_r': 'Preprint version listed by OpenAlex; preprint title and first author '
                        f'match: {PREPRINT}; Versions OSF lists for the recorded preprint: {EZP}_v2'}

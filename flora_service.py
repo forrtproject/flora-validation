@@ -491,10 +491,8 @@ def check_findings(cur, record: dict) -> list:
     return entry_checks.findings_for(cur, record["flora_id"]) if record.get("flora_id") else []
 
 
-def _find(cur, flora_id: str) -> "tuple[dict, dict] | None":
-    """One full row by its FLoRA or CSV id, and the build's own values for the
-    fields corrected on it."""
-    frame = dataset(cur)
+def find_record(frame, flora_id: str) -> "tuple[dict, dict] | None":
+    """Find a row and its underlying values for corrected fields in one build."""
     if frame.empty:
         return None
     matched = frame["flora_id"] == flora_id
@@ -506,6 +504,10 @@ def _find(cur, flora_id: str) -> "tuple[dict, dict] | None":
     row = {key: _cell(value) for key, value in match.iloc[0].items()}
     derived = (frame.attrs.get("flora_edits") or {}).get(row.get("export_id")) or {}
     return row, derived
+
+
+def _find(cur, flora_id: str) -> "tuple[dict, dict] | None":
+    return find_record(dataset(cur), flora_id)
 
 
 def get_record(cur, flora_id: str) -> "dict | None":
