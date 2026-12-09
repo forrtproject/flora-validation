@@ -217,6 +217,13 @@ Discovery failures remain visible in logs and the status artifact and do not blo
 a validated release. Failed automatic batches roll back; review-only candidates
 never enter the automatic write path.
 
+The alias job logs discovery and apply separately. Discovery closes its read
+transaction before contacting providers. When aliases are saved, one transaction
+appends the editor log entries, rebuilds the dataset once for the batch, and
+updates the affected rows in the published table. A retry skips aliases already
+recorded. The registry refresh only updates a primary source ID when the survivor
+changes, so routine refreshes can run alongside the alias log's foreign-key checks.
+
 See the [10 November census and seven-case list](https://gist.github.com/LukasWallrich/70e82459b7bf7fe3cf8ee9d98ae058d8/1e83cda029ec0c7574dbd23b179901f519a7d9a2)
 and its evidence CSVs. Seda et al. remains a negative control with no journal
 candidate. No Google Sheet is involved.

@@ -23,7 +23,8 @@ def run_refresh(monkeypatch, source_order, existing):
     cursor = Mock()
     cursor.fetchall.return_value = existing
     result = flora_registry.refresh(cursor, verbose=False)
-    updates = [row for sql, rows in batches if "SET primary_source_record_id" in sql for row in rows]
+    updates = [row if "SET primary_source_record_id" in sql else (None, *row)
+               for sql, rows in batches if "last_seen_at = NOW()" in sql for row in rows]
     inserts = [row for sql, rows in batches if "INSERT INTO flora_records" in sql for row in rows]
     retirements = [row for sql, rows in batches if "SET retired_at = NOW()" in sql for row in rows]
     return result, updates, inserts, retirements
@@ -42,7 +43,7 @@ def test_split_preserves_primary_identity_regardless_input_order(monkeypatch, or
     result, updates, inserts, retirements = run_refresh(monkeypatch, order, [original])
     assert result["assigned"] == 1
     assert result["rematched"] == 0
-    assert updates == [("source-a", [], None, "registry-a")]
+    assert updates == [(None, [], None, "registry-a")]
     assert inserts == [("NEW-source-b", "source-b", [], None)]
     assert retirements == []
     assert original["export_id"] == "FLORA-000001"
@@ -75,8 +76,8 @@ def test_distinct_primary_is_reserved_even_when_old_group_also_claims_it(monkeyp
     result, updates, inserts, _ = run_refresh(monkeypatch, ["source-c", "source-b"], [old, current])
     assert result["assigned"] == 0
     assert result["rematched"] == 1
-    assert updates == [("source-c", [], None, "registry-a"),
-                       ("source-b", [], None, "registry-b")]
+    assert updates == [(None, [], None, "registry-b"),
+                       ("source-c", [], None, "registry-a")]
     assert inserts == []
 
 
@@ -101,8 +102,8 @@ def test_historical_match_checks_other_claimants_when_first_is_reserved(monkeypa
         monkeypatch, ["source-a", "source-b"], [first, second])
     assert result["assigned"] == 0
     assert result["rematched"] == 1
-    assert updates == [("source-a", [], None, "registry-b"),
-                       ("source-b", [], None, "registry-a")]
+    assert updates == [(None, [], None, "registry-a"),
+                       ("source-a", [], None, "registry-b")]
     assert inserts == []
 
 

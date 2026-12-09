@@ -306,25 +306,31 @@ def planned_alias(existing, aliases):
 
 
 def apply_aliases(cur, rows):
-    """Add the automatic aliases through the editor's log, one entry per record side."""
+    """Log the automatic aliases and publish the batch from one rebuilt dataset."""
     import flora_edits
     import flora_service
     wanted = {}
     for row in rows:
         if row['status'] == 'auto':
-            wanted.setdefault((row['record_id'], row['side'], row['doi']), []).append(row)
-    for record_id in sorted({key[0] for key in wanted}):
+            groups = wanted.setdefault(row['record_id'], {})
+            groups.setdefault((row['side'], row['doi']), []).append(row)
+    if not wanted:
+        return []
+    record_ids = sorted(wanted)
+    for record_id in record_ids:
         cur.execute("SELECT pg_advisory_xact_lock(hashtext('flora_record_changes'), hashtext(%s))", (record_id,))
-    results = []
-    for record_id in sorted({key[0] for key in wanted}):
-        record = flora_service.get_record(cur, record_id)
-        if record is None:
+    before = flora_service.dataset(cur)
+    saved = []
+    for record_id in record_ids:
+        found = flora_service.find_record(before, record_id)
+        if found is None:
             continue
+        record, derived = found
         fields, notes = {}, {}
-        for (rid, side, doi), group in wanted.items():
+        for (side, doi), group in wanted[record_id].items():
             # Never alias a record whose DOI changed since discovery, nor add OSF
             # versions of a preprint the live record no longer records.
-            if rid != record_id or dedup.normalize_doi(record.get('doi_' + side)) != doi:
+            if dedup.normalize_doi(record.get('doi_' + side)) != doi:
                 continue
             live = recorded(record, side)
             group = [r for r in group if not r.get('origin', '').startswith('osf:') or r['origin'][4:] in live]
@@ -341,9 +347,18 @@ def apply_aliases(cur, rows):
                 )[:flora_edits.NOTE_LIMIT]
         if fields:
             version = flora_edits.version(cur, record['export_id'])
-            results.append(flora_service.update_record(cur, record['export_id'], fields, [],
-                                                       version, {'handle': ACTOR}, notes))
-    return results
+            result = flora_edits.save(cur, record, derived, fields, [], version, {'handle': ACTOR}, notes)
+            if result['change_id']:
+                saved.append((record, result))
+    if not saved:
+        return []
+    # Rebuild once after the log writes. Per-record editor updates each rebuild
+    # the entire dataset while holding the locks from every preceding save.
+    after = flora_service.dataset(cur)
+    for record, result in saved:
+        found = flora_service.find_record(after, record['export_id'])
+        result['published'] = bool(found) and flora_edits.publish(cur, record, found[0])
+    return [result for _, result in saved]
 
 
 def write(rows, stats, output, errors):
@@ -385,12 +400,16 @@ def main():
     from psycopg2.extras import RealDictCursor
     from resolve_publication_versions import live_frame
     load_dotenv()
-    conn = psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=15)
+    conn = psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=15,
+                            application_name='flora-preprint-aliases')
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             frame = live_frame(cur)
         conn.rollback()  # no open transaction during external lookups
+        print(f'Discovering preprint aliases for {len(frame)} records', flush=True)
         rows, stats = scan(frame, client, **lookups)
+        automatic = sum(row['status'] == 'auto' for row in rows)
+        print(f'Discovery complete: applying {automatic} automatic alias candidates', flush=True)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             results = apply_aliases(cur, rows)
         conn.commit()

@@ -250,7 +250,7 @@ def refresh(cur, dry_run: bool = False, verbose: bool = True, *, frame=None) -> 
 
     assigned = rematched = unchanged = 0
     seen_flora_records = set()
-    to_create, to_update = [], []
+    to_create, to_update, to_rematch = [], [], []
 
     for source_id in frame["source_record_id"]:
         merged = [str(m) for m in (merged_map.get(source_id) or [])]
@@ -273,8 +273,11 @@ def refresh(cur, dry_run: bool = False, verbose: bool = True, *, frame=None) -> 
             assigned += 1
         else:
             seen_flora_records.add(existing["flora_record_id"])
-            to_update.append((existing["flora_record_id"], source_id, merged,
-                              key_map.get(source_id)))
+            update = (merged, key_map.get(source_id), existing["flora_record_id"])
+            if source_id == existing["primary_source_record_id"]:
+                to_update.append(update)
+            else:
+                to_rematch.append((source_id, *update))
             unchanged += 1
 
     retired = [r["flora_record_id"] for r in by_primary.values()
@@ -307,14 +310,15 @@ def refresh(cur, dry_run: bool = False, verbose: bool = True, *, frame=None) -> 
              for source_id, merged, key in to_create],
         )
 
-    if to_update:
+    if to_update or to_rematch:
         # last_seen_at moves every run; retired_at clears because a row that came
         # back is live again and must keep the id it was published under.
-        psycopg2.extras.execute_batch(
-            cur,
-            """
+        # Naming a unique key in SET requests a stronger tuple lock for the
+        # identity trigger, even when its value stays the same. That conflicts
+        # with the foreign-key check on inserts into flora_record_changes.
+        update_sql = """
             UPDATE flora_records
-               SET primary_source_record_id = %s,
+               SET {primary}
                    merged_source_record_ids = %s::uuid[],
                    -- SET expressions read the old row. Keep its previous
                    -- primary and absorbed sources even when neither survives
@@ -330,10 +334,12 @@ def refresh(cur, dry_run: bool = False, verbose: bool = True, *, frame=None) -> 
                    last_seen_at = NOW(),
                    retired_at = NULL
              WHERE flora_record_id = %s
-            """,
-            [(source_id, merged, key, flora_record_id)
-             for flora_record_id, source_id, merged, key in to_update],
-        )
+        """
+        if to_update:
+            psycopg2.extras.execute_batch(cur, update_sql.format(primary=""), to_update)
+        if to_rematch:
+            psycopg2.extras.execute_batch(
+                cur, update_sql.format(primary="primary_source_record_id = %s,"), to_rematch)
 
     if retired:
         psycopg2.extras.execute_batch(
