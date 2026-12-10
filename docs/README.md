@@ -2633,6 +2633,16 @@ are an unpublished sheet returning HTML, renamed/missing headers, row count belo
 the configured floor, malformed UUIDs, duplicated sheet UUIDs, or a display
 counter collision. Existing rows are left intact after gate failure.
 
+### DOI metadata enrichment reports an OSF rate limit
+
+Enrichment tries each request up to three times. It honours `Retry-After` in
+seconds or as an HTTP date and defers the lookup if the wait exceeds 60 seconds.
+If OSF still returns HTTP 429, the run leaves that reference and the remaining
+uncached OSF references pending. It saves completed metadata and reports how
+many OSF lookups were deferred. The enrichment step fails so final preparation
+waits for a successful run. Pending references are picked up on the next run
+without `--retry-missing`, which is for confirmed misses.
+
 ### Source transform has blank reproduction outcomes
 
 Run `python transform_sources.py --stats-only`. It prints unmapped

@@ -699,8 +699,9 @@ def _store_reference_rows(cur, rows):
 def enrich_references(cur, dry_run=False, retry_missing=False, limit=0, verbose=True):
     """Apply supplied caches, manual overrides, DOI/OSF references and Unpaywall.
 
-    Transient failures abort the enclosing enrichment transaction and remain
-    retryable. A confirmed missing reference is cached, like the original helper.
+    If OSF rate-limits this pass, leave its remaining uncached lookups pending
+    and finish the other keys. Other failures abort the enclosing transaction.
+    A confirmed missing reference is cached.
     """
     wanted = reference_keys_in_product(cur)
     meta = load_metadata(cur, include_seed=True)
@@ -716,7 +717,8 @@ def enrich_references(cur, dry_run=False, retry_missing=False, limit=0, verbose=
         todo = todo[:limit]
     if verbose:
         print(f"  Reference keys: {len(wanted)}; to prepare: {len(todo)}; manual: {len(manual)}")
-    stats = {"wanted": len(wanted), "todo": len(todo), "fetched": 0, "cached": 0, "missing": 0}
+    stats = {"wanted": len(wanted), "todo": len(todo), "fetched": 0, "cached": 0,
+             "missing": 0, "osf_deferred": 0, "osf_rate_limit": None}
     if dry_run:
         return stats
     email = os.getenv("UNPAYWALL_EMAIL") or os.getenv("OPENALEX_MAILTO") or MAILTO
@@ -733,7 +735,16 @@ def enrich_references(cur, dry_run=False, retry_missing=False, limit=0, verbose=
                     row["oa_url"] = oa["oa_url"]
                 used_network = True
         elif references.osf_id(key) and key not in manual and not row.get("_reference_cached"):
-            row = references.merge_present(row, references.fetch_osf_reference(key))
+            if stats["osf_rate_limit"] is None:
+                try:
+                    row = references.merge_present(row, references.fetch_osf_reference(key))
+                except references.ReferenceRateLimitError as exc:
+                    stats["osf_rate_limit"] = str(exc)
+                    if verbose:
+                        print(f"  OSF lookup deferred - {exc}")
+            if stats["osf_rate_limit"] is not None:
+                stats["osf_deferred"] += 1
+                continue
             used_network = True
         if key in manual:
             row = references.merge_present(row, manual[key])
@@ -796,6 +807,10 @@ def main() -> int:
             stats["work_id_refresh"] = refresh_work_ids(cur, dry_run=args.dry_run)
         if not args.dry_run:
             conn.commit()
+        if ref_stats["osf_deferred"]:
+            print(f"  FAILED - {ref_stats['osf_deferred']} OSF reference lookup(s) pending. "
+                  "Completed metadata committed. Retry enrichment before preparing a release.")
+            return 1
         # Advisory type discovery cannot roll back successful bibliography or
         # prevent publication. The daily network check reads this shared cache.
         if args.type_minutes:

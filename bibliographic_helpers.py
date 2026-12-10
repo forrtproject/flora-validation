@@ -7,6 +7,8 @@ these functions themselves do not write files or connect to the database.
 from __future__ import annotations
 
 import csv
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 from functools import lru_cache
 import gzip
 import html
@@ -22,8 +24,29 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
+MAX_RETRY_DELAY = 60
+
+
 class ReferenceLookupError(RuntimeError):
     """A provider failed; unlike a confirmed miss this must remain retryable."""
+
+
+class ReferenceRateLimitError(ReferenceLookupError):
+    """A provider still rate-limited the lookup when its retry budget ended."""
+
+
+def retry_after_seconds(value):
+    """Read Retry-After as seconds or an HTTP date, or return None."""
+    value = (value or "").strip()
+    if value.isascii() and value.isdecimal():
+        return float(value)
+    try:
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        return max(0, date.timestamp() - time.time())
+    except (ValueError, TypeError, OverflowError):
+        return None
 
 
 def text(value):
@@ -63,6 +86,8 @@ def request(url: str, accept: str = "application/json", *, retries: int = 3):
     """
     host = urllib.parse.urlsplit(url).hostname
     for attempt in range(retries):
+        delay = 2 ** attempt
+        error_type = ReferenceLookupError
         try:
             req = urllib.request.Request(url, headers={
                 "Accept": accept, "User-Agent": "flora-validation/1.0"})
@@ -81,11 +106,19 @@ def request(url: str, accept: str = "application/json", *, retries: int = 3):
             if exc.code not in {408, 429, 500, 502, 503, 504}:
                 raise ReferenceLookupError(f"{host}: HTTP {exc.code}") from exc
             error = f"HTTP {exc.code}"
+            if exc.code == 429:
+                error_type = ReferenceRateLimitError
+                delay *= 5
+            retry_after = retry_after_seconds(exc.headers.get("Retry-After") if exc.headers else None)
+            if retry_after is not None:
+                if retry_after > MAX_RETRY_DELAY:
+                    raise error_type(f"{host}: {error}; Retry-After exceeds {MAX_RETRY_DELAY}s budget") from exc
+                delay = max(delay, retry_after)
         except (OSError, ValueError) as exc:
             error = type(exc).__name__
         if attempt < retries - 1:
-            time.sleep(2 ** attempt)
-    raise ReferenceLookupError(f"{host}: lookup failed after {retries} attempts ({error})")
+            time.sleep(min(delay, MAX_RETRY_DELAY))
+    raise error_type(f"{host}: lookup failed after {retries} attempts ({error})")
 
 
 def _first(value):
