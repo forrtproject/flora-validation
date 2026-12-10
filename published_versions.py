@@ -17,34 +17,24 @@ import re
 import sys
 import time
 import unicodedata
-from datetime import timezone
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import quote
 
 import pandas as pd
 import requests
 
+from bibliographic_helpers import MAX_RETRY_DELAY, retry_after_seconds
 from preprint_dedup import is_preprint_doi, normalize_doi, title_similarity, extract_first_author
 
 ROOT = Path(__file__).parent
-MAX_RETRY_DELAY = 60
 COLUMNS = ['side', 'doi_1', 'doi_2', 'proposed_action', 'action', 'confidence',
            'evidence', 'evidence_url', 'title_1', 'title_2', 'row_ids', 'row_count', 'auto_eligible', 'title_sim', 'first_author_2']
 
 
 def retry_delay(value, attempt):
     """Read Retry-After seconds/date, falling back to bounded exponential backoff."""
-    value = value.strip()
-    if value.isdigit():
-        return int(value)
-    try:
-        date = parsedate_to_datetime(value)
-        if date.tzinfo is None:
-            date = date.replace(tzinfo=timezone.utc)
-        return max(0, date.timestamp() - time.time())
-    except (ValueError, TypeError, OverflowError):
-        return 5 * 2 ** attempt
+    delay = retry_after_seconds(value)
+    return delay if delay is not None else 5 * 2 ** attempt
 
 
 class Client:

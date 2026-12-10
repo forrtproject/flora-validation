@@ -55,7 +55,9 @@ jobs:
       # Bibliographic metadata (title/author/journal/year/volume/issue/pages/
       # language/oa_url) for any DOI not already cached in work_metadata, then the
       # OpenAlex work id for cached keys (DOIs, OSF node URLs) that still lack one.
-      # A few requests on most nights.
+      # If OSF stays rate-limited, completed metadata is kept and pending
+      # references are retried on a later run. Until then this gate fails and
+      # the workflow skips preparing a release.
       - name: Enrich DOI metadata
         if: always()
         env:

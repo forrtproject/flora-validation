@@ -1,7 +1,8 @@
 """Provider parity and cache precedence without HTTP or a live database."""
 import csv
+from email.utils import formatdate
 import json
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 import urllib.error
 import zipfile
 
@@ -136,6 +137,37 @@ def test_request_retries_transient_errors_but_does_not_turn_them_into_misses(mon
     with pytest.raises(bh.ReferenceLookupError, match="HTTP 503"):
         bh.request("https://api.crossref.org/works/x")
     assert call.call_count == 3
+
+
+@pytest.mark.parametrize("header", ["20", formatdate(1_800_000_020, usegmt=True)])
+def test_osf_retry_after_waits_before_retrying(monkeypatch, header):
+    url = "https://api.osf.io/v2/nodes/zz9z1/citation/apa/"
+    failure = urllib.error.HTTPError(url, 429, "Rate limited", {"Retry-After": header}, None)
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.headers = {"Content-Type": "application/json"}
+    response.read.return_value = b'{"data": {}}'
+    call = Mock(side_effect=[failure, response])
+    sleep = Mock()
+    monkeypatch.setattr(bh.urllib.request, "urlopen", call)
+    monkeypatch.setattr(bh.time, "time", lambda: 1_800_000_000)
+    monkeypatch.setattr(bh.time, "sleep", sleep)
+    assert bh.request(url) == {"data": {}}
+    sleep.assert_called_once_with(20)
+    assert call.call_count == 2
+
+
+def test_osf_rate_limit_with_no_header_exhausts_three_attempts(monkeypatch):
+    url = "https://api.osf.io/v2/nodes/zz9z1/citation/apa/"
+    failure = urllib.error.HTTPError(url, 429, "Rate limited", {}, None)
+    call = Mock(side_effect=failure)
+    waits = []
+    monkeypatch.setattr(bh.urllib.request, "urlopen", call)
+    monkeypatch.setattr(bh.time, "sleep", waits.append)
+    with pytest.raises(bh.ReferenceRateLimitError, match="after 3 attempts \\(HTTP 429\\)"):
+        bh.request(url)
+    assert call.call_count == 3
+    assert waits == [5, 10]
 
 
 def test_request_caches_definitive_misses_without_retry(monkeypatch):
