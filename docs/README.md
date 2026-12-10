@@ -2637,11 +2637,12 @@ counter collision. Existing rows are left intact after gate failure.
 
 Enrichment tries each request up to three times. It honours `Retry-After` in
 seconds or as an HTTP date and defers the lookup if the wait exceeds 60 seconds.
-If OSF still returns HTTP 429, the run leaves that reference and the remaining
-uncached OSF references pending. It saves completed metadata and reports how
-many OSF lookups were deferred. The enrichment step fails so final preparation
-waits for a successful run. Pending references are picked up on the next run
-without `--retry-missing`, which is for confirmed misses.
+If OSF still returns HTTP 429, the run defers that lookup and the remaining
+OSF lookups. It saves completed metadata and reports how many lookups were
+deferred. The enrichment step fails so final preparation waits for a successful
+run. The next scheduled run retries previously unchecked references. If you
+used `--retry-missing` to recheck a cached miss, use it again to retry that
+deferred lookup.
 
 ### Source transform has blank reproduction outcomes
 
