@@ -803,8 +803,10 @@ def main() -> int:
             ref_stats = enrich_references(cur, dry_run=args.dry_run,
                                          retry_missing=args.retry_missing, limit=args.limit)
             stats["references"] = ref_stats
-            # Last, so the keys enrich_references() stored tonight are included.
-            stats["work_id_refresh"] = refresh_work_ids(cur, dry_run=args.dry_run)
+            if not ref_stats["osf_deferred"]:
+                # Include newly stored keys on a complete pass. On deferral,
+                # commit completed work before making any further requests.
+                stats["work_id_refresh"] = refresh_work_ids(cur, dry_run=args.dry_run)
         if not args.dry_run:
             conn.commit()
         if ref_stats["osf_deferred"]:

@@ -60,7 +60,11 @@ def test_osf_cooldown_preserves_completed_metadata_and_retries_pending(
         return response
 
     monkeypatch.setattr(bh.urllib.request, "urlopen", lookup)
-    assert ew.main() == 1
+    with monkeypatch.context() as patch:
+        refresh = Mock(side_effect=ew.EnrichmentError("OpenAlex unavailable during refresh"))
+        patch.setattr(ew, "refresh_work_ids", refresh)
+        assert ew.main() == 1
+        refresh.assert_not_called()
     log = capsys.readouterr().out
     assert "api.osf.io: HTTP 429; Retry-After exceeds 60s budget" in log
     assert "2 OSF reference lookup(s) pending" in log
