@@ -1,6 +1,6 @@
 # FLoRA preparation report
 
-Generated: 2026-12-12T03:28:05+00:00
+Generated: 2026-12-13T03:26:51+00:00
 
 Status: **needs review**
 
@@ -23,7 +23,7 @@ Rows: 3,086
 - 66 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.
 - 23 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.
 - Structural validation found 26 problems and 11 possible problems.
-- Network validation needs review: 21 problems and 73 possible problems. Original work types unavailable for 210 DOI(s); previous review decisions retained. This screening is advisory..
+- Network validation needs review: 20 problems and 72 possible problems. Original work types unavailable for 221 DOI(s); previous review decisions retained. This screening is advisory..
 
 ## Stored dataset
 
@@ -39,7 +39,7 @@ The JSON report lists the affected records.
 
 ## FLoRA structural validation
 
-_Generated: 2026-12-12 03:37:44 UTC | Dataset: 3,086 rows_
+_Generated: 2026-12-13 03:32:50 UTC | Dataset: 3,086 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -140,13 +140,13 @@ _One row's doi_o and doi_r are another row's doi_r and doi_o._
 
 ## FLoRA network validation
 
-_Generated: 2026-12-12 03:37:44 UTC | Dataset: 3,086 rows_
+_Generated: 2026-12-13 03:32:50 UTC | Dataset: 3,086 rows_
 
-**Original work types unavailable for 210 DOI(s); previous review decisions retained. This screening is advisory..**
+**Original work types unavailable for 221 DOI(s); previous review decisions retained. This screening is advisory..**
 
 Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says what is wrong and, after the dash, gives the DOI or link.
 
-### Problems (21)
+### Problems (20)
 
 **Retracted papers:** none
 
@@ -161,13 +161,12 @@ Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says wha
 - VAL-000427 (`10.1287/isre.1040.0032 | 10.17705/1atrr.00061`): doi_r is not registered at doi.org — `10.17705/1atrr.00061`
 - VAL-000617 (`10.1023/a:1009986821907 | 10.17705/1atrr.00045`): doi_r is not registered at doi.org — `10.17705/1atrr.00045`
 
-<details><summary><b>Dead links</b> (13 findings)</summary>
+<details><summary><b>Dead links</b> (12 findings)</summary>
 
 - REPL-000073 (`10.3102/0002831211419649 | 10.1037/a0036307`): oa_url_r is dead (connection refused; an open-access link from enrichment, not from the source record) — `http://orbilu.uni.lu/handle/10993/18672`
 - REPL-001099 (`10.1037/edu0000115 | 10.1037/edu0000433`): oa_url_r is dead (connection refused; an open-access link from enrichment, not from the source record) — `http://orbilu.uni.lu/handle/10993/45413`
 - REPL-001213 (`10.1123/jmld.2015-0036 | 10.51224/cik.v1i2.39`): oa_url_r is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://storkjournals.org/index.php/cik/article/download/39/23`
 - FRED-000772 (`10.1177/0956797611434748 | 10.1016/j.cognition.2014.09.003`): oa_url_r is dead (connection refused; an open-access link from enrichment, not from the source record) — `http://orbilu.uni.lu/handle/10993/17967`
-- VAL-000122 (`10.1093/qje/qjr029 | 10.1086/695137`): oa_url_r is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://ore.exeter.ac.uk/repository/bitstream/10871/36409/2/Son%20preference%20and%20gender%20biased%20breastfeeding.pdf`
 - VAL-000534 (`10.2147/ott.s136006 | 10.1016/j.tranon.2017.09.008`): oa_url_o is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://www.dovepress.com/getfile.php?fileID=35846`
 - VAL-000535 (`10.2147/ott.s129042 | 10.1016/j.tranon.2017.09.008`): oa_url_o is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://www.dovepress.com/getfile.php?fileID=34813`
 - VAL-000571 (`10.2147/ppa.s30763 | 10.2147/ppa.s96880`): url_r is dead (HTTP 404) — `https://www.dovepress.com/getfile.php?fileID=29102`
@@ -179,7 +178,7 @@ Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says wha
 
 </details>
 
-### Possible problems (73)
+### Possible problems (72)
 
 _Heuristics: a person decides whether each one is a problem._
 
@@ -197,7 +196,7 @@ _Heuristics: a person decides whether each one is a problem._
 
 **Original target needs review (higher priority):** none
 
-<details><summary><b>Original publication format needs review</b> (67 findings)</summary>
+<details><summary><b>Original publication format needs review</b> (66 findings)</summary>
 
 - REPL-000015 (`10.1037/bar0000276 | 10.1002/bin.70067`): Publication-format review. OpenAlex type: letter. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1037/bar0000276 — `10.1037/bar0000276`
 - REPL-000019 (`10.1145/3328778.3366948 | 10.1080/08993408.2022.2071543`): Publication-format review. OpenAlex type: conference-paper. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1145/3328778.3366948 — `10.1145/3328778.3366948`
@@ -209,7 +208,6 @@ _Heuristics: a person decides whether each one is a problem._
 - REPL-000225 (`10.1038/ng.3598 | 10.1371/journal.pone.0261477`): Publication-format review. OpenAlex type: review. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1038/ng.3598 — `10.1038/ng.3598`
 - REPL-000233 (`10.1145/1368088.1368161 | 10.1109/esem.2011.30`): Publication-format review. OpenAlex type: conference-paper. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1145/1368088.1368161 — `10.1145/1368088.1368161`
 - REPL-000242 (`10.1109/icse.2007.32 | 10.1145/2652524.2652556`): Publication-format review. OpenAlex type: conference-paper. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1109/icse.2007.32 — `10.1109/icse.2007.32`
-- REPL-000267 (`10.18420/muc2017-up-0002 | 10.1016/j.heliyon.2019.e02434`): Publication-format review. OpenAlex type: conference-paper. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.18420/muc2017-up-0002 — `10.18420/muc2017-up-0002`
 - REPL-000285 (`10.1145/3517745.3561436 | 10.1145/3618257.3624820`): Publication-format review. OpenAlex type: conference-paper. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1145/3517745.3561436 — `10.1145/3517745.3561436`
 - REPL-000313 (`10.7551/mitpress/4117.003.0010 | 10.1515/gcla-2014-0004`): Publication-format review. OpenAlex type: book-chapter. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.7551/mitpress/4117.003.0010 — `10.7551/mitpress/4117.003.0010`
 - REPL-000327 (`10.1016/b978-0-12-205050-3.50008-7 | 10.1007/s11205-005-5074-x`): Publication-format review. OpenAlex type: book-chapter. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.1016/b978-0-12-205050-3.50008-7 — `10.1016/b978-0-12-205050-3.50008-7`
@@ -269,228 +267,238 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (210 original work types, 9 links)</summary>
+<details><summary><b>Could not check</b> (221 original work types, 8 links)</summary>
 
-_Not findings: no answer could be had for these 219, and they are checked again on the next run._
+_Not findings: no answer could be had for these 229, and they are checked again on the next run._
 
-**Original work types (advisory)** (210):
+**Original work types (advisory)** (221):
 
-- VAL-000343, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/(sici)1097-0266(199610)17:8<587::aid-smj834>3.0.co;2-1`
-- VAL-000150, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/(sici)1099-0836(199909/10)8:5<296::aid-bse212>3.0.co;2-n`
-- VAL-000413, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/1520-6629(198907)17:3<214::aid-jcop2290170303>3.0.co;2-f`
-- VAL-000472, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/bem.2250070402`
-- VAL-000460, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/cncr.28799`
-- REPL-000713, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/jaba.431`
-- REPL-000503, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/jaba.863`
-- REPL-000150, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/smj.2108`
-- REPL-001377, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s00784-013-1054-8`
-- REPL-000240, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s10803-008-0608-0`
-- FRED-000745, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s10803-013-1829-4`
-- REPL-001614, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s10803-024-06383-6`
-- FRED-000020, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s11150-021-09593-4`
-- FRED-000978, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s11199-011-0036-z`
-- REPL-000055, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s11251-009-9093-x`
-- REPL-000522, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s13524-012-0091-2`
-- REPL-000511, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s13524-013-0261-x`
-- REPL-000165, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0010-0277(90)90035-i`
-- FRED-000400, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0010-0285(73)90033-9`
-- VAL-000242, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0042-6989(86)90090-8`
-- REPL-000999, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0145-2134(88)90073-7`
-- VAL-000325, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.annepidem.2020.08.012`
-- FRED-000034, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.biopsycho.2018.08.007`
-- REPL-001322, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.brainres.2009.07.042`
-- VAL-000088, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.brat.2020.103798`
-- REPL-000505, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.brs.2024.05.004`
-- REPL-000573, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cell.2009.12.040`
-- VAL-000268, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2004.01.007`
-- REPL-001185, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2021.104939`
-- REPL-001395, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2024.105843`
-- VAL-000221, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2025.106257`
-- FRED-000748, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.econedurev.2005.05.008`
-- REPL-001743, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.evolhumbehav.2012.02.004`
-- REPRO-000116, SCORE-000082, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.evolhumbehav.2016.06.001`
-- VAL-000438, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.homp.2005.10.002`
-- REPL-001415, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jbusvent.2008.04.003`
-- REPL-001077, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jecp.2012.06.013`
-- REPL-000907, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jesp.2017.01.006`
-- SCORE-000087, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jfineco.2014.05.008`
-- REPL-000284, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jom.2007.08.002`
-- VAL-000318, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jpsychores.2020.110264`
-- REPL-000978, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jue.2008.02.004`
-- REPL-000132, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.learninstruc.2018.04.010`
-- FRED-000044, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.neuroimage.2006.11.048`
-- REPL-000952, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.neuroimage.2020.117005`
-- VAL-000121, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.neuron.2015.08.026`
-- FRED-000720, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.nlm.2017.09.009`
-- FRED-000990, FRED-000991, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.obhdp.2009.06.003`
-- REPL-000747, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.obhdp.2016.12.005`
-- FRED-000951, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.paid.2009.11.002`
-- VAL-000177, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.paid.2012.04.002`
-- VAL-000062, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.paid.2023.112102`
-- REPL-001686, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.respol.2023.104762`
-- FRED-000974, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/s0022-1031(03)00065-9`
-- VAL-000113, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/s0165-4101(97)00017-7`
-- REPL-000845, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/s0749-596x(02)00515-6`
-- REPRO-000361, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0003055421000691`
-- REPRO-000041, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0007123416000144`
-- REPL-000444, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0008423922000749`
-- REPL-000559, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0022381608080456`
-- SCORE-000020, SCORE-000076, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0043887112000032`
-- FRED-000936, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s1930297500005064`
+- REPL-000821, doi_o: Original work type unavailable or stale; previous review retained — `10.1001/archgenpsychiatry.2009.153`
+- REPL-000144, doi_o: Original work type unavailable or stale; previous review retained — `10.1001/jama.2015.8950`
+- REPL-000956, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/acp.3442`
+- FRED-000026, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/ajmg.b.31028`
+- FRED-000542, FRED-000789, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/bdm.586`
+- REPL-000202, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/bin.70004`
+- VAL-000001, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/clc.22410`
+- REPL-001628, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/ejsp.127`
+- REPL-001182, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/hbm.20939`
+- REPL-000118, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/imhj.21653`
+- REPL-000531, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/jaba.975`
+- REPL-000997, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/jae.1118`
+- FRED-000686, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/jcpy.1028`
+- FRED-000428, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/jeab.432`
+- SCORE-000040, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/per.758`
+- REPL-000282, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/smr.1838`
+- FRED-000911, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/soej.12223`
+- REPL-000278, doi_o: Original work type unavailable or stale; previous review retained — `10.1002/stvr.1594`
+- VAL-000389, doi_o: Original work type unavailable or stale; previous review retained — `10.1006/jmla.2000.2757`
+- REPL-000863, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/bf00402312`
+- SCORE-000036, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s10683-011-9281-9`
+- REPL-001687, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s10902-011-9269-3`
+- VAL-000180, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s10943-006-9075-0`
+- REPL-000854, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s11055-011-9545-z`
+- FRED-000319, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s11098-010-9651-8`
+- REPL-000690, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s11747-009-0140-6`
+- SCORE-000085, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s13524-011-0026-3`
+- REPL-000939, doi_o: Original work type unavailable or stale; previous review retained — `10.1007/s40617-018-00314-5`
+- REPL-000001, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0010-0285(72)90003-5`
+- REPL-000462, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0010-0285(90)90003-m`
+- REPL-000178, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/0010-0285(92)90013-r`
+- REPL-000500, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.aos.2007.01.001`
+- REPL-001223, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.beproc.2008.04.003`
+- REPL-000905, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.beth.2012.02.002`
+- REPL-000936, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.chb.2016.08.047`
+- REPL-001180, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cogbrainres.2005.02.020`
+- REPL-001231, REPL-001232, VAL-000228, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2008.04.002`
+- FRED-000921, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2009.10.008`
+- FRED-000992, FRED-000993, REPRO-000085, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2012.11.003`
+- REPL-001315, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cognition.2017.02.010`
+- VAL-000329, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.cogpsych.2016.04.002`
+- REPL-001360, SCORE-000081, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.compedu.2014.04.009`
+- REPL-001153, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.ebiom.2021.103246`
+- FRED-000831, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.euroecorev.2004.01.004`
+- REPL-001168, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.heares.2013.12.003`
+- REPL-001668, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jbusres.2019.07.037`
+- REPL-001602, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jcorpfin.2007.03.004`
+- REPL-001242, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jesp.2009.03.013`
+- REPRO-000081, SCORE-000075, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jesp.2010.11.006`
+- REPRO-000020, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jesp.2014.05.002`
+- FRED-000362, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jesp.2017.02.005`
+- REPL-000929, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jfbs.2016.08.001`
+- REPL-001426, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jfbs.2017.04.001`
+- REPL-001629, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.joep.2006.12.001`
+- REPL-001195, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jsams.2016.12.076`
+- REPL-000902, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.jsp.2008.09.003`
+- VAL-000016, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.neuron.2004.12.006`
+- REPL-001638, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.neuropsychologia.2021.107965`
+- REPL-001370, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/j.psyneuen.2009.12.010`
+- VAL-000060, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/s0022-5371(74)80011-3`
+- VAL-000301, doi_o: Original work type unavailable or stale; previous review retained — `10.1016/s0896-6273(00)80855-7`
+- REPRO-000026, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0003055413000415`
+- REPRO-000028, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0003055413000567`
+- REPL-001234, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0272263100015047`
+- REPL-000457, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s0272263197001034`
+- VAL-000071, doi_o: Original work type unavailable or stale; previous review retained — `10.1017/s1366728916000547`
 - REPL-000806, doi_o: Original work type unavailable or stale; previous review retained — `10.1026/0949-3946.48.2.94`
-- REPL-000323, REPL-000558, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0003-066x.60.5.410`
-- REPL-000047, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-0663.97.3.493`
-- REPL-000569, REPL-000631, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.54.5.768`
-- FRED-000530, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.67.4.627`
-- FRED-000397, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.82.5.792`
-- VAL-000011, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.86.1.57`
-- FRED-000592, FRED-000626, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.94.1.48`
-- FRED-000439, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.94.3.382`
-- FRED-000812, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.94.3.429`
-- FRED-000062, FRED-000606, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.94.3.495`
-- FRED-000876, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.94.3.516`
-- FRED-000115, FRED-000430, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.95.1.76`
-- FRED-000116, FRED-000464, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0278-7393.34.1.146`
-- REPL-001050, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/1076-8998.5.3.347`
-- REPRO-000090, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0019432`
-- REPL-000990, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0022834`
-- REPL-000437, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0033009`
-- REPL-000527, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0037294`
-- REPL-000406, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/apl0000347`
-- FRED-000631, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/ebs0000028`
-- REPL-000112, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/edu0000039`
-- REPL-000833, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0062326`
-- REPL-000008, REPL-000009, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0093718`
-- FRED-000884, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0093929`
-- REPL-000497, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0100577`
-- FRED-000119, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/xge0000263`
-- REPL-000572, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/nature09144`
-- REPL-000479, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/nature09208`
-- REPL-001207, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/nature13977`
-- REPL-000266, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/ncb2048`
-- REPL-000247, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/ng.3246`
-- FRED-000698, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/ng1808`
-- REPL-000793, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/ng2121`
-- FRED-000617, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/oby.2005.12`
-- REPL-001270, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.0803768105`
-- FRED-000061, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.0908963106`
-- REPL-001349, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1209746109`
-- VAL-000468, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1304437110`
-- FRED-000492, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1805327115`
-- REPL-000495, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.2026447118`
-- REPL-000742, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.2120668119`
-- REPRO-000012, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.2216614120`
-- REPL-000186, doi_o: Original work type unavailable or stale; previous review retained — `10.1074/jbc.m111.275990`
-- REPL-001015, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/016396299266524`
-- REPL-000738, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/03634520109379232`
-- VAL-000388, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/09602011.2012.656460`
-- REPL-000160, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/14659891.2019.1642405`
-- REPL-000441, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/17461391.2017.1333159`
-- REPL-000349, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/298261`
-- FRED-000736, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/598971`
-- FRED-000970, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/670020`
-- REPRO-000080, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/675910`
-- REPL-000510, REPRO-000063, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/676333`
-- REPL-001379, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/678193`
-- VAL-000078, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/716952`
-- REPL-000883, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/ageing/afx128`
-- SCORE-000069, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/esr/jcw008`
-- REPL-000727, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/hmg/ddm352`
-- FRED-000801, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/jcr/ucaa006`
-- REPRO-000161, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/qje/qjab036`
-- REPRO-000359, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/restud/rdab087`
-- REPL-000653, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/rfs/hhy109`
-- SCORE-000015, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/sf/sou074`
-- REPL-000773, doi_o: Original work type unavailable or stale; previous review retained — `10.1097/00005053-198810000-00006`
-- REPL-001264, doi_o: Original work type unavailable or stale; previous review retained — `10.1097/01.naq.0000305943.46440.77`
-- REPL-000393, doi_o: Original work type unavailable or stale; previous review retained — `10.1097/acm.0b013e31823b55fa`
-- VAL-000017, doi_o: Original work type unavailable or stale; previous review retained — `10.1097/psy.0000000000000479`
-- REPL-001154, doi_o: Original work type unavailable or stale; previous review retained — `10.1098/rsta.2014.0464`
-- REPRO-000131, doi_o: Original work type unavailable or stale; previous review retained — `10.1101/2020.05.14.20093633`
-- REPL-000262, doi_o: Original work type unavailable or stale; previous review retained — `10.1108/et-04-2015-0026`
-- REPL-000319, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1467-9280.00168`
-- VAL-000046, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1467-9280.00415`
-- VAL-000167, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1467-9280.02431`
-- REPRO-000067, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1745-9125.12035`
-- SCORE-000065, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/ajps.12252`
-- REPL-000314, VAL-000433, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/bjc.12069`
-- REPL-001127, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/cogs.13254`
-- REPL-001171, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/ejn.15049`
-- FRED-000641, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/flan.12063`
-- FRED-000510, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.0956-7976.2004.00757.x`
-- VAL-000253, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.0956-7976.2005.00810.x`
-- REPL-000214, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1083-6101.2007.00367.x`
-- REPL-000627, REPL-001709, VAL-000152, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2007.01983.x`
-- FRED-000644, REPL-001737, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02070.x`
-- FRED-000602, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02080.x`
-- FRED-000780, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02095.x`
-- FRED-000885, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02100.x`
-- FRED-000864, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02136.x`
-- FRED-000014, FRED-000032, FRED-000148, FRED-000283, FRED-000503 and 4 more, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02227.x`
-- VAL-000267, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1469-7610.2010.02225.x`
-- REPL-000208, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1530-0277.2006.00265.x`
-- FRED-000039, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1551-6709.2010.01161.x`
-- FRED-000320, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1933-1592.2012.00609.x`
-- FRED-000172, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1132491`
-- REPL-001344, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1157627`
-- FRED-000238, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1191465`
-- FRED-000225, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1211180`
-- REPL-000355, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1217697`
-- REPL-001224, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.151.3712.837`
-- REPL-000346, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.198.4312.75`
-- VAL-000135, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.288.5467.850`
-- REPL-000753, doi_o: Original work type unavailable or stale; previous review retained — `10.1136/jnnp.2004.047357`
-- FRED-000474, doi_o: Original work type unavailable or stale; previous review retained — `10.1152/japplphysiol.91324.2008`
-- REPL-001329, doi_o: Original work type unavailable or stale; previous review retained — `10.1158/0008-5472.can-13-2876`
-- REPL-000853, doi_o: Original work type unavailable or stale; previous review retained — `10.1162/jocn.2009.21282`
-- VAL-000118, doi_o: Original work type unavailable or stale; previous review retained — `10.1167/16.13.4`
-- REPL-001682, doi_o: Original work type unavailable or stale; previous review retained — `10.1167/17.11.5`
-- REPL-000969, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0011128720940953`
-- REPL-000115, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0017896915610144`
-- REPRO-000100, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0022002708330289`
-- REPRO-000098, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0022002715612575`
-- REPL-001683, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/002224299005400403`
-- FRED-000804, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0022243720932532`
-- REPL-000387, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0022487108328155`
-- REPL-000100, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0267658310395851`
-- FRED-000194, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797611402514`
-- REPL-000455, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797611427045`
-- FRED-000145, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797611434540`
-- FRED-000094, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797614536739`
-- FRED-000050, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797615569889`
-- FRED-000164, VAL-000050, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797616667459`
-- REPL-001428, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797617690277`
-- REPL-000884, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797617702699`
-- FRED-000106, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797617705399`
-- REPL-000113, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797617710785`
-- FRED-000120, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797618780643`
-- REPL-001685, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/1042258718796074`
-- REPL-000477, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/107939179803300105`
-- REPL-001100, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/1545968317746781`
-- REPL-000861, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/2167702616677312`
-- REPL-000040, doi_o: Original work type unavailable or stale; previous review retained — `10.1187/cbe.16-10-0294`
-- REPRO-000340, VAL-000127, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/0002828054201242`
-- REPL-000595, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.100.4.1913`
-- REPRO-000172, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.103.4.1507`
-- REPL-000739, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.104.9.2593`
-- REPRO-000177, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/app.20210571`
-- REPRO-000174, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/pol.20200559`
-- VAL-000125, VAL-000427, doi_o: Original work type unavailable or stale; previous review retained — `10.1287/isre.1040.0032`
-- VAL-000399, doi_o: Original work type unavailable or stale; previous review retained — `10.1287/isre.2015.0602`
-- REPL-000485, doi_o: Original work type unavailable or stale; previous review retained — `10.1287/mnsc.1110.1365`
-- REPL-000684, doi_o: Original work type unavailable or stale; previous review retained — `10.1287/mnsc.1120.1650`
-- SCORE-000006, doi_o: Original work type unavailable or stale; previous review retained — `10.1509/jmkr.46.2.247`
-- REPRO-000079, SCORE-000060, doi_o: Original work type unavailable or stale; previous review retained — `10.1509/jmr.12.0430`
-- REPL-001138, doi_o: Original work type unavailable or stale; previous review retained — `10.1515/lingvan-2020-0040`
-- REPL-000615, doi_o: Original work type unavailable or stale; previous review retained — `10.1519/jsc.0000000000002198`
-- VAL-000065, doi_o: Original work type unavailable or stale; previous review retained — `10.17705/1cais.02729`
+- VAL-000285, VAL-000607, VAL-000657, doi_o: Original work type unavailable or stale; previous review retained — `10.1027/1618-3169/a000414`
+- VAL-000218, doi_o: Original work type unavailable or stale; previous review retained — `10.1027/1864-9335/a000292`
+- REPL-000151, VAL-000101, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.32.6.951`
+- FRED-000963, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.49.6.1621`
+- FRED-000674, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.74.3.774`
+- REPL-000608, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.74.4.865`
+- VAL-000475, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0022-3514.92.6.957`
+- VAL-000478, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0096-3445.109.1.75`
+- REPL-001001, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/0278-7393.33.2.431`
+- REPL-000686, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0019973`
+- FRED-000406, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0020757`
+- FRED-000458, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/a0038647`
+- REPL-000962, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/amp0001079`
+- SCORE-000045, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/apl0000082`
+- REPL-000517, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/apl0000281`
+- REPL-001432, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/dev0001689`
+- REPL-001626, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0037031`
+- FRED-000398, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0054651`
+- FRED-000722, REPL-000194, REPL-000301, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0055756`
+- FRED-000444, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/h0076284`
+- REPL-001142, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/pspa0000306`
+- REPL-000932, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/pspi0000348`
+- REPL-000948, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/pspi0000402`
+- FRED-000121, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/xge0000064`
+- REPL-000408, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/xge0000232`
+- REPL-000315, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/xhp0000399`
+- VAL-000151, doi_o: Original work type unavailable or stale; previous review retained — `10.1037/xlm0000479`
+- REPL-000796, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/365611a0`
+- VAL-000337, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/nature02169`
+- REPL-000803, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/nature06014`
+- FRED-000240, REPL-000635, REPL-001277, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/nature11467`
+- REPL-000229, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/ng.485`
+- REPL-000053, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/ng1732`
+- FRED-000010, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/s41467-018-06785-y`
+- FRED-000867, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/s41598-017-10669-4`
+- REPL-001002, doi_o: Original work type unavailable or stale; previous review retained — `10.1038/sj.mp.4001753`
+- VAL-000237, doi_o: Original work type unavailable or stale; previous review retained — `10.1044/jshd.4301.47`
+- REPL-000493, doi_o: Original work type unavailable or stale; previous review retained — `10.1056/nejm199801223380401`
+- REPL-001373, doi_o: Original work type unavailable or stale; previous review retained — `10.1068/p6254`
+- REPL-000189, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.0805867105`
+- REPL-001150, VAL-000111, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1421435112`
+- FRED-000476, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1501592112`
+- FRED-000123, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1523698113`
+- FRED-000479, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.1717092115`
+- REPL-000195, doi_o: Original work type unavailable or stale; previous review retained — `10.1073/pnas.2022819118`
+- REPL-000239, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/01411926.2010.538468`
+- REPL-000122, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/1045988x.2012.701252`
+- VAL-000266, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/10508619.2019.1591140`
+- REPL-000533, doi_o: Original work type unavailable or stale; previous review retained — `10.1080/13674676.2023.2293831`
+- SCORE-000025, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/597176`
+- REPRO-000058, REPRO-000078, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/605604`
+- VAL-000082, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/673256`
+- REPRO-000047, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/689189`
+- VAL-000462, doi_o: Original work type unavailable or stale; previous review retained — `10.1086/720465`
+- REPL-000087, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/carcin/bgr100`
+- REPRO-000165, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/ej/uead061`
+- REPL-000003, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/hmg/ddp542`
+- REPL-000363, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/hmg/ddr268`
+- FRED-000808, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/jcr/ucaa019`
+- FRED-000760, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/poq/nfx042`
+- REPRO-000181, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/qje/qjac037`
+- FRED-000155, doi_o: Original work type unavailable or stale; previous review retained — `10.1093/workar/waac024`
+- REPL-000227, doi_o: Original work type unavailable or stale; previous review retained — `10.1097/fpc.0b013e32800ffbb4`
+- FRED-000935, doi_o: Original work type unavailable or stale; previous review retained — `10.1098/rspb.2011.1959`
+- REPL-000550, doi_o: Original work type unavailable or stale; previous review retained — `10.1108/ijpsm-08-2020-0218`
+- REPL-001091, doi_o: Original work type unavailable or stale; previous review retained — `10.1108/jpbm-09-2013-0393`
+- VAL-000130, doi_o: Original work type unavailable or stale; previous review retained — `10.1109/tvcg.2016.2518137`
+- VAL-000321, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1529-1006.00008`
+- REPL-001672, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1540-8520.t01-1-00003`
+- SCORE-000037, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/1745-9125.12008`
+- REPRO-000094, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/ajps.12074`
+- REPL-001444, REPL-001712, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-1770.1995.tb00963.x`
+- REPL-000318, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-7687.2005.00441.x`
+- REPL-001190, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-7687.2011.01127.x`
+- FRED-000605, REPL-000311, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-8624.2007.00995.x`
+- REPL-000128, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-8624.2010.01557.x`
+- VAL-000105, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9221.2005.00416.x`
+- REPL-001391, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.1995.tb00312.x`
+- FRED-000057, FRED-000434, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02039.x`
+- FRED-000196, FRED-000391, FRED-000454, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02045.x`
+- FRED-000768, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02049.x`
+- FRED-000603, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02053.x`
+- FRED-000423, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02066.x`
+- FRED-000377, FRED-000517, VAL-000274, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02072.x`
+- VAL-000430, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02112.x`
+- FRED-000407, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2008.02159.x`
+- VAL-000238, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9280.2009.02457.x`
+- REPL-001410, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1467-9922.2012.00729.x`
+- REPL-000289, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/j.1551-6709.2009.01092.x`
+- VAL-000441, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/jcpp.12093`
+- FRED-000504, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/lang.12161`
+- REPL-000429, doi_o: Original work type unavailable or stale; previous review retained — `10.1111/puar.12406`
+- REPL-000320, REPL-000321, REPL-001206, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1128317`
+- REPL-001114, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1168450`
+- REPL-000094, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1177067`
+- REPL-001047, REPRO-000017, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.1195996`
+- REPL-000380, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.aaa3841`
+- REPL-000043, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/science.abb6591`
+- REPL-000248, doi_o: Original work type unavailable or stale; previous review retained — `10.1126/scitranslmed.3001318`
+- REPL-000811, doi_o: Original work type unavailable or stale; previous review retained — `10.1128/jvi.00741-11`
+- REPL-000975, doi_o: Original work type unavailable or stale; previous review retained — `10.1162/003355302320935025`
+- REPL-000886, doi_o: Original work type unavailable or stale; previous review retained — `10.1162/089892998563121`
+- REPL-001049, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0003122410378232`
+- REPL-000394, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/001440291107700203`
+- REPRO-000075, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0022002710371671`
+- REPRO-000055, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0022002716680266`
+- VAL-000444, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0146167208320556`
+- FRED-000469, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0146167210386238`
+- VAL-000023, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0146167212442394`
+- REPL-000492, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0146167213508791`
+- VAL-000048, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0265407596131004`
+- REPL-001266, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0267658307076546`
+- FRED-000584, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797609358096`
+- VAL-000270, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797613476045`
+- VAL-000425, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797613480186`
+- FRED-000095, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797614553009`
+- FRED-000162, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797614559285`
+- REPL-001353, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797615576533`
+- REPL-000120, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797615623770`
+- FRED-000158, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797616662271`
+- FRED-000984, REPL-000536, REPRO-000022, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797618756862`
+- FRED-000177, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797618779061`
+- FRED-000103, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797618788882`
+- FRED-000037, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/0956797620927967`
+- REPL-001041, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/106169340301200205`
+- REPL-000085, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/1098300711398935`
+- REPL-000089, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/1098300712440453`
+- REPL-000864, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/1098300714565244`
+- REPL-001228, doi_o: Original work type unavailable or stale; previous review retained — `10.1177/1948550612447114`
+- REPL-000860, doi_o: Original work type unavailable or stale; previous review retained — `10.1186/1471-2318-14-29`
+- REPL-001003, doi_o: Original work type unavailable or stale; previous review retained — `10.1198/073500102317352029`
+- FRED-000734, FRED-000735, doi_o: Original work type unavailable or stale; previous review retained — `10.1207/s15324834basp2504_5`
+- REPL-001622, doi_o: Original work type unavailable or stale; previous review retained — `10.1227/neu.0000000000003032`
+- FRED-000216, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.102.2.720`
+- FRED-000207, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.102.2.834`
+- FRED-000214, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.103.4.1325`
+- REPL-001186, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.104.1.123`
+- REPRO-000054, doi_o: Original work type unavailable or stale; previous review retained — `10.1257/aer.99.4.1384`
+- FRED-000113, doi_o: Original work type unavailable or stale; previous review retained — `10.1287/mnsc.2019.3362`
+- REPL-001412, doi_o: Original work type unavailable or stale; previous review retained — `10.1287/orsc.2017.1146`
+- REPL-001624, doi_o: Original work type unavailable or stale; previous review retained — `10.1348/014466607x238751`
+- REPL-001046, doi_o: Original work type unavailable or stale; previous review retained — `10.1353/aad.0.0113`
+- REPL-000157, doi_o: Original work type unavailable or stale; previous review retained — `10.1371/journal.pone.0226284`
+- SCORE-000007, doi_o: Original work type unavailable or stale; previous review retained — `10.1509/jmr.14.0130`
+- REPL-000598, doi_o: Original work type unavailable or stale; previous review retained — `10.1519/jsc.0000000000001280`
+- REPL-000542, doi_o: Original work type unavailable or stale; previous review retained — `10.1521/pedi.2010.24.4.516`
+- REPL-001390, doi_o: Original work type unavailable or stale; previous review retained — `10.1523/jneurosci.0411-11.2011`
+- REPL-000895, doi_o: Original work type unavailable or stale; previous review retained — `10.1523/jneurosci.5538-09.2010`
+- REPL-001336, doi_o: Original work type unavailable or stale; previous review retained — `10.1523/jneurosci.5996-10.2012`
+- VAL-000008, doi_o: Original work type unavailable or stale; previous review retained — `10.18148/srm/2013.v7i3.5458`
+- REPL-000267, doi_o: Original work type unavailable or stale; previous review retained — `10.18420/muc2017-up-0002`
+- VAL-000102, doi_o: Original work type unavailable or stale; previous review retained — `10.1901/jaba.1996.29-231`
+- REPL-000358, doi_o: Original work type unavailable or stale; previous review retained — `10.1901/jaba.2011.44-327`
 - REPL-000025, doi_o: Original work type unavailable or stale; previous review retained — `10.6129/cjp.2003.4501.07`
 
-**Links** (9):
+**Links** (8):
 
 - REPL-001176, oa_url_r: timed out — `https://cdr.lib.unc.edu/downloads/7w62fg56x`
 - REPL-001436, oa_url_o: timed out — `http://hdl.handle.net/2328/35450`
-- FRED-000219, oa_url_o: timed out — `http://www.nber.org/papers/w17324.pdf`
 - VAL-000159, oa_url_r: TLS: unable to get local issuer certificate — `https://polipapers.upv.es/index.php/MUSE/article/download/10390/11334`
 - REPL-001417, url_r: redirect loop — `https://www.proquest.com/docview/221001969?pq-origsite=gscholar&fromopenview=true&sourcetype=Scholarly%20Journals`
 - REPL-001618, url_o: redirect loop — `https://www.proquest.com/docview/1470800730`
@@ -503,14 +511,14 @@ _Not findings: no answer could be had for these 219, and they are checked again 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,765 distinct; 2,555 cached, 2,765 checked (210 could not be checked), 0 deferred.
-- DOIs: 5,204 distinct; 5,156 cached, 48 checked, 0 deferred.
-- Links: 3,639 distinct; 3,386 cached, 253 checked (9 could not be checked), 0 deferred.
-- Originals without a DOI: 32 distinct; 31 cached, 1 checked, 0 deferred.
+- Original work types (advisory): 2,765 distinct; 2,544 cached, 2,765 checked (221 could not be checked), 0 deferred.
+- DOIs: 5,204 distinct; 5,155 cached, 49 checked, 0 deferred.
+- Links: 3,639 distinct; 3,588 cached, 51 checked (8 could not be checked), 0 deferred.
+- Originals without a DOI: 32 distinct; 32 cached, 0 checked, 0 deferred.
 
 
 ## Release files
 
-- flora.csv: 3,086 rows, SHA-256 `a4a2ae314bf000b21122cdcc0ea393a8be0bd8102797dd89918cd88804c17ba4`.
+- flora.csv: 3,086 rows, SHA-256 `ffaad6bf4cdd2baf8c0003835e714a76f8a3496bd2ab72cabb784b0206e35675`.
 - Also written: the release manifest and notes, and today's counts in flora_history.csv and flora_dataset_summary.md.
 - Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.
