@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-13T03:26:51+00:00",
+  "generated_at": "2026-12-14T03:21:31+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
   "rows": 3086,
@@ -37,7 +37,7 @@
     "66 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.",
     "23 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.",
     "Structural validation found 26 problems and 11 possible problems.",
-    "Network validation needs review: 20 problems and 72 possible problems. Original work types unavailable for 221 DOI(s); previous review decisions retained. This screening is advisory.."
+    "Network validation needs review: 20 problems and 73 possible problems. Original work types unavailable for 226 DOI(s); previous review decisions retained. This screening is advisory.."
   ],
   "errors": [],
   "warning_count": 5,
@@ -3201,6 +3201,18 @@
           {
             "check": "original_target_format",
             "flora_ids": [
+              "REPL-000267"
+            ],
+            "column": "doi_o",
+            "value": "10.18420/muc2017-up-0002",
+            "detail": "Publication-format review. OpenAlex type: conference-paper. Check that this original is the study the replication tests. If valid, mark Not a problem with a reason; otherwise correct the identifier or review an extraneous original row. This warning changes no record. https://openalex.org/works/doi:10.18420/muc2017-up-0002",
+            "label": "10.18420/muc2017-up-0002 | 10.1016/j.heliyon.2019.e02434",
+            "key": "original_target_format|REPL-000267|doi_o|10.18420/muc2017-up-0002",
+            "level": "possible_problem"
+          },
+          {
+            "check": "original_target_format",
+            "flora_ids": [
               "REPL-000285"
             ],
             "column": "doi_o",
@@ -3877,669 +3889,648 @@
     "unchecked": {
       "work_types": [
         {
-          "target": "10.1001/archgenpsychiatry.2009.153",
+          "target": "10.1001/jamapsychiatry.2015.1977",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000821"
+            "REPL-001082"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1001/jama.2015.8950",
+          "target": "10.1002/acp.2874",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000144"
+            "FRED-000649"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/acp.3442",
+          "target": "10.1002/ajhb.20823",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000956"
+            "REPL-001219"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/ajmg.b.31028",
+          "target": "10.1002/hrm.10029",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000026"
+            "REPL-000790"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/bdm.586",
+          "target": "10.1002/jaba.394",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000542",
-            "FRED-000789"
+            "REPL-000882"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/bin.70004",
+          "target": "10.1002/smj.807",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000202"
+            "REPL-001105"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/clc.22410",
+          "target": "10.1007/s10508-009-9559-6",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000001"
+            "VAL-000351"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/ejsp.127",
+          "target": "10.1007/s10864-005-2703-z",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001628"
+            "REPL-000145"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/hbm.20939",
+          "target": "10.1007/s10926-019-09849-y",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001182"
+            "REPL-000532"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/imhj.21653",
+          "target": "10.1007/s11109-016-9383-3",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000118"
+            "REPL-000119"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/jaba.975",
+          "target": "10.1007/s11187-010-9264-9",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000531"
+            "REPL-001483"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/jae.1118",
+          "target": "10.1007/s11858-016-0819-3",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000997"
+            "FRED-000442"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/jcpy.1028",
+          "target": "10.1016/0022-1031(91)90011-t",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000686"
+            "FRED-000515"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/jeab.432",
+          "target": "10.1016/0883-9026(94)90013-2",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000428"
+            "REPL-001423"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/per.758",
+          "target": "10.1016/0920-9964(93)90019-f",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000040"
+            "FRED-000681"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/smr.1838",
+          "target": "10.1016/j.bandl.2010.07.003",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000282"
+            "VAL-000100"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/soej.12223",
+          "target": "10.1016/j.brat.2009.11.008",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000911"
+            "REPL-000475"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1002/stvr.1594",
+          "target": "10.1016/j.ccr.2010.01.020",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000278"
+            "REPL-000468"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1006/jmla.2000.2757",
+          "target": "10.1016/j.cedpsych.2014.03.004",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000389"
+            "REPL-000528"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/bf00402312",
+          "target": "10.1016/j.cell.2008.05.048",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000863"
+            "REPL-000212"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s10683-011-9281-9",
+          "target": "10.1016/j.cognition.2003.10.003",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000036"
+            "FRED-000318",
+            "VAL-000186"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s10902-011-9269-3",
+          "target": "10.1016/j.cognition.2007.11.004",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001687"
+            "FRED-000310"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s10943-006-9075-0",
+          "target": "10.1016/j.cognition.2010.09.012",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000180"
+            "REPL-001217"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s11055-011-9545-z",
+          "target": "10.1016/j.cognition.2010.11.011",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000854"
+            "SCORE-000084"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s11098-010-9651-8",
+          "target": "10.1016/j.cognition.2010.12.009",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000319"
+            "FRED-000604"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s11747-009-0140-6",
+          "target": "10.1016/j.cognition.2012.04.008",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000690"
+            "VAL-000010"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s13524-011-0026-3",
+          "target": "10.1016/j.cognition.2013.09.001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000085"
+            "REPL-001104"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1007/s40617-018-00314-5",
+          "target": "10.1016/j.cognition.2017.06.025",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000939"
+            "FRED-000107"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/0010-0285(72)90003-5",
+          "target": "10.1016/j.cortex.2007.08.010",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000001"
+            "REPL-001115"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/0010-0285(90)90003-m",
+          "target": "10.1016/j.evolhumbehav.2010.04.004",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000462"
+            "VAL-000052"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/0010-0285(92)90013-r",
+          "target": "10.1016/j.evolhumbehav.2014.02.004",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000178"
+            "FRED-000988",
+            "FRED-000989",
+            "REPRO-000035"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.aos.2007.01.001",
+          "target": "10.1016/j.foodpol.2021.102214",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000500"
+            "REPL-001636"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.beproc.2008.04.003",
+          "target": "10.1016/j.ijgo.2006.07.013",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001223"
+            "REPL-000017"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.beth.2012.02.002",
+          "target": "10.1016/j.jbusres.2020.04.060",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000905"
+            "REPL-001666"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.chb.2016.08.047",
+          "target": "10.1016/j.jbusvent.2016.11.001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000936"
+            "REPL-001669"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.cogbrainres.2005.02.020",
+          "target": "10.1016/j.jebo.2019.03.020",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001180"
+            "REPL-000490"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.cognition.2008.04.002",
+          "target": "10.1016/j.jenvp.2008.11.001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001231",
-            "REPL-001232",
-            "VAL-000228"
+            "VAL-000066"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.cognition.2009.10.008",
+          "target": "10.1016/j.jenvp.2014.10.008",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000921"
+            "REPRO-000033",
+            "REPRO-000074",
+            "SCORE-000080"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.cognition.2012.11.003",
+          "target": "10.1016/j.jenvp.2018.02.001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000992",
-            "FRED-000993",
-            "REPRO-000085"
+            "REPL-001098"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.cognition.2017.02.010",
+          "target": "10.1016/j.jesp.2010.05.014",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001315"
+            "FRED-000533"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.cogpsych.2016.04.002",
+          "target": "10.1016/j.jml.2007.02.001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000329"
+            "REPL-000076"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.compedu.2014.04.009",
+          "target": "10.1016/j.jocrd.2014.08.002",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001360",
-            "SCORE-000081"
+            "REPL-000857"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.ebiom.2021.103246",
+          "target": "10.1016/j.jsams.2017.06.007",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001153"
+            "FRED-000197",
+            "REPL-000159"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.euroecorev.2004.01.004",
+          "target": "10.1016/j.neuropsychologia.2009.05.011",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000831"
+            "FRED-000139"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.heares.2013.12.003",
+          "target": "10.1016/j.nicl.2018.02.020",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001168"
+            "REPL-001013"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jbusres.2019.07.037",
+          "target": "10.1016/j.obhdp.2017.01.005",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001668"
+            "SCORE-000004"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jcorpfin.2007.03.004",
+          "target": "10.1016/j.obhdp.2018.08.002",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001602"
+            "REPL-000674"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jesp.2009.03.013",
+          "target": "10.1016/j.paid.2007.11.003",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001242"
+            "REPL-000171"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jesp.2010.11.006",
+          "target": "10.1016/j.paid.2009.10.016",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000081",
-            "SCORE-000075"
+            "REPL-001650"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jesp.2014.05.002",
+          "target": "10.1016/j.paid.2009.11.029",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000020"
+            "REPL-001276"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jesp.2017.02.005",
+          "target": "10.1016/j.paid.2011.07.028",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000362"
+            "REPL-001651"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jfbs.2016.08.001",
+          "target": "10.1016/j.paid.2020.110232",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000929"
+            "VAL-000235"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jfbs.2017.04.001",
+          "target": "10.1016/j.ridd.2011.07.018",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001426"
+            "REPL-001018"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.joep.2006.12.001",
+          "target": "10.1016/j.socscimed.2017.03.014",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001629"
+            "SCORE-000012"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jsams.2016.12.076",
+          "target": "10.1016/j.tate.2015.08.004",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001195"
+            "REPL-000974"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.jsp.2008.09.003",
+          "target": "10.1016/j.visres.2009.01.006",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000902"
+            "VAL-000289"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.neuron.2004.12.006",
+          "target": "10.1016/s0010-0277(99)00073-6",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000016"
+            "FRED-000393"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.neuropsychologia.2021.107965",
+          "target": "10.1017/s0007123411000421",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001638"
+            "SCORE-000022"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/j.psyneuen.2009.12.010",
+          "target": "10.1017/s0007123413000070",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001370"
+            "REPRO-000037"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/s0022-5371(74)80011-3",
+          "target": "10.1017/s0007123414000520",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000060"
+            "REPRO-000059"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1016/s0896-6273(00)80855-7",
+          "target": "10.1017/s0033291705005441",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000301"
+            "REPL-001027"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1017/s0003055413000415",
+          "target": "10.1017/s0043887110000286",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000026"
+            "REPRO-000025"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1017/s0003055413000567",
+          "target": "10.1017/s0272263102004023",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000028"
+            "REPL-001054"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1017/s0272263100015047",
+          "target": "10.1023/a:1008184423824",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001234"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.1017/s0272263197001034",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-000457"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.1017/s1366728916000547",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "VAL-000071"
+            "FRED-000665"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
@@ -4554,1554 +4545,1614 @@
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1027/1618-3169/a000414",
+          "target": "10.1037/0021-843x.112.2.228",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000285",
-            "VAL-000607",
-            "VAL-000657"
+            "REPL-001161"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1027/1864-9335/a000292",
+          "target": "10.1037/0021-9010.64.4.435",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000218"
+            "VAL-000322"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0022-3514.32.6.951",
+          "target": "10.1037/0022-0663.91.2.358",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000151",
-            "VAL-000101"
+            "REPL-001261"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0022-3514.49.6.1621",
+          "target": "10.1037/0022-0663.93.2.390",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000963"
+            "REPL-000390"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0022-3514.74.3.774",
+          "target": "10.1037/0022-3514.77.4.785",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000674"
+            "FRED-000093"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0022-3514.74.4.865",
+          "target": "10.1037/0022-3514.83.1.44",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000608"
+            "FRED-000535"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0022-3514.92.6.957",
+          "target": "10.1037/0022-3514.90.2.197",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000475"
+            "FRED-000004"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0096-3445.109.1.75",
+          "target": "10.1037/0022-3514.94.1.91",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000478"
+            "FRED-000525"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/0278-7393.33.2.431",
+          "target": "10.1037/0022-3514.94.4.615",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001001"
+            "FRED-000773"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/a0019973",
+          "target": "10.1037/0278-7393.34.1.128",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000686"
+            "FRED-000700"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/a0020757",
+          "target": "10.1037/0278-7393.34.1.219",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000406"
+            "FRED-000566"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/a0038647",
+          "target": "10.1037/0278-7393.34.1.237",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000458"
+            "FRED-000582"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/amp0001079",
+          "target": "10.1037/0278-7393.34.1.243",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000962"
+            "FRED-000753"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/apl0000082",
+          "target": "10.1037/0278-7393.34.2.302",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000045"
+            "FRED-000519"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/apl0000281",
+          "target": "10.1037/0278-7393.34.2.353",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000517"
+            "FRED-000896"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/dev0001689",
+          "target": "10.1037/0278-7393.34.3.514",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001432"
+            "FRED-000286",
+            "VAL-000681"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/h0037031",
+          "target": "10.1037/a0018915",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001626"
+            "REPL-000058"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/h0054651",
+          "target": "10.1037/a0022406",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000398"
+            "REPL-000458"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/h0055756",
+          "target": "10.1037/a0025253",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000722",
-            "REPL-000194",
-            "REPL-000301"
+            "VAL-000244"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/h0076284",
+          "target": "10.1037/a0035826",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000444"
+            "REPL-000294"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/pspa0000306",
+          "target": "10.1037/edu0000701",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001142"
+            "REPL-000181"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/pspi0000348",
+          "target": "10.1037/h0083296",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000932"
+            "REPL-001648"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/pspi0000402",
+          "target": "10.1037/pspa0000319",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000948"
+            "REPL-000026"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/xge0000064",
+          "target": "10.1037/pspp0000031",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000121"
+            "REPL-000519"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/xge0000232",
+          "target": "10.1038/ng.520",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000408"
+            "REPL-001014"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/xhp0000399",
+          "target": "10.1038/nm.2753",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000315"
+            "REPL-000377"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1037/xlm0000479",
+          "target": "10.1038/nm.4246",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000151"
+            "REPL-001222"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/365611a0",
+          "target": "10.1038/s41380-020-0754-0",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000796"
+            "REPL-000938"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/nature02169",
+          "target": "10.1038/s41537-021-00184-x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000337"
+            "VAL-000495"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/nature06014",
+          "target": "10.1038/s41562-023-01594-w",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000803"
+            "REPL-001625"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/nature11467",
+          "target": "10.1038/s41586-021-03380-y",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000240",
-            "REPL-000635",
-            "REPL-001277"
+            "REPL-000700",
+            "VAL-000703"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/ng.485",
+          "target": "10.1057/ejis.2009.6",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000229"
+            "VAL-000194"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/ng1732",
+          "target": "10.1073/pnas.0505454102",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000053"
+            "REPL-001295"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/s41467-018-06785-y",
+          "target": "10.1073/pnas.0811879106",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000010"
+            "VAL-000374"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/s41598-017-10669-4",
+          "target": "10.1073/pnas.1211286109",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000867"
+            "VAL-000385"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1038/sj.mp.4001753",
+          "target": "10.1073/pnas.1216438110",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001002"
+            "FRED-000070"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1044/jshd.4301.47",
+          "target": "10.1073/pnas.2202700119",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000237"
+            "REPL-000957"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1056/nejm199801223380401",
+          "target": "10.1079/hai.2018.0021",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000493"
+            "REPL-000046"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1068/p6254",
+          "target": "10.1080/02701367.2005.10599260",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001373"
+            "REPL-000027"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1073/pnas.0805867105",
+          "target": "10.1080/09515080500264180",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000189"
+            "FRED-000326"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1073/pnas.1421435112",
+          "target": "10.1080/09515080902802769",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001150",
-            "VAL-000111"
+            "FRED-000332"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1073/pnas.1501592112",
+          "target": "10.1080/09515089.2014.894431",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000476"
+            "FRED-000306"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1073/pnas.1523698113",
+          "target": "10.1080/09602010500145620",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000123"
+            "REPL-000858"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1073/pnas.1717092115",
+          "target": "10.1080/13638490400024036",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000479"
+            "REPL-000812"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1073/pnas.2022819118",
+          "target": "10.1080/15475441.2019.1676751",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000195"
+            "REPL-000965"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1080/01411926.2010.538468",
+          "target": "10.1080/17461391.2017.1308560",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000239"
+            "REPL-000498"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1080/1045988x.2012.701252",
+          "target": "10.1086/209200",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000122"
+            "REPL-001051"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1080/10508619.2019.1591140",
+          "target": "10.1086/269138",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000266"
+            "VAL-000164"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1080/13674676.2023.2293831",
+          "target": "10.1086/661531",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000533"
+            "FRED-000662"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1086/597176",
+          "target": "10.1086/666746",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000025"
+            "REPRO-000093"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1086/605604",
+          "target": "10.1086/678484",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000058",
-            "REPRO-000078"
+            "VAL-000294"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1086/673256",
+          "target": "10.1086/714924",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000082"
+            "REPRO-000180"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1086/689189",
+          "target": "10.1093/esr/jcs057",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000047"
+            "SCORE-000010"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1086/720465",
+          "target": "10.1093/jcr/ucw008",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000462"
+            "FRED-000667"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/carcin/bgr100",
+          "target": "10.1093/jcr/ucw044",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000087"
+            "REPL-000435",
+            "REPRO-000031"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/ej/uead061",
+          "target": "10.1093/qje/qjac001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000165"
+            "REPRO-000157"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/hmg/ddp542",
+          "target": "10.1093/restud/rdab043",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000003"
+            "REPRO-000156"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/hmg/ddr268",
+          "target": "10.1093/rfs/hhp008",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000363"
+            "SCORE-000013"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/jcr/ucaa019",
+          "target": "10.1093/scan/nsw175",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000808"
+            "REPL-001089"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/poq/nfx042",
+          "target": "10.1093/sf/soy014",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000760"
+            "REPL-000050",
+            "REPL-000451"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/qje/qjac037",
+          "target": "10.1097/00001756-200002070-00038",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000181"
+            "REPL-001254"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1093/workar/waac024",
+          "target": "10.1097/00004703-200604002-00013",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000155"
+            "FRED-000919"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1097/fpc.0b013e32800ffbb4",
+          "target": "10.1103/physrevphyseducres.14.020109",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000227"
+            "REPL-000889"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1098/rspb.2011.1959",
+          "target": "10.1111/0023-8333.00112",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000935"
+            "FRED-000726"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1108/ijpsm-08-2020-0218",
+          "target": "10.1111/1467-9280.00334",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000550"
+            "FRED-000557"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1108/jpbm-09-2013-0393",
+          "target": "10.1111/1467-9280.00441",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001091"
+            "REPL-001616"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1109/tvcg.2016.2518137",
+          "target": "10.1111/ajps.12833",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000130"
+            "REPRO-000168"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/1529-1006.00008",
+          "target": "10.1111/bjhp.12430",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000321"
+            "REPL-000272"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/1540-8520.t01-1-00003",
+          "target": "10.1111/ecin.12470",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001672"
+            "FRED-000084"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/1745-9125.12008",
+          "target": "10.1111/gbb.12129",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000037"
+            "REPL-001080"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/ajps.12074",
+          "target": "10.1111/j.0956-7976.2005.01556.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000094"
+            "REPL-001173",
+            "VAL-000160"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-1770.1995.tb00963.x",
+          "target": "10.1111/j.1365-2702.1997.tb00307.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001444",
-            "REPL-001712"
+            "VAL-000377"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-7687.2005.00441.x",
+          "target": "10.1111/j.1467-6486.2012.01062.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000318"
+            "REPL-000131"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-7687.2011.01127.x",
+          "target": "10.1111/j.1467-8284.2004.00481.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001190"
+            "FRED-000313"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-8624.2007.00995.x",
+          "target": "10.1111/j.1467-8624.2009.01312.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000605",
-            "REPL-000311"
+            "FRED-000895"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-8624.2010.01557.x",
+          "target": "10.1111/j.1467-9280.2007.01944.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000128"
+            "FRED-000574",
+            "FRED-000575",
+            "REPL-000650"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9221.2005.00416.x",
+          "target": "10.1111/j.1467-9280.2007.01961.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000105"
+            "FRED-000756"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.1995.tb00312.x",
+          "target": "10.1111/j.1467-9280.2008.02042.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001391"
+            "FRED-000292"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02039.x",
+          "target": "10.1111/j.1467-9280.2008.02064.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000057",
-            "FRED-000434"
+            "FRED-000750"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02045.x",
+          "target": "10.1111/j.1467-9922.2007.00400.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000196",
-            "FRED-000391",
-            "FRED-000454"
+            "REPL-000173"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02049.x",
+          "target": "10.1111/j.1468-0017.2010.01398.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000768"
+            "FRED-000304"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02053.x",
+          "target": "10.1111/j.1468-0017.2011.01428.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000603"
+            "FRED-000301"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02066.x",
+          "target": "10.1111/j.1468-0408.2006.00428.x",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000423"
+            "REPL-000801"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02072.x",
+          "target": "10.1111/jofi.12619",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000377",
-            "FRED-000517",
-            "VAL-000274"
+            "REPL-000543"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02112.x",
+          "target": "10.1123/jsep.2016-0272",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000430"
+            "REPL-000655"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2008.02159.x",
+          "target": "10.1123/pes.2016-0130",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000407"
+            "VAL-000416"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9280.2009.02457.x",
+          "target": "10.1126/science.1088477",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000238"
+            "VAL-000488"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1467-9922.2012.00729.x",
+          "target": "10.1126/science.1221936",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001410"
+            "FRED-000227"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/j.1551-6709.2009.01092.x",
+          "target": "10.1126/science.aau8712",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000289"
+            "REPL-001006"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/jcpp.12093",
+          "target": "10.1142/s1363919608001947",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000441"
+            "REPL-001418"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/lang.12161",
+          "target": "10.1162/qjec.122.3.1067",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000504"
+            "FRED-000245",
+            "REPL-001754"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1111/puar.12406",
+          "target": "10.1172/jci.insight.89376",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000429"
+            "VAL-000182"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/science.1128317",
+          "target": "10.1177/000312240406900501",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000320",
-            "REPL-000321",
-            "REPL-001206"
+            "REPL-000609"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/science.1168450",
+          "target": "10.1177/0010414009332147",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001114"
+            "REPRO-000103"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/science.1177067",
+          "target": "10.1177/0022243720904758",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000094"
+            "FRED-000806"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/science.1195996",
+          "target": "10.1177/00224669070410010201",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001047",
-            "REPRO-000017"
+            "REPL-000188"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/science.aaa3841",
+          "target": "10.1177/0022487118761860",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000380"
+            "REPL-000031"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/science.abb6591",
+          "target": "10.1177/002248715901000129",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000043"
+            "REPL-001067"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1126/scitranslmed.3001318",
+          "target": "10.1177/0146167205279905",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000248"
+            "REPL-000068"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1128/jvi.00741-11",
+          "target": "10.1177/016502547800100203",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000811"
+            "REPL-000415"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1162/003355302320935025",
+          "target": "10.1177/0265407512453827",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000975"
+            "REPL-001323",
+            "REPL-001358"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1162/089892998563121",
+          "target": "10.1177/0267658311432200",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000886"
+            "REPL-000671"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0003122410378232",
+          "target": "10.1177/0305735606067168",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001049"
+            "REPL-001146"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/001440291107700203",
+          "target": "10.1177/0956797610389187",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000394"
+            "REPL-001191"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0022002710371671",
+          "target": "10.1177/0956797611398497",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000075"
+            "FRED-000452"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0022002716680266",
+          "target": "10.1177/0956797611406445",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000055"
+            "REPL-000900"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0146167208320556",
+          "target": "10.1177/0956797611418350",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000444"
+            "FRED-000156"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0146167210386238",
+          "target": "10.1177/0956797612443835",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000469"
+            "REPL-001347"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0146167212442394",
+          "target": "10.1177/0956797616674999",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000023"
+            "FRED-000048"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0146167213508791",
+          "target": "10.1177/0956797618764621",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000492"
+            "REPL-000222"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0265407596131004",
+          "target": "10.1177/1053815112471990",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000048"
+            "REPL-000090"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0267658307076546",
+          "target": "10.1177/1098300717693568",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001266"
+            "REPL-000220"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797609358096",
+          "target": "10.1177/1747021817744546",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000584"
+            "FRED-000122"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797613476045",
+          "target": "10.1177/1754073908100432",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000270"
+            "REPL-000865"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797613480186",
+          "target": "10.1177/1948550610393312",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000425"
+            "VAL-000314"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797614553009",
+          "target": "10.1177/1948550612452014",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000095"
+            "REPL-001183"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797614559285",
+          "target": "10.1177/1948550619849426",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000162"
+            "FRED-000151"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797615576533",
+          "target": "10.1186/s12913-021-06708-6",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001353"
+            "REPL-000288"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797615623770",
+          "target": "10.1192/s0007125000283001",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000120"
+            "REPL-001035"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797616662271",
+          "target": "10.1207/s15328023top2704_02",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000158"
+            "REPL-000765"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797618756862",
+          "target": "10.1257/aer.103.1.1",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000984",
-            "REPL-000536",
-            "REPRO-000022"
+            "VAL-000027"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797618779061",
+          "target": "10.1257/app.20150517",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000177"
+            "REPRO-000070",
+            "SCORE-000042"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797618788882",
+          "target": "10.1257/pol.20200008",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000103"
+            "REPRO-000366"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/0956797620927967",
+          "target": "10.1287/isre.1050.0073",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000037"
+            "VAL-000115"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/106169340301200205",
+          "target": "10.1348/000709909x466479",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001041"
+            "REPL-001203"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/1098300711398935",
+          "target": "10.1348/014466609x473956",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000085"
+            "REPL-000877"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/1098300712440453",
+          "target": "10.1352/1934-9556-56.6.442",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000089"
+            "REPL-000136"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/1098300714565244",
+          "target": "10.1371/journal.pgen.1002656",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000864"
+            "REPL-001294"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1177/1948550612447114",
+          "target": "10.1371/journal.pone.0071475",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001228"
+            "FRED-000065"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1186/1471-2318-14-29",
+          "target": "10.1371/journal.pone.0072626",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000860"
+            "VAL-000083"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1198/073500102317352029",
+          "target": "10.1371/journal.pone.0144228",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001003"
+            "VAL-000190"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1207/s15324834basp2504_5",
+          "target": "10.1371/journal.pone.0205903",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000734",
-            "FRED-000735"
+            "REPL-001108"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1227/neu.0000000000003032",
+          "target": "10.1515/ling.2011.016",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001622"
+            "FRED-000168"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1257/aer.102.2.720",
+          "target": "10.1521/jsyt.2012.31.2.21",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000216"
+            "REPL-000838"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1257/aer.102.2.834",
+          "target": "10.1521/pedi.17.2.152.23990",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000207"
+            "REPL-000029"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1257/aer.103.4.1325",
+          "target": "10.15288/jsa.2006.67.169",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000214"
+            "REPL-000088"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1257/aer.104.1.123",
+          "target": "10.1556/jep.7.2009.1.3",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001186"
+            "VAL-000170"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1257/aer.99.4.1384",
+          "target": "10.1901/jaba.1999.32-107",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPRO-000054"
+            "REPL-000215"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1287/mnsc.2019.3362",
+          "target": "10.1901/jaba.2004.37-11",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "FRED-000113"
+            "REPL-000823"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1287/orsc.2017.1146",
+          "target": "10.2307/1392187",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001412"
+            "REPRO-000348"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1348/014466607x238751",
+          "target": "10.2307/255897",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001624"
+            "REPL-001364"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1353/aad.0.0113",
+          "target": "10.2307/41703463",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001046"
+            "VAL-000214"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1371/journal.pone.0226284",
+          "target": "10.25300/misq/2013/37.4.01",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000157"
+            "VAL-000198"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1509/jmr.14.0130",
+          "target": "10.25300/misq/2014/38.1.14",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "SCORE-000007"
+            "VAL-000099"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1519/jsc.0000000000001280",
+          "target": "10.25300/misq/2018/13853",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000598"
+            "VAL-000107"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1521/pedi.2010.24.4.516",
+          "target": "10.31234/osf.io/7tm3s",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000542"
+            "REPL-000422"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1523/jneurosci.0411-11.2011",
+          "target": "10.3233/jad-2009-1163",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001390"
+            "FRED-000578"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1523/jneurosci.5538-09.2010",
+          "target": "10.3389/fpsyg.2014.01518",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000895"
+            "REPL-000079"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1523/jneurosci.5996-10.2012",
+          "target": "10.3389/fpsyg.2017.01508",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-001336"
+            "VAL-000085"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.18148/srm/2013.v7i3.5458",
+          "target": "10.3389/fpsyt.2012.00045",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000008"
+            "REPL-000693",
+            "REPL-001308"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.18420/muc2017-up-0002",
+          "target": "10.3389/fpsyt.2024.1432679",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000267"
+            "REPL-000972"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1901/jaba.1996.29-231",
+          "target": "10.3758/bf03194043",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "VAL-000102"
+            "FRED-000401"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
         {
-          "target": "10.1901/jaba.2011.44-327",
+          "target": "10.3758/bf03196335",
           "columns": [
             "doi_o"
           ],
           "flora_ids": [
-            "REPL-000358"
+            "REPL-001439"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.3758/bf03214286",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "REPL-000411"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.3758/s13414-019-01723-6",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "FRED-000246",
+            "FRED-000872"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.3758/s13423-015-0923-3",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "REPL-001214"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.3758/s13423-017-1306-8",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "REPL-000768"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.3758/s13428-020-01440-1",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "VAL-000117"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.3928/0048-5713-19951201-07",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "REPL-000949"
+          ],
+          "reason": "Original work type unavailable or stale; previous review retained"
+        },
+        {
+          "target": "10.5840/jphil20091061128",
+          "columns": [
+            "doi_o"
+          ],
+          "flora_ids": [
+            "FRED-000311"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
         },
@@ -6118,6 +6169,16 @@
       ],
       "dois": [],
       "urls": [
+        {
+          "target": "https://lebs.hbesj.org/index.php/lebs/article/download/lebs.2024.118/361",
+          "columns": [
+            "oa_url_r"
+          ],
+          "reason": "timed out",
+          "flora_ids": [
+            "REPL-001026"
+          ]
+        },
         {
           "target": "https://cdr.lib.unc.edu/downloads/7w62fg56x",
           "columns": [
@@ -6202,14 +6263,14 @@
       "originals": []
     },
     "notices": [
-      "Original work types unavailable for 221 DOI(s); previous review decisions retained. This screening is advisory."
+      "Original work types unavailable for 226 DOI(s); previous review decisions retained. This screening is advisory."
     ],
     "coverage": {
       "work_types": {
         "targets": 2765,
-        "cached": 2544,
+        "cached": 2539,
         "checked": 2765,
-        "unchecked": 221,
+        "unchecked": 226,
         "deferred": 0,
         "advisory": true
       },
@@ -6218,17 +6279,17 @@
       },
       "dois": {
         "targets": 5204,
-        "cached": 5155,
-        "checked": 49,
+        "cached": 4908,
+        "checked": 296,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
         "targets": 3639,
-        "cached": 3588,
-        "checked": 51,
+        "cached": 3362,
+        "checked": 277,
         "deferred": 0,
-        "unchecked": 8
+        "unchecked": 9
       },
       "originals": {
         "targets": 32,
@@ -6240,19 +6301,19 @@
     },
     "suppressed": 0,
     "problems": 20,
-    "possible_problems": 72,
-    "issue_count": 92,
+    "possible_problems": 73,
+    "issue_count": 93,
     "rows": 3086
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-12-13T03:32:44+00:00",
+    "generated_at": "2026-12-14T03:32:38+00:00",
     "filename": "flora.csv",
-    "bytes": 15436305,
-    "sha256": "ffaad6bf4cdd2baf8c0003835e714a76f8a3496bd2ab72cabb784b0206e35675",
-    "md5": "cf7b3e2289663fa4a1152049017a53ea",
+    "bytes": 15437455,
+    "sha256": "a4cb12313751d686eef4817a0adff34c516c26354908b7b3dc51e65e41f3b10e",
+    "md5": "0211d10c0f4cf67ca91ccbaf81a8af44",
     "rows": 3086,
     "columns": [
       "id",
@@ -6314,8 +6375,8 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-12-13T03:32:45.957653+00:00",
-      "change_watermark": 2086
+      "stored_at": "2026-12-14T03:32:39.913310+00:00",
+      "change_watermark": 2133
     }
   },
   "storage": {
@@ -6327,9 +6388,9 @@
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "ffaad6bf4cdd2baf8c0003835e714a76f8a3496bd2ab72cabb784b0206e35675",
-    "stored_at": "2026-12-13T03:32:45.957653+00:00",
+    "snapshot_sha256": "a4cb12313751d686eef4817a0adff34c516c26354908b7b3dc51e65e41f3b10e",
+    "stored_at": "2026-12-14T03:32:39.913310+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-12-13T03:32:50+00:00"
+  "finished_at": "2026-12-14T03:32:44+00:00"
 }
