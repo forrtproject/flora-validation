@@ -1,6 +1,6 @@
 ## FLoRA structural validation
 
-_Generated: 2026-12-14 03:23:26 UTC | Dataset: 3,086 rows_
+_Generated: 2026-12-15 03:26:53 UTC | Dataset: 3,089 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -49,11 +49,11 @@ _title_o, title_r, doi_r or url_r, and an identifier for the original: doi_o, a 
 
 </details>
 
-### Possible problems (11)
+### Possible problems (12)
 
 _Heuristics: a person decides whether each one is a problem._
 
-**Replication year before original year** (5 findings):
+**Replication year before original year** (6 findings):
 
 _Could be swapped entries or a data-entry error. Not reported when the original has a preprint or other earlier version._
 
@@ -62,6 +62,7 @@ _Could be swapped entries or a data-entry error. Not reported when the original 
 - REPL-001689 (`10.1177/1042258719892987 | 10.1111/apps.12247`): year_r is before year_o (2021) — `2020`
 - VAL-000528 (`10.1007/s10389-020-01338-4 | 10.3389/fpubh.2021.620264`): year_r is before year_o (2022) — `2021`
 - VAL-000557 (`10.1080/21670811.2021.1969974 | 10.1037/tmb0000083`): year_r is before year_o (2023) — `2022`
+- REPL-001768 (`10.1016/j.cognition.2012.09.017 | 10.1037/a0030237`): year_r is before year_o (2013) — `2012`
 
 **Same paper pair as replication and reproduction** (5 findings):
 
