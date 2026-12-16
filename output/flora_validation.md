@@ -1,6 +1,6 @@
 ## FLoRA structural validation
 
-_Generated: 2026-12-15 03:26:53 UTC | Dataset: 3,089 rows_
+_Generated: 2026-12-16 03:19:58 UTC | Dataset: 3,100 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -49,7 +49,7 @@ _title_o, title_r, doi_r or url_r, and an identifier for the original: doi_o, a 
 
 </details>
 
-### Possible problems (12)
+### Possible problems (13)
 
 _Heuristics: a person decides whether each one is a problem._
 
@@ -80,6 +80,12 @@ _One row's doi_o and doi_r are another row's doi_r and doi_o._
 
 - REPL-000476, REPL-000529: the paper pair is entered both ways round: one row's original is the other's replication — `10.1002/bin.1836 | 10.1002/jaba.659`
 
+**Report link is an OpenAlex record** (1 finding):
+
+_url_r points to an OpenAlex record, not to the report: link the work's landing page or DOI._
+
+- REPL-001769 (`10.1037/emo0000210 | https://openalex.org/W7110622683`): url_r is an OpenAlex record, the report's only link — `https://openalex.org/W7110622683`
+
 ---
 
 **Checks passed:**
@@ -96,5 +102,4 @@ _One row's doi_o and doi_r are another row's doi_r and doi_o._
 - No 'NA'/'N/A' strings
 - No mis-decoded characters
 - References name their authors
-- Report links lead to the report
 - Replication titles look like titles

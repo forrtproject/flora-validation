@@ -2,12 +2,12 @@
   "schema_version": 1,
   "status": "prepared_locally",
   "published": false,
-  "generated_at": "2026-12-15T03:30:28+00:00",
+  "generated_at": "2026-12-16T03:29:39+00:00",
   "filename": "flora.csv",
-  "bytes": 15449817,
-  "sha256": "856bbc7cf5bfd7cd7ed989a9d06cbb622ee1fbd4d9d848c93f2e31eb0ac2ea16",
-  "md5": "f789e70b2b1239fc585ed81a3aab6651",
-  "rows": 3089,
+  "bytes": 15500463,
+  "sha256": "ee72186ea77b4d2b09fc1ba3bcc0affa9160b866b83a1d6184aee54896ae3c7c",
+  "md5": "81a45e700a6a54e6bcec11722591382b",
+  "rows": 3100,
   "columns": [
     "id",
     "id_md5",
@@ -68,7 +68,7 @@
   "release_notes": "",
   "source_kind": "authoritative_publication",
   "data_version": {
-    "stored_at": "2026-12-15T03:30:29.836494+00:00",
+    "stored_at": "2026-12-16T03:29:40.376943+00:00",
     "change_watermark": 2135
   }
 }
