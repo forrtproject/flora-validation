@@ -17,6 +17,9 @@
   "10.1002/1097-4679(197110)27:4<514::aid-jclp2270270435>3.0.co;2-k": {
     "ref": "Floyd S. Irvin, Kenneth Vander Woude (1971) Empirical support for a basic TAT set. Journal of Clinical Psychology."
   },
+  "10.1002/1097-4679(197710)33:4<1120::aid-jclp2270330445>3.0.co;2-u": {
+    "ref": "William P. Friedenberg, John Stuart Weatherston Gillis (1977) An experimental study of the effectiveness of attitude change techniques for enhancing self-esteem. Journal of Clinical Psychology."
+  },
   "10.1002/1520-6629(198907)17:3<214::aid-jcop2290170303>3.0.co;2-f": {
     "ref": "Denis O. Gray, Robert J. Calsyn (1989) The relationship of stress and social support to life satisfaction: Age effects. Journal of Community Psychology."
   },
@@ -47,6 +50,9 @@
   "10.1002/aepp.13306": {
     "ref": "Ana Cl\u00e1udia Sant\u2019Anna, Ani L. Katchova (2022) How economic conditions changed the number of U.S. Farms, 1960\u20131988: A replication and extension of Gale (1990) to midsize farms in the United States and abroad. Applied Economic Perspectives and Policy."
   },
+  "10.1002/ajmg.a.38190": {
+    "ref": "Dongjing Liu, Hong Wang, Holger R. Schwender, Mary L. Marazita, Zhuqing Wang, Yuan Yuan, Ping Wang, Kung\u2010Yee Liang, Yah\u2010Huei Wu\u2010Chou, Mengying Wang, Bing Shi, Hongping Zhu, Tao Wu, Terri H. Beaty (2017) Gene\u2010gene interaction of single nucleotide polymorphisms in 16p13.3 may contribute to the risk of non\u2010syndromic cleft lip with or without cleft palate in Chinese case\u2010parent trios. American Journal of Medical Genetics Part A."
+  },
   "10.1002/ajmg.b.30610": {
     "ref": "Talal Albalushi, Yasue Horiuchi, Hiroki Ishiguro, Minori Koga, Toshiya Inada, Nakao Iwata, Norio Ozaki, Hiroshi Ujike, Yuichiro Watanabe, Toshiyuki Someya, Tadao Arinami (2007) Replication study and meta\u2010analysis of the genetic association of GRM3 gene polymorphisms with schizophrenia in a large Japanese case\u2010control population. American Journal of Medical Genetics Part B Neuropsychiatric Genetics."
   },
@@ -71,6 +77,9 @@
   "10.1002/clc.22410Digital": {
     "error": "http 404",
     "ref": ""
+  },
+  "10.1002/cncr.26614": {
+    "ref": "Hong\u2010Hee Won, Jeeyun Lee, Joon Oh Park, Young Suk Park, Ho Yeong Lim, Won Ki Kang, Jong\u2010Won Kim, Soo\u2010Youn Lee, Se Hoon Park (2011) Polymorphic markers associated with severe oxaliplatin\u2010induced, chronic peripheral neuropathy in colon cancer patients. Cancer."
   },
   "10.1002/cncr.28799": {
     "ref": "Amanda Jane Cross, Steven C. Moore, Simina Maria Boca, Wen\u2010Yi Huang, Xiaoqin Xiong, Rachael Z. Stolzenberg\u2010Solomon, Rashmi R. Sinha, Joshua Neil Sampson (2014) A prospective study of serum metabolites and colorectal cancer risk. Cancer."
@@ -258,6 +267,9 @@
   "10.1007/s10803-024-06486-0": {
     "ref": "Svenja Oestreicher, Dermot Bowler, Claire T Derwent, Sebastian Gaigg, Veit Roessner, Nora C. Vetter, Theresia Volk, Nicole Beyer, Melanie Ring (2024) Structural Learning in Autistic and Non-Autistic Children: A Replication and Extension. Journal of Autism and Developmental Disorders."
   },
+  "10.1007/s10896-009-9261-4": {
+    "ref": "Henry J. Muller, Sarah L. Desmarais, John Hamel (2009) Do Judicial Responses to Restraining Order Requests Discriminate Against Male Victims of Domestic Violence?. Journal of Family Violence."
+  },
   "10.1007/s10943-006-9075-0": {
     "ref": "Linda Wyatt Nelms, Edwin B. Hutchins, Dorothy Lee Hutchins, Robert J. Pursley (2006) Spirituality and the Health of College Students. Journal of Religion and Health."
   },
@@ -266,6 +278,9 @@
   },
   "10.1007/s11031-006-9031-z": {
     "ref": "Jo\u2010Ann Tsang (2006) The Effects of Helper Intention on Gratitude and Indebtedness. Motivation and Emotion."
+  },
+  "10.1007/s11031-025-10112-6": {
+    "ref": "Niyati Thakur, Nicola Baumann (2025) You make it work for me: priming social support reduces alienating effects of short mindfulness meditation among poor self-regulators. Motivation and Emotion."
   },
   "10.1007/s11050-010-9062-6": {
     "ref": "Jeffrey Lidz, Paul M. Pietroski, Justin Halberda, Tim B. Hunter (2011) Interface transparency and the psychosemantics of most. Natural Language Semantics."
@@ -374,6 +389,12 @@
   },
   "10.1016/j.ajhg.2008.03.016": {
     "ref": "Alexandra Zhernakova, Eleonora Anna Margaretha Festen, Lude Franke, Gosia Trynka, Cleo C. van Diemen, Alienke J. Monsuur, Marianna R. Bevova, Rian M. Nijmeijer, Ruben van \u2018t Slot, Roel Heijmans, H. Marike Boezen, David A. van Heel, Adriaan A. van Bodegraven, Pieter C F Stokkers, Cisca Wijmenga et al. (2008) Genetic Analysis of Innate Immunity in Crohn's Disease and Ulcerative Colitis Identifies Two Susceptibility Loci Harboring CARD9 and IL18RAP. The American Journal of Human Genetics."
+  },
+  "10.1016/j.ajhg.2012.08.009": {
+    "ref": "Stacey Eggert, Karen L. Huyck, Priya Somasundaram, Raghava Kavalla, Elizabeth A. Stewart, Ake Tzu-Hui Lu, Jodie N. Painter, Grant W. Montgomery, Sarah Elizabeth Medland, Dale R. Nyholt, Susan A. Treloar, Krina T. Zondervan, Andrew C. Heath, Pamela A. F. Madden, Lynda\u00a0M. Rose et al. (2012) Genome-wide Linkage and Association Analyses Implicate FASN in Predisposition to Uterine Leiomyomata. The American Journal of Human Genetics."
+  },
+  "10.1016/j.anbehav.2008.09.023": {
+    "ref": "Padu Franco, Hans Slabbekoorn (2008) Repertoire size and composition in great tits: a flexibility test using playbacks. Animal Behaviour."
   },
   "10.1016/j.annepidem.2020.08.012": {
     "ref": "Charles J. DiMaggio, Michael Klein, Cherisse Berry, Spiros Frangos (2020) Black/African American Communities are at highest risk of COVID-19: spatial modeling of New York City ZIP Code\u2013level testing results. Annals of Epidemiology."
@@ -498,6 +519,9 @@
   "10.1016/j.cub.2008.02.057": {
     "ref": "Floris P. de Lange, Marjolein Spronk, Roel M. Willems, Ivan Toni, Harold Bekkering A (2008) Complementary Systems for Understanding Action Intentions. Current Biology."
   },
+  "10.1016/j.cub.2011.09.049": {
+    "ref": "David Soto, Teemu J.S. M\u00e4ntyl\u00e4, Juha Silvanto (2011) Working memory without consciousness. Current Biology."
+  },
   "10.1016/j.cub.2012.05.054": {
     "ref": "Maria Wimber, Anne Maa\u00df, Tobias Staudigl, Alan Richardson\u2010Klavehn, Simon Hanslmayr (2012) Rapid Memory Reactivation Revealed by Oscillatory Entrainment. Current Biology."
   },
@@ -512,6 +536,12 @@
   },
   "10.1016/j.ebiom.2015.11.048": {
     "ref": "Lene Fogt Lundbo, Zitta Barrella Harboe, Louise Nygaard Clausen, Mads V. Hollegaard, Henrik Toft S\u00f8rensen, DAVID MICHAEL HOUGAARD, Helle Bossen Konradsen, Mette N\u00f8rgaard, Thomas Benfield (2015) Genetic Variation in NFKBIE Is Associated With Increased Risk of Pneumococcal Meningitis in Children. EBioMedicine."
+  },
+  "10.1016/j.ebiom.2020.102954": {
+    "ref": "Amanda L. Lumsden, Anwar Mulugeta, Ang Zhou, Elina Hypp\u00f6nen (2020) Apolipoprotein E (APOE) genotype-associated disease risks: a phenome-wide, registry-based, case-control study utilising the UK Biobank. EBioMedicine."
+  },
+  "10.1016/j.ebiom.2025.105768": {
+    "ref": "Ehsan Khajouei, Valentina Ghisays, Ignazio Stefano Piras, Kiana L. Martinez, Anthony Vicenti, Marcus A. Naymik, Preston J. Ngo, Tam C. Tran, Joshua C. Denny, Travis J. Wheeler, Matthew J. Huentelman, Eric M. Reiman, Jason H. Karnes (2025) Phenome-wide association of APOE alleles in the All of Us Research Program. EBioMedicine."
   },
   "10.1016/j.econlet.2020.109646": {
     "ref": "Philipp Boeing, Paul H\u00fcnermund (2020) A global decline in research productivity? Evidence from China and Germany. Economics Letters."
@@ -536,6 +566,9 @@
   },
   "10.1016/j.evolhumbehav.2018.02.008": {
     "ref": "Patrick Jern, Antti K\u00e4rn\u00e4, Janna Hujanen, Tatu Erlin, Annika Gunst, Helmi Rautaheimo, Emilia \u00d6hman, S. Craig Roberts, Brendan P. Zietsch (2018) A high-powered replication study finds no effect of starting or stopping hormonal contraceptive use on relationship quality. Evolution and Human Behavior."
+  },
+  "10.1016/j.fertnstert.2006.04.027": {
+    "ref": "Michelle R. Jones, Lisa Italiano, Scott G. Wilson, Benjamin H. Mullin, Robert Mead, Frank Dudbridge, Gerald Francis Watts, Bronwyn G. A. Stuckey (2006) Polymorphism in HSD17B6 is associated with key features of polycystic ovary syndrome. Fertility and Sterility."
   },
   "10.1016/j.foodpol.2021.102214": {
     "ref": "Janic Bucheli, Tobias Dalhaus, Robert J. Finger (2022) Temperature effects on crop yields in heat index insurance. Food Policy."
@@ -735,6 +768,9 @@
   "10.1016/j.nicl.2019.101796": {
     "ref": "Richard Dinga, Lianne Schmaal, Brenda W.J.H. Penninx, Marie\u2010Jos\u00e9 van Tol, Dick J. Veltman, Laura S. van Velzen, Maarten Mennes, Nic J.A. van der Wee, Andr\u00e9 F. Marquand (2019) Evaluating the evidence for biotypes of depression: Methodological replication and extension of. NeuroImage Clinical."
   },
+  "10.1016/j.nicl.2020.102286": {
+    "ref": "Joseph M. Orr, Jes\u00fas L\u00f3pez, Michael J. Imburgio, Andrea Pelletier\u2010Baldelli, Jessica A. Bernard, Vijay Anand Mittal (2020) Adolescents at clinical high risk for psychosis show qualitatively altered patterns of activation during rule learning. NeuroImage: Clinical."
+  },
   "10.1016/j.nicl.2020.102441": {
     "ref": "Vivien G\u00fcnther, Anja Hu\u00dflack, Anna-Sophie Weil, Anna Bujanow, Jeanette Henkelmann, Anette Kersting, Markus Quirin, Karl\u2010Titus Hoffmann, Boris Egloff, Donald Lobsien, Thomas Suslow (2020) Individual differences in anxiety and automatic amygdala response to fearful faces: A replication and extension of Etkin et al. (2004). NeuroImage Clinical."
   },
@@ -874,11 +910,17 @@
   "10.1017/s0142716414000137": {
     "ref": "Hyojung Lim, Aline Godfroid (2014) Automatization in second language sentence processing: A partial, conceptual replication of Hulstijn, Van Gelderen, and Schoonen's 2009 study. Applied Psycholinguistics."
   },
+  "10.1017/s0261444808005442": {
+    "ref": "Johannes Eckerth (2009) Negotiated interaction in the L2 classroom. Language Teaching."
+  },
   "10.1017/s0261444818000216": {
     "ref": "Rosemary Erlam, Rod Ellis (2018) Input-based tasks for beginner-level learners: An approximate replication and extension of Erlam & Ellis (2018). Language Teaching."
   },
   "10.1017/s0272263112000149": {
     "ref": "Jaemyung Goo (2012) CORRECTIVE FEEDBACK AND WORKING MEMORY CAPACITY IN INTERACTION-DRIVEN L2 LEARNING. Studies in Second Language Acquisition."
+  },
+  "10.1017/s0272263120000236": {
+    "ref": "John Rogers, Anisa Cheung (2020) DOES IT MATTER WHEN YOU REVIEW? INPUT SPACING, ECOLOGICAL VALIDITY, AND THE LEARNING OF L2 VOCABULARY. Studies in Second Language Acquisition."
   },
   "10.1017/s0272263121000905": {
     "ref": "Megan Solon, Hae In Park, Marzieh Dehghan\u2010Chaleshtori, Carly Carver, Avizia Y. Long (2022) EXPLORING AN ELICITED IMITATION TASK AS A MEASURE OF HERITAGE LANGUAGE PROFICIENCY. Studies in Second Language Acquisition."
@@ -916,6 +958,9 @@
   "10.1017/s1930297500008470": {
     "ref": "Subramanya Prasad Chandrashekar, Siu Kit Yeung, Ka Chai Yau, Chung Yee Cheung, Tanay Kulbhushan Agarwal, Cho Yan Joan Wong, Tanishka Pillai, Thea Natasha Thirlwell, Wing Nam Leung, Colman Tse, Yan Tung Li, Bo Ley Cheng, Hill Yan Cedar Chan, Gilad Feldman (2021) Agency and self-other asymmetries in perceived bias and shortcomings: Replications of the Bias Blind Spot and link to free will beliefs. Judgment and Decision Making."
   },
+  "10.1017/sjp.2020.58": {
+    "ref": "Gabriel Lins de Holanda Coelho, Paul H. P. Hanel, Renan Pereira Monteiro, Roosevelt Vilar, Valdiney Vel\u00f4so Gouveia (2021) The Dark Side of Human Values: How Values are Related to Bright and Dark Personality Traits. The Spanish Journal of Psychology."
+  },
   "10.1023/a:1009986821907": {
     "ref": "John \u2018Skip\u2019 Benamati, Albert L. Lederer (2001) How IT organizations handle rapid IT change: five coping mechanisms. Information Technology and Management."
   },
@@ -942,6 +987,9 @@
   },
   "10.1027/1015-5759/a000263": {
     "ref": "Samuel Greiff, Katarina Krkovic, Jarkko Hautam\u00e4ki (2015) The Prediction of Problem-Solving Assessed Via Microworlds. European Journal of Psychological Assessment."
+  },
+  "10.1027/1614-0001/a000267": {
+    "ref": "Peter Karl Jonason, Joshua D. Foster, Phillip Sean Kavanagh, Valdiney Vel\u00f4so Gouveia, B\u00e9la Birk\u00e1s (2018) Basic Values and the Dark Triad Traits. Journal of Individual Differences."
   },
   "10.1027/1614-0001/a000311": {
     "ref": "Marc-Andr\u00e9 B\u00e9dard, Yann Le Corff (2019) Intelligence and Personality. Journal of Individual Differences."
@@ -1122,6 +1170,9 @@
   },
   "10.1037/a0015141": {
     "ref": "Jesse Graham, Jonathan Haidt, Brian A. Nosek (2009) Liberals and conservatives rely on different sets of moral foundations. Journal of Personality and Social Psychology."
+  },
+  "10.1037/a0019408": {
+    "ref": "Evangelia Demerouti, Karina Mostert, Arnold B. Bakker (2010) Burnout and work engagement: A thorough investigation of the independency of both constructs. Journal of Occupational Health Psychology."
   },
   "10.1037/a0019689": {
     "ref": "Andrew J. Elliot, Daniela Niesta Kayser, Tobias Greitemeyer, Stephanie Lichtenfeld, Richard H. Gramzow, Markus Maier, Huijun Liu (2010) Red, rank, and romance in women viewing men. Journal of Experimental Psychology General."
@@ -1315,6 +1366,9 @@
   "10.1038/mp.2015.63": {
     "ref": "for the ENIGMA Schizophrenia Working Group, Theo G.M. van Erp, Derrek P. Hibar, Jerod M. Rasmussen, David C. Glahn, Godfrey D. Pearlson, Ole A. Andreassen, Ingrid Agartz, Lars Tjelta Westlye, Unn Kristin Haukvik, Anders Martin Dale, Ingrid S. Melle, Cecilie Bhandari Hartberg, Oliver Gruber, Bernd Kr\u00e4mer et al. (2015) Subcortical brain volume abnormalities in 2028 individuals with schizophrenia and 2540 healthy controls via the ENIGMA consortium. Molecular Psychiatry."
   },
+  "10.1038/nature01930": {
+    "ref": "Matthew P. Walker, Tiffany Brakefield, J. Allan Hobson, Robert Stickgold (2003) Dissociable stages of human memory consolidation and reconsolidation. Nature."
+  },
   "10.1038/nature02169": {
     "ref": "Konrad Paul Kording, Daniel M. Wolpert (2004) Bayesian integration in sensorimotor learning. Nature."
   },
@@ -1335,6 +1389,9 @@
   },
   "10.1038/ncomms1262": {
     "ref": "Vanessa Schmitt, Julia Fischer (2011) Representational format determines numerical competence in monkeys. Nature Communications."
+  },
+  "10.1038/ncomms7414": {
+    "ref": "Yimin Sun, Yongqing Huang, Aihua Yin, Yongchu Pan, Yirui Wang, Cheng Wang, Yong Du, Meilin Wang, Feifei Lan, Zhibin Hu, Guoqing Wang, Min Jiang, Junqing Ma, Xiaozhuang Zhang, Hongxia Ma et al. (2015) Genome-wide association study identifies a new susceptibility locus for cleft lip with or without a cleft palate. Nature Communications."
   },
   "10.1038/ng.1040": {
     "ref": "Zhibin Hu, Yankai Xia, Xuejiang Guo, Juncheng Dai, Honggang Li, Hongliang Hu, Yue Jiang, Feng Lu, Yibo Wu, Xiaoyu Yang, Huizhang Li, Bing Yao, Chuncheng Lu, Chenliang Xiong, Zheng Li et al. (2011) A genome-wide association study in Chinese men identifies three risk loci for non-obstructive azoospermia. Nature Genetics."
@@ -1359,6 +1416,9 @@
   },
   "10.1038/ng2061": {
     "ref": "Miles Parkes, Jeffrey C. Barrett, Natalie J. Prescott, Mark Tremelling, Carl A. Anderson, Sheila A. Fisher, Roland G. Roberts, Elaine R. Nimmo, Fraser J.R. Cummings, Dianne Soars, Hazel E. Drummond, Charlie W. Lees, Saud Ahmed Khawaja, Richard D. Bagnall, Denis Burke et al. (2007) Sequence variants in the autophagy gene IRGM and multiple other replicating loci contribute to Crohn's disease susceptibility. Nature Genetics."
+  },
+  "10.1038/ng2099": {
+    "ref": "Juliane Winkelmann, Barbara Schormair, Peter Lichtner, Stephan Ripke, Lan Xiong, Shapour Jalilzadeh, Stephany Fulda, Benno P\u00fctz, Gertrud Eckstein, Stephanie Hauk, Claudia Trenkwalder, Alexander A. Zimprich, Karin Stiasny\u2010Kolster, Wolfgang H. Oertel, Cornelius G. Bachmann et al. (2007) Genome-wide association study of restless legs syndrome identifies common variants in three genomic regions. Nature Genetics."
   },
   "10.1038/nm.4246": {
     "ref": "Andrew T. Drysdale, Logan Grosenick, Jonathan Downar, Katharine Dunlop, Farrokh Mansouri, Yue Meng, Robert N. Fetcho, Benjamin Zebley, Desmond J. Oathes, Amit Etkin, Alan F. Schatzberg, Keith Sudheimer, Jennifer Keller, Helen S. Mayberg, Faith M. Gunning et al. (2016) Resting-state connectivity biomarkers define neurophysiological subtypes of depression. Nature Medicine."
@@ -1408,6 +1468,9 @@
   "10.1055/s-0036-1597262": {
     "ref": "Christos Salis, Faustina Hwang, David Howard, Nicole Lallini (2017) Short-Term and Working Memory Treatments for Improving Sentence Comprehension in Aphasia: A Review and a Replication Study. Seminars in Speech and Language."
   },
+  "10.1056/nejmoa1110740": {
+    "ref": "Rajneesh Srivastava, Muhammad Aslam, Sudhakar Reddy Kalluri, Lucas Schirmer, Dorothea Buck, Bj\u00f6rn Tackenberg, Veit Rothhammer, Andrew Chan, Ralf Gold, Achim Berthele, Jeffrey L. Bennett, Thomas Korn, Bernhard Hemmer (2012) Potassium Channel KIR4.1 as an Immune Target in Multiple Sclerosis. New England Journal of Medicine."
+  },
   "10.1057/ejis.2009.6": {
     "ref": "Tejaswini Herath, H. Raghav Rao (2009) Protection motivation and deterrence: a framework for security policy compliance in organisations. European Journal of Information Systems."
   },
@@ -1446,6 +1509,9 @@
   },
   "10.1073/pnas.1003483107": {
     "ref": "Matthew R. Longo, Patrick Haggard (2010) An implicit body representation underlying human position sense. Proceedings of the National Academy of Sciences."
+  },
+  "10.1073/pnas.1006377107": {
+    "ref": "Suvir Venkataraman, Robert M. Dirks, Christine Terumi Ueda, Niles A. Pierce (2010) RETRACTED: Selective cell death mediated by small conditional RNAs. Proceedings of the National Academy of Sciences."
   },
   "10.1073/pnas.1009906107": {
     "ref": "Gil Sharon, Daniel Segal, John M. Ringo, Abraham Hefetz, Ilana Zilber\u2010Rosenberg, EUGENE B. ROSENBERG (2010) Commensal bacteria play a role in mating preference of Drosophila melanogaster. Proceedings of the National Academy of Sciences."
@@ -1503,6 +1569,9 @@
   },
   "10.1080/00207149008414504": {
     "ref": "John R. Weekes, Steven Jay Lynn (1990) Hypnosis, Suggestion Type, and Subjective Experience \u2014 The Order-Effects Hypothesis Revisited:<i>A Brief Communication</i>. International Journal of Clinical and Experimental Hypnosis."
+  },
+  "10.1080/00218499.1991.12466773": {
+    "ref": "Bruce L. Stern, Alan J. Resnik (1991) Information Content in Television Advertising: A Replication and Extension. Journal of Advertising Research."
   },
   "10.1080/00220388.2018.1506580": {
     "ref": "Jeffrey E. Korte, Eric W. Djimeu, Flor Calvo (2018) Evidence of Behavioural Compensation in Internal Replication Study of Male Circumcision Trial to Reduce HIV Acquisition in Kisumu, Kenya. The Journal of Development Studies."
@@ -1769,6 +1838,12 @@
   "10.1093/alcalc/agaa009": {
     "ref": "Nina Tello, N\u00e9matollah Jaafari, Armand Chatard (2020) Effects of Evaluative Conditioning on Implicit Evaluation of Alcohol and Drinking Behaviors: A Direct Replication. Alcohol and Alcoholism."
   },
+  "10.1093/alcalc/agx120": {
+    "ref": "Kelsey L. Mauro, Sarah G. Helton, Daniel B. Rosoff, Audrey C. Luo, Melanie L. Schwandt, Jeesun Jung, Jisoo Lee, Christine Muench, Falk W. Lohoff (2018) Association Analysis Between Genetic Variation in GATA Binding Protein 4 (GATA4) and Alcohol Use Disorder. Alcohol and Alcoholism."
+  },
+  "10.1093/applin/19.1.1": {
+    "ref": "Pauline Foster (1998) A Classroom Perspective on the Negotiation of Meaning. Applied Linguistics."
+  },
   "10.1093/brain/awn266": {
     "ref": "Andrew Whitehouse, Dorothy Bishop (2008) Cerebral dominance for language function in adults with specific language impairment or autism. Brain."
   },
@@ -1807,6 +1882,12 @@
   },
   "10.1093/hmg/dds373": {
     "ref": "Michael Steffens, Costin Leu, Ann\u2010Kathrin Ruppert, Federico Zara, Pasquale Striano, Angela Robbiano, Giuseppe Capovilla, Paolo Tinuper, Antonio Gambardella, Amedeo Bianchi, Angela La Neve, Giovanni Crichiutti, Carolien G. F. de Kovel, Doroth\u00e9e G.A. Kasteleijn-Nolst Trenit\u00e9, Gerrit\u2010Jan de Haan et al. (2012) Genome-wide association analysis of genetic generalized epilepsies implicates susceptibility loci at 1q43, 2p16.1, 2q22.3 and 17q21.32. Human Molecular Genetics."
+  },
+  "10.1093/hmg/ddz101": {
+    "ref": "Wentao Shi, Sandra Louzada, Marina Grigorova, Andrea Massaia, Elena Arciero, Laura Kibena, Xiangyu Jack Ge, Yuan Chen, Qasim Ayub, Olev Poolamets, Chris Tyler\u2010Smith, Margus Punab, Maris Laan, Fengtang Yang, Pille Hallast et al. (2019) Evolutionary and functional analysis of RBMY1 gene copy number variation on the human Y chromosome. Human Molecular Genetics."
+  },
+  "10.1093/humrep/dex100": {
+    "ref": "Yuanlong Yan, Xiling Yang, Yunqiang Liu, Ying Shen, Wenling Tu, Qiang G Dong, Dong Cheol Yang, Yongyi Ma, Yuan Yang (2017) Copy number variation of functional RBMY1 is associated with sperm motility: an azoospermia factor-linked candidate for asthenozoospermia. Human Reproduction."
   },
   "10.1093/infdis/jit520": {
     "ref": "Bryce D. Smith, Amy Jewett, Richard D. Burt, Jon E. Zibbell, Anthony K. Yartel, Elizabeth A. DiNenno (2013) \"To Share or Not to Share?\" Serosorting by Hepatitis C Status in the Sharing of Drug Injection Equipment Among NHBS-IDU2 Participants. The Journal of Infectious Diseases."
@@ -1870,6 +1951,9 @@
   },
   "10.1093/swr/svv026": {
     "ref": "A. P. Jackson, J.-K. Choi, Kathleen S. J. Preston (2015) Nonresident Fathers' Involvement with Young Black Children: A Replication and Extension of a Mediational Model. Social Work Research."
+  },
+  "10.1093/sysbio/syw106": {
+    "ref": "Eric W. Holman, S\u00f8ren Wichmann (2016) New Evidence from Linguistic Phylogenetics Identifies Limits to Punctuational Change. Systematic Biology."
   },
   "10.1093/toxsci/kfs285": {
     "ref": "Nicole Kleinstreuer, David J. Dix, Keith A. Houck, Robert J. Kavlock, Thomas B. Knudsen, Matthew T. Martin, Katie B. Paul, David M. Reif, Kevin M. Crofton, Kerry A. Hamilton, Ronald Hunter, Imran Shah, Richard Judson (2012) In Vitro Perturbations of Targets in Cancer Hallmark Processes Predict Rodent Chemical Carcinogenesis. Toxicological Sciences."
@@ -1989,6 +2073,9 @@
   "10.1111/1467-6281.00073": {
     "ref": "Charles N. Bailey, James R. Hasselback, Julia N. Karcher (2001) Research Misconduct in Accounting Literature: A Survey of the Most Prolific Researchers\u2019 Actions and Beliefs. Abacus."
   },
+  "10.1111/1467-6486.00282": {
+    "ref": "Eric W. K. Tsang (2002) Self\u2010Serving Attributions in Corporate Annual Reports: A Replicated Study. Journal of Management Studies."
+  },
   "10.1111/1467-9280.00029": {
     "ref": "Louis G. Tassinary, Kristi A. Hansen (1998) A Critical Test of the Waist-to-Hip-Ratio Hypothesis of Female Physical Attractiveness. Psychological Science."
   },
@@ -2052,6 +2139,9 @@
   "10.1111/eip.12332": {
     "ref": "Linda Nichols, Ronan P. Ryan, Charlotte Connor, Max J. Birchwood, Tom P Marshall (2016) Derivation of a prediction model for a diagnosis of depression in young adults: a matched case\u2013control study using electronic primary care records. Early Intervention in Psychiatry."
   },
+  "10.1111/ejn.13661": {
+    "ref": "Fernando Caravaggio, Eric Plitman, Jun Ku Chung, Philip Gerretsen, Julia Kim, Yusuke Iwata, M. Mallar Chakravarty, Gary J. Remington, Ariel Graff\u2010Guerrero (2017) Trait impulsiveness is related to smaller post\u2010commissural putamen volumes in males but not females. European Journal of Neuroscience."
+  },
   "10.1111/ejn.14347": {
     "ref": "Nya Mehnwolo Boayue, G\u00e1bor Csifcs\u00e1k, Per M. Aslaksen, Zsolt Turi, Andrea Antal, Josephine Maria Groot, Guy E. Hawkins, Birte U. Forstmann, Alexander Opitz, Axel Thielscher, Matthias Mittner (2019) Increasing propensity to mind\u2010wander by transcranial direct current stimulation? A registered report. European Journal of Neuroscience."
   },
@@ -2080,8 +2170,20 @@
   "10.1111/j.0963-7214.2004.01502002.x": {
     "ref": "Brian P. Meier, Michael D. Robinson, Gerald L. Clore (2004) Why Good Guys Wear White. Psychological Science."
   },
+  "10.1111/j.1360-0443.2010.03248.x": {
+    "ref": "Agnieszka Sylwia Sobczyk-Kopcio\u0142, Gra\u017cyna Broda, Marcin Wojnar, Pawe\u0142 Kurjata, Andrzej Jakubczyk, Anna Klimkiewicz, Rafa\u0142 P\u0142oski (2010) Inverse association of the obesity predisposing FTO rs9939609 genotype with alcohol consumption and risk for alcohol dependence. Addiction."
+  },
+  "10.1111/j.1360-0443.2012.03825.x": {
+    "ref": "Jaroslav Alois Hubacek, V\u011bra Ad\u00e1mkov\u00e1, Dana Dlouh\u00e1, Milan Jirsa Jr., Jan \u0160perl, Anke T\u00f6njes, Peter Louis Kovacs, Hynek Pikhart, Anne Peasey, Martin J. Bobak (2012) FAT MASS AND OBESITY\u2010ASSOCIATED (FTO) GENE AND ALCOHOL INTAKE. Addiction."
+  },
+  "10.1111/j.1365-2575.2005.00183.x": {
+    "ref": "Lemuria D. Carter, France B\u00e9langer (2005) The utilization of e\u2010government services: citizen trust, innovation and acceptance factors. Information Systems Journal."
+  },
   "10.1111/j.1365-2702.1997.tb00307.x": {
     "ref": "Suzanne Owen, Dinah J. Gould (1997) Underwater seal chest drains: the patient's experience. Journal of Clinical Nursing."
+  },
+  "10.1111/j.1369-1600.2012.00482.x": {
+    "ref": "Victor M. Karpyak, Stacey J. Winham, Joanna M. Biernacka, Julie M. Cunningham, Kriste A. Lewis, Jennifer R. Geske, Colin L. Colby, Osama A. Abulseoud, Daniel K. Hall\u2010Flavin, Larissa L. Loukianova, Terry D. Schneekloth, Mark A. Frye, John A. Heit, David A. Mrazek (2012) Association of GATA4 sequence variation with alcohol dependence. Addiction Biology."
   },
   "10.1111/j.1460-9568.2005.04293.x": {
     "ref": "Wesley C. Clapp, Ian J. Kirk, Jordan P. Hamm, Daniel Shepherd, Tim J. Teyler (2005) Induction of LTP in the human auditory cortex by sensory stimulation. European Journal of Neuroscience."
@@ -2231,6 +2333,9 @@
   "10.1111/jcpp.12093": {
     "ref": "Kenneth Lee Raby, Dante Cicchetti, Elizabeth A. Carlson, Byron R. Egeland, W. Andrew Collins (2013) Genetic contributions to continuity and change in attachment security: a prospective, longitudinal investigation from infancy to young adulthood. Journal of Child Psychology and Psychiatry."
   },
+  "10.1111/jns.12110": {
+    "ref": "Salvatore Terrazzino, Andreas A. Argyriou, Sarah Cargnin, Anna G. Antonacopoulou, Chiara Briani, Jordi Bruna, Roser Velasco, Paola Alberti, Marta Campagnolo, Sara Lonardi, Diego Luigi Cortinovis, Marina Elena Cazzaniga, Cristina Santos, Haralabos P. Kalofonos, Pier Luigi Canonico et al. (2015) Genetic determinants of chronic oxaliplatin\u2010induced peripheral neurotoxicity: a genome\u2010wide study replication and meta\u2010analysis. Journal of the Peripheral Nervous System."
+  },
   "10.1111/jocd.15187": {
     "ref": "In\u2010Young Kim, Jihye Kim, Ja\u2010Eun Choi, S O Jin Yu, Joo Hee Kim, Soon Rye Kim, Mi Soo Choi, Myung Hwa Kim, Kyung\u2010Won Hong, Byung Cheol Park (2022) The first broad replication study of SNPs and a pilot genome\u2010wide association study for androgenetic alopecia in Asian populations. Journal of Cosmetic Dermatology."
   },
@@ -2294,6 +2399,9 @@
   "10.1111/sjop.12462": {
     "ref": "Katherine E. Christensen, Rebecca Allred Lundwall (2018) Errors on a computer task and subclinical symptoms of attention\u2010deficit/hyperactivity disorder ( ADHD ). Scandinavian Journal of Psychology."
   },
+  "10.1123/jsep.30.4.450": {
+    "ref": "Geir Jordet, Esther E. Hartman (2008) Avoidance Motivation and Choking under Pressure in Soccer Penalty Shootouts. Journal of Sport and Exercise Psychology."
+  },
   "10.1123/pes.2016-0130": {
     "ref": "Neil V. Gibson, Callum G. Brownstein, D. R. Ball, Craig Twist (2017) Physiological, Perceptual and Performance Responses Associated With Self-Selected Versus Standardized Recovery Periods During a Repeated Sprint Protocol in Elite Youth Football Players: A Preliminary Study. Pediatric Exercise Science."
   },
@@ -2302,6 +2410,9 @@
   },
   "10.1126/science.1088477": {
     "ref": "Lejin Wang, Chun Fan, Sarah E. Topol, Eric J. Topol, Qing Kenneth Wang (2003) Mutation of MEF2A in an Inherited Disorder with Features of Coronary Artery Disease. Science."
+  },
+  "10.1126/science.1149683": {
+    "ref": "Quentin Douglas Atkinson, Andrew Meade, Chris Venditti, Simon J. Greenhill, Mark D. Pagel (2008) Languages Evolve in Punctuational Bursts. Science."
   },
   "10.1126/science.1162548": {
     "ref": "Lawrence E. Williams, John A. Bargh (2008) Experiencing Physical Warmth Promotes Interpersonal Warmth. Science."
@@ -2335,6 +2446,9 @@
   },
   "10.1136/bmjopen-2024-088098": {
     "ref": "Paula Gerbig, Matthias A. Reinhard, Henok Ababu, Stephanie V. Rek, Benedikt Lorenz Amann, Kristina Adorjan, Mubarek Abera, Frank Padberg, Andrea Jobst (2025) Are loneliness and social network size mediators between childhood adversity and depressive symptoms? A cross-sectional replication study in Ethiopia. BMJ Open."
+  },
+  "10.1136/jmg.2008.062992": {
+    "ref": "David Kemlink, Olli J. Polo, Birgit Frauscher, Viola Gschliesser, Birgit H\u00f6gl, Werner H Poewe, Pavel Vodi\u010dka, Jana V\u00e1vrov\u00e1, Karel \u0160onka, So\u0148a Nev\u0161\u00edmalov\u00e1, Barbara Schormair, Peter Lichtner, Kaisa Silander, Leena Peltonen, Christian Gieger et al. (2009) Replication of restless legs syndrome loci in three European populations. Journal of Medical Genetics."
   },
   "10.1145/2168556.2168644": {
     "ref": "Poja Shams, Erik W\u00e4stlund, Lars Witell (2012) Revisiting Russo and Leclerc."
@@ -2384,6 +2498,9 @@
   "10.1159/000506138": {
     "ref": "Arne Lohmann (2020) No Acoustic Correlates of Grammatical Class: A Critical Re-Examination of Sereno and Jongman (1995). Phonetica."
   },
+  "10.1161/01.atv.20.7.1811": {
+    "ref": "Reinhold Schmidt, Helena Schmidt, Franz Fazekas, Peter Kapeller, Gudrun Roob, Anita Lechner, Gert M. Kostner, Hans\u2010Peter Hartung (2000) MRI Cerebral White Matter Lesions and Paraoxonase PON1 Polymorphisms: Three-Year Follow-Up of the Austrian Stroke Prevention Study. Arteriosclerosis Thrombosis and Vascular Biology."
+  },
   "10.1161/circgenetics.108.819326": {
     "ref": "Ilaria Guella, Valeria Rimoldi, Rosanna Asselta, Diego Ardissino, Maura Francolini, Nicola Martinelli, Domenico Girelli, Flora Peyvandi, Marco Tubaro U, Pier Angelica Merlini, Pier Mannuccio Mannucci, Stefano Duga (2009) Association and Functional Analyses of MEF2A as a Susceptibility Gene for Premature Myocardial Infarction and Coronary Artery Disease. Circulation Cardiovascular Genetics."
   },
@@ -2392,6 +2509,9 @@
   },
   "10.1162/089892998563121": {
     "ref": "Aniruddh D. Patel, Edward Gibson, Jennifer Ratner, Mireille Besson, Phillip J. Holcomb (1998) Processing Syntactic Relations in Language and Music: An Event-Related Potential Study. Journal of Cognitive Neuroscience."
+  },
+  "10.1162/jocn.2006.18.4.604": {
+    "ref": "Clayton Hickey, John J. McDonald, Jan Theeuwes (2006) Electrophysiological Evidence of the Capture of Visual Attention. Journal of Cognitive Neuroscience."
   },
   "10.1162/jocn.2008.21154": {
     "ref": "Ralph Mager, Sven G. Meuth, Kurt Kr\u00e4uchi, Maria Schmidlin, F. M\u00fcller\u2010Spahn, Michael Falkenstein (2008) Mismatch and Conflict: Neurophysiological and Behavioral Evidence for Conflict Priming. Journal of Cognitive Neuroscience."
@@ -2407,6 +2527,9 @@
   },
   "10.1164/rccm.200702-169oc": {
     "ref": "Stephen Jonathan Chapman, Chiea Chuen Khor, Fredrik O. Vannberg, Angela J. Frodsham, Andrew John Walley, Nick A. Maskell, Christopher W.H. Davies, Shelley Segal, Catrin E. Moore, Stephen H. Gillespie, Paul Denny, Nicholas Day, Derrick W. Crook, Robert J.O. Davies, Adrian V. S. Hill (2007) I\u03baB Genetic Polymorphisms and Invasive Pneumococcal Disease. American Journal of Respiratory and Critical Care Medicine."
+  },
+  "10.1167/11.11.82": {
+    "ref": "Nicolas Burra, Dirk Kerzel (2011) Is attentional capture modulated by task difficulty? An N2pc study with visual search of repeated and changing targets. Journal of Vision."
   },
   "10.1167/12.11.12": {
     "ref": "Lee de\u2010Wit, Jonas Kubilius, Johan Wagemans, Hans Op de Beeck (2012) Bistable Gestalts reduce activity in the whole of V1, not just the retinotopically predicted parts. Journal of Vision."
@@ -2425,6 +2548,9 @@
   },
   "10.1167/18.10.139": {
     "ref": "Shane Baker, Matt Moran, Derek McClellan, D. Alexander Varakin (2018) Miniature models and immersion: A failed replication. Journal of Vision."
+  },
+  "10.1167/19.10.220c": {
+    "ref": "Morgan N. Jacoby, Stephen J. Agauas, Laura E. Thomas (2019) Near-hand effects are robust: Three OSF pre-registered replications of visual biases in perihand space. Journal of Vision."
   },
   "10.1167/iovs.13-12377": {
     "ref": "Ha Ae Bae, Richard A. Mills, Richard G. Lindsay, Tony Phillips, Douglas John Coster, Paul Mitchell, Jie Jin Wang, Jamie E. Craig, Kathryn P. Burdon (2013) Replication and Meta-Analysis of Candidate Loci Identified Variation at RAB3GAP1 Associated With Keratoconus. Investigative Ophthalmology & Visual Science."
@@ -2569,6 +2695,9 @@
   "10.1177/0956797612464058": {
     "ref": "Philip M. Fernbach, Todd Rogers, Craig R. Fox, Steven A. Sloman (2013) Political Extremism Is Supported by an Illusion of Understanding. Psychological Science."
   },
+  "10.1177/0956797612465197": {
+    "ref": "Jean\u2010Louis van Gelder, Hal Ersner-Hershfield, Loran F. Nordgren (2013) Vividness of the Future Self Predicts Delinquency. Psychological Science."
+  },
   "10.1177/0956797612465878": {
     "ref": "Samantha J. Heintzelman, Jason Trent, Laura A. King (2013) Encounters With Objective Coherence and the Experience of Meaning in Life. Psychological Science."
   },
@@ -2647,6 +2776,9 @@
   "10.1177/1091142114568659": {
     "ref": "W. Robert Reed, Nurul Nadzirah Sidek (2015) A Replication of \u201cMeta-Analysis of the Effect of Fiscal Policies on Long-run Growth\u201d (European Journal of Political Economy 2004). Public Finance Review."
   },
+  "10.1177/1362168818805251": {
+    "ref": "John Rogers, Anisa Cheung (2018) Input spacing and the learning of L2 vocabulary in a classroom context. Language Teaching Research."
+  },
   "10.1177/13621688211044240": {
     "ref": "Jody H. Cripps, Russell S. Rosen, Sheryl B. Cooper, Ronald Fenicle, Aimee M. Sever\u2010Hall (2021) Effects of inverted L2/Ln language pedagogy on student experiences and outcomes: The case of American Sign Language. Language Teaching Research."
   },
@@ -2661,6 +2793,12 @@
   },
   "10.1177/14789299211014011": {
     "ref": "Eitan Y. Alimi, Gregory M. Maney (2021) Rethinking Moving beyond Deterrence : A Partial Replication Study. Political Studies Review."
+  },
+  "10.1177/1532673x00028001004": {
+    "ref": "Priscilla Lewis Southwell, Justin Burchett (2000) The Effect of All-mail Elections on Voter Turnout. American Politics Research."
+  },
+  "10.1177/1532673x12457809": {
+    "ref": "Paul W. Gronke, Peter A. Miller (2012) Voting by Mail and Turnout in Oregon: Revisiting Southwell and Burchett. American Politics Research."
   },
   "10.1177/1541931213601316": {
     "ref": "Curtis M. Craig, Brittany N. Neilson, Randy W. Overbeek (2016) An Association between Nature Exposure and Physiological Measures of Emotion and Cognition. Proceedings of the Human Factors and Ergonomics Society Annual Meeting."
@@ -2812,6 +2950,9 @@
   "10.1207/s15327906mbr0503_5": {
     "ref": "Allen L. Edwards, Robert D. Abbott, Alan J. Klockars (1970) SOCIAL DESIRABILITY AND THE TSC SCALES: A REPLICATION AND REPLY TO STEIN. Multivariate Behavioral Research."
   },
+  "10.1210/jc.2009-0931": {
+    "ref": "Michelle R. Jones, Ruchi Mathur, Jinrui Cui, Xiuqing Guo, Ricardo Azziz, Mark O. Goodarzi (2009) Independent Confirmation of Association between Metabolic Phenotypes of Polycystic Ovary Syndrome and Variation in the Type 6 17\u03b2-Hydroxysteroid Dehydrogenase Gene. The Journal of Clinical Endocrinology & Metabolism."
+  },
   "10.1212/wnl.56.2.263": {
     "ref": "Richard P. Allen, Peter B. Barker, F. Wehrl, Hee Kwon Song, Christopher J. Earley (2001) MRI measurement of brain iron in patients with restless legs syndrome. Neurology."
   },
@@ -2911,6 +3052,9 @@
   "10.1371/journal.pone.0013661": {
     "ref": "Li Jiang, Jianfeng Liu, Dongxiao Sun, Peipei Ma, Xiangdong Ding, Ying Yu, Qin Zhang (2010) Genome Wide Association Studies for Milk Production Traits in Chinese Holstein Population. PLoS ONE."
   },
+  "10.1371/journal.pone.0016003": {
+    "ref": "H\u00e9ctor Fabio Rivera\u2010Guti\u00e9rrez, Rianne Pinxten, Marcel Eens (2011) Difficulties when Assessing Birdsong Learning Programmes under Field Conditions: A Re-Evaluation of Song Repertoire Flexibility in the Great Tit. PLoS ONE."
+  },
   "10.1371/journal.pone.0019108": {
     "ref": "Isao Nakata, Kenji Yamashiro, Ryo Yamada, Norimoto Gotoh, Hideo Nakanishi, Hisako Hayashi, Akitaka Tsujikawa, Atsushi Otani, Masaaki Saito, Tomohiro Iida, Akio Oishi, Keitaro Matsuo, Kazuo Tajima, Fumihiko Matsuda, Nagahisa Yoshimura (2011) Association between the SERPING1 Gene and Age-Related Macular Degeneration and Polypoidal Choroidal Vasculopathy in Japanese. PLoS ONE."
   },
@@ -2944,6 +3088,9 @@
   "10.1371/journal.pone.0132885": {
     "ref": "Karl Christoph Klauer, Henrik Singmann (2015) Does Global and Local Vision Have an Impact on Creative and Analytic Thought? Two Failed Replications. PLoS ONE."
   },
+  "10.1371/journal.pone.0133247": {
+    "ref": "Jun Li, Linnan Zhao, Yang You, Tianlan Lu, Meixiang Jia, Hao Yu, Yanyan Ruan, Weihua Yue, Jing Liu, Lin Lu, Dai Zhang, Lifang Wang (2015) Schizophrenia Related Variants in CACNA1C also Confer Risk of Autism. PLoS ONE."
+  },
   "10.1371/journal.pone.0133430": {
     "ref": "Annette Spithoven, Patricia Bijttebier, Wim Van Den Noortgate, Hilde Colpin, Karine Verschueren, Karla Van Leeuwen, Stephan Claes, Luc Goossens (2015) Adolescent Loneliness and the Interaction between the Serotonin Transporter Gene (5-HTTLPR) and Parental Support: A Replication Study. PLoS ONE."
   },
@@ -2958,6 +3105,9 @@
   },
   "10.1371/journal.pone.0162449": {
     "ref": "Antje Nuthmann, Fran\u00e7oise Vitu, Ralf Engbert, Reinhold M. Kliegl (2016) No Evidence for a Saccadic Range Effect for Visually Guided and Memory-Guided Saccades in Simple Saccade-Targeting Tasks. PLoS ONE."
+  },
+  "10.1371/journal.pone.0175538": {
+    "ref": "Miquel Navas\u2010Madro\u00f1al, Ana Valero-Mut, Mar\u00eda Jos\u00e9 Mart\u00ednez\u2010Zapata, Manuel J. Sim\u00f3n-Talero, Sebastian Figueroa-Bonaparte, N\u00faria Vidal, Mariana L\u00f3pez\u2010G\u00f3ngora, Antonio Escart\u00edn, Lu\u00eds Querol (2017) Absence of antibodies against KIR4.1 in multiple sclerosis: A three-technique approach and systematic review. PLoS ONE."
   },
   "10.1371/journal.pone.0180039": {
     "ref": "Laura S\u00e1nchez-Tejada, Ruth S\u00e1nchez-Ortiga, Cristina Lamas, Rosa C\u00e1mara, Pedro Riesgo, Carmen Fajardo, Ignacio Aranda, Antonio Miguel Pico (2017) Contribution of molecular analysis to the typification of the non-functioning pituitary adenomas. PLoS ONE."
@@ -2976,6 +3126,9 @@
   },
   "10.1371/journal.pone.0206884": {
     "ref": "Rohan Kapit\u00e1ny, Jacqueline Davis, Cristine H. Legare, Mark Nielsen (2018) An experimental examination of object-directed ritualized action in children across two cultures. PLoS ONE."
+  },
+  "10.1371/journal.pone.0209584": {
+    "ref": "Fernando Caravaggio, Pontus Plav\u00e9n\u2010Sigray, Granville James Matheson, Eric Plitman, M. Mallar Chakravarty, Jacqueline Borg, Ariel Graff\u2010Guerrero, Simon \u010cervenka (2018) Trait impulsivity is not related to post-commissural putamen volumes: A replication study in healthy men. PLoS ONE."
   },
   "10.1371/journal.pone.0220419": {
     "ref": "Carrie A. Bailes, Mary Caldwell, Erin J. Wamsley, Matthew A. Tucker (2020) Does sleep protect memories against interference? A failure to replicate. PLoS ONE."
@@ -3009,6 +3162,9 @@
   },
   "10.1371/journal.pone.0262718": {
     "ref": "Leon C. Reteig, Lionel A. Newman, K. Richard Ridderinkhof, Heleen A. Slagter (2022) Effects of tDCS on the attentional blink revisited: A statistical evaluation of a replication attempt. PLoS ONE."
+  },
+  "10.1371/journal.pone.0303505": {
+    "ref": "Niyati Thakur, Nicola Baumann (2024) Mindfully missing myself: Induced mindfulness causes alienation among poor self-regulators. PLoS ONE."
   },
   "10.1371/journal.pone.0341334": {
     "ref": "Audrey A. Ryback, Charles B. Hillier, Camila M. Loureiro, Chris P. Ponting, Caroline F. Dalton (2026) Indistinguishable mitochondrial phenotypes after exposure of healthy myoblasts to myalgic encephalomyelitis/chronic fatigue syndrome or control serum. PLoS ONE."
@@ -3052,6 +3208,9 @@
   "10.1523/jneurosci.1489-14.2014": {
     "ref": "Kevin M. Trewartha, \u00c1ngeles Garc\u00eda, Daniel M. Wolpert, J. Randall Flanagan (2014) Fast But Fleeting: Adaptive Motor Learning Processes Associated with Aging and Cognitive Decline. Journal of Neuroscience."
   },
+  "10.1523/jneurosci.1662-10.2010": {
+    "ref": "Michael W. Cole, Anto I. Bagic, Robert E. Kass, Walter Schneider (2010) Prefrontal Dynamics Underlying Rapid Instructed Task Learning Reverse with Practice. Journal of Neuroscience."
+  },
   "10.1523/jneurosci.1777-12.2012": {
     "ref": "Simon Hanslmayr, Gregor Volberg, Maria Wimber, Nora Oehler, Tobias Staudigl, Thomas Hartmann, Markus Raabe, Mark W. Greenlee, Karl\u2010Heinz T. B\u00e4uml (2012) Prefrontally Driven Downregulation of Neural Synchrony Mediates Goal-Directed Forgetting. Journal of Neuroscience."
   },
@@ -3063,6 +3222,12 @@
   },
   "10.1523/jneurosci.4081-12.2013": {
     "ref": "Daniel D. Dilks, Joshua B. Julian, Alexander M. Paunov, Nancy Kanwisher (2013) The Occipital Place Area Is Causally and Selectively Involved in Scene Perception. Journal of Neuroscience."
+  },
+  "10.1525/9780520313514-017": {
+    "ref": "Solomon E. Asch (1961) EFFECTS OF GROUP PRESSURE UPON THE MODIFICATION AND DISTORTION OF JUDGMENTS. University of California Press eBooks."
+  },
+  "10.1525/collabra.167": {
+    "ref": "Jill A. Dosso, Alan F. Kingstone (2018) The Fragility of the Near-Hand Effect. Collabra: Psychology."
   },
   "10.1525/collabra.27356": {
     "ref": "David Jeffrey Johnson, David Ampofo, Serra A Erbas, Alison Robey, Harry Calvert, Victoria Renee Garriques, Julia Hatch, Leigh Gulbransen, Rabbiya Iqbal, Maya Lewis, Elinor A. Stern, Michael R. P. Dougherty (2021) Cognitive Control and the Implicit Association Test: A Replication of Siegel, Dougherty, and Huber (2012). Collabra Psychology."
@@ -3096,6 +3261,9 @@
   },
   "10.15626/mp.2020.2639": {
     "ref": "Lukas R\u00f6seler, Georg Felser, Jana Asberger, Astrid Sch\u00fctz (2024) The Effect of Variety on Perceived Quantity. Meta-Psychology."
+  },
+  "10.15760/etd.3512": {
+    "ref": "Laura Sandgren (1998) Information Content in American Television Advertising: A Replication and Update."
   },
   "10.16910/jemr.11.4.6": {
     "ref": "Jan Churan, Doris I. Braun, Karl R. Gegenfurtner, Frank Bremmer (2018) Comparison of the precision of smooth pursuit in humans and head unrestrained monkeys. Journal of Eye Movement Research."
@@ -3145,6 +3313,9 @@
   "10.17605/osf.io/cwjvz": {
     "ref": "Lixia, Sylvia Chen, Shaun, Ho Yan Liang, Yeo, Deon, Kelvin Jang (Teo Kai Shin), Gwee, Christopher (2018) Replication of Foster & Diab (2017, Journal of Applied Social Psychology). Open Science Framework."
   },
+  "10.17605/osf.io/dct2r": {
+    "ref": "Nya Mehnwolo Boayue, G\u00e1bor Csifcs\u00e1k, Per Matti Aslaksen, Zsolt Turi, Andrea Antal, Josephine Maria Groot, Guy E. Hawkins, Birte U. Forstmann, Alexander Opitz, Axel Thielscher, Matthias Mittner (2019) Increasing propensity to mind\u2010wander by transcranial direct current stimulation? A registered report. European Journal of Neuroscience."
+  },
   "10.17605/osf.io/dfex3": {
     "ref": "Nya Mehnwolo Boayue, G\u00e1bor Csifcs\u00e1k, Aslaksen, Per, Zsolt Turi, Andrea Antal, Josephine Maria Groot, Guy E. Hawkins, Birte U. Forstmann, Thielscher, Axel, Alexander Opitz, Matthias Mittner (2018) Registered Report: Increasing propensity of mind wandering using tDCS. Open Science Framework."
   },
@@ -3175,11 +3346,17 @@
   "10.17605/osf.io/pb9w7": {
     "ref": "Ga\u00ebtan Mertens, Jayne Morriss (2020) Intolerance of uncertainty and threat reversal: A conceptual replication of Morriss et al. (2019). OSF Preprints (OSF Preprints)."
   },
+  "10.17605/osf.io/pzu3b": {
+    "ref": "Ulrik Lyngs, McKay, Ryan (2018) Is the Mere Presence of a Cell Phone Distracting?. OSF Preprints (OSF Preprints)."
+  },
   "10.17605/osf.io/qdpkc": {
     "ref": "YAM, Monique Moon Ling, Gilad Feldman (2023) Reference points and decision-making: Impact of status quo and defaults in a conceptual replication and extensions Registered Report of Dinner et al. (2011). OSF Preprints (OSF Preprints)."
   },
   "10.17605/osf.io/r3wm2": {
     "ref": "Wearmouth, Harry, Thomas Victor Pollet (2020) The influence of personality on texting whilst driving: a replication study with an extension."
+  },
+  "10.17605/osf.io/r4c32": {
+    "ref": "Tom Elis Hardwicke (2017) Persistence and plasticity in the human memory system: An empirical investigation of the overwriting hypothesis. Open Science Framework."
   },
   "10.17605/osf.io/r8qp2": {
     "ref": "Kayla Jordan, Erin Michelle Buchanan, William Edward Padfield (2017) The Language of War: A Replication and Extension of Abe (2012) and Matsumoto and Hwang (2013)."
@@ -3240,6 +3417,9 @@
   },
   "10.17705/1atrr.00076": {
     "ref": "Carlos Alberto Torres, John Correia, Deborah Compeau, Michelle Carter (2022) Computer Self Efficacy: A Replication After Thirty Years. AIS Transactions on Replication Research."
+  },
+  "10.17705/1atrr.00086": {
+    "ref": "Hanh Hoang Le, Craig Van Slyke, Kevin Lee Elder, Joseph Mansour (2024) Utilization of E-Government Services: A Replication. AIS Transactions on Replication Research."
   },
   "10.17705/1cais.02729": {
     "ref": "Shalini Chandra, Shirish C. Srivastava, Yin\u2010Leng Theng (2010) Evaluating the Role of Trust in Consumer Adoption of Mobile Payment Systems: An Empirical Analysis. Communications of the Association for Information Systems."
@@ -3401,6 +3581,9 @@
   "10.2307/2392469": {
     "ref": "Richard L. Daft, Norman B. Macintosh (1981) A Tentative Exploration into the Amount and Equivocality of Information Processing in Organizational Work Units. Administrative Science Quarterly."
   },
+  "10.2307/2392616": {
+    "ref": "James R. Bettman, Barton A. Weitz (1983) Attributions in the Board Room: Causal Reasoning in Corporate Annual Reports. Administrative Science Quarterly."
+  },
   "10.2307/2490232": {
     "ref": "Ray Ball, Philip R. Brown (1968) An Empirical Evaluation of Accounting Income Numbers. Journal of Accounting Research."
   },
@@ -3409,6 +3592,9 @@
   },
   "10.2307/249754": {
     "ref": "V. Sambamurthy, Robert W. Zmud (1999) Arrangements for Information Technology Governance: A Theory of Multiple Contingencies1. MIS Quarterly."
+  },
+  "10.2307/25750691": {
+    "ref": "J R Johnston, Merrill E. Warkentin (2010) Fear Appeals and Information Security Behaviors: An Empirical Study1. MIS Quarterly."
   },
   "10.2307/41703463": {
     "ref": "Heshan Sun (2012) Understanding User Revisions When Using Information System Features: Adaptive System Use and Triggers1. MIS Quarterly."
@@ -3448,6 +3634,9 @@
   },
   "10.2466/pr0.1973.33.1.271": {
     "ref": "Christian J. Buys, Michael M. Schmidt (1973) Student-Father Attitudes toward Contemporary Social Issues: Replication with a Matched Sample. Psychological Reports."
+  },
+  "10.2466/pr0.1980.46.3c.1087": {
+    "ref": "William P. Friedenberg, John Stuart Weatherston Gillis (1980) Modification of Self-Esteem with Techniques of Attitude Change: A Replication. Psychological Reports."
   },
   "10.2466/pr0.1994.75.1.199": {
     "ref": "Chun Hui, Dennis W. Organ, Karen J. Crooker (1994) Time Pressure, Type a Syndrome, and Organizational Citizenship Behavior: A Laboratory Experiment. Psychological Reports."
@@ -3490,6 +3679,9 @@
   "10.26686/wgtn.17143838.v1": {
     "error": "http 404",
     "ref": ""
+  },
+  "10.2753/imh0020-7411430101": {
+    "ref": "Stephen C. Rice, Jessica Richardson, Keegan Kraemer (2014) Emotion Mediates Distrust of Persons with Mental Illnesses. International Journal of Mental Health."
   },
   "10.2753/joa0091-3367370303": {
     "ref": "Martin Eisend (2008) Explaining The Impact Of Scarcity Appeals In Advertising: The Mediating Role of Perceptions of Susceptibility. Journal of Advertising."
@@ -3698,6 +3890,12 @@
   "10.33423/jop.v24i1.6861": {
     "ref": "Jeffrey A. Miles, Stefanie E. Naumann (2024) Spirituality and the Health of U. S. College Students: A Partial Replication and Extension. Journal of Organizational Psychology."
   },
+  "10.3389/fgene.2015.00241": {
+    "ref": "Brahim A\u00efssani, Kui Zhang, Howard W. Wiener (2015) Evaluation of GWAS candidate susceptibility loci for uterine leiomyoma in the multi-ethnic NIEHS uterine fibroid study. Frontiers in Genetics."
+  },
+  "10.3389/fgene.2019.00615": {
+    "ref": "Wen-Qing Huang, Huiming Ye, Liangliang Cai, Qilin Ma, Cong\u2010Xia Lu, Suijun Tong, Chi\u2010Meng Tzeng, Qing Lin (2019) The Associations of PMF1, ICAM1, AGT, TRIM65, FBF1, and ACOX1 Variants With Leukoaraiosis in Chinese Population. Frontiers in Genetics."
+  },
   "10.3389/fnbeh.2020.00128": {
     "ref": "Denise D\u00f6rfel, Anne G\u00e4rtner, Christoph Scheffel (2020) Resting State Cortico-Limbic Functional Connectivity and Dispositional Use of Emotion Regulation Strategies: A Replication and Extension Study. Frontiers in Behavioral Neuroscience."
   },
@@ -3782,6 +3980,9 @@
   "10.3758/PBR.17.1.106": {
     "ref": "Andrew Mattarella-Micke, Sian Leah Beilock (2010) Situating math word problems: The story matters. Psychonomic Bulletin & Review."
   },
+  "10.3758/bf03193216": {
+    "ref": "Michael R. P. Dougherty, Petra Scheck, Thomas O. Nelson, Louis Narens (2005) Using the past to predict the future. Memory & Cognition."
+  },
   "10.3758/bf03196313": {
     "ref": "Arthur M. Glenberg, Michael P. Kaschak (2002) Grounding language in action. Psychonomic Bulletin & Review."
   },
@@ -3817,6 +4018,9 @@
   },
   "10.3758/s13414-019-01946-7": {
     "ref": "Vincent Porretta, Lori Buchanan, Juhani J\u00e4rvikivi (2020) When processing costs impact predictive processing: The case of foreign-accented speech and accent experience. Attention Perception & Psychophysics."
+  },
+  "10.3758/s13421-018-0791-y": {
+    "ref": "Michael R. P. Dougherty, Alison Robey, Daniel R. Buttaccio (2018) Do metacognitive judgments alter memory performance beyond the benefits of retrieval practice? A comment on and replication attempt of Dougherty, Scheck, Nelson, and Narens (2005). Memory & Cognition."
   },
   "10.3758/s13421-018-0803-y": {
     "ref": "Matthew L. Stanley, Brenda W. Yang, Felipe De Brigard (2018) No evidence for unethical amnesia for imagined actions: A failed replication and extension. Memory & Cognition."
@@ -3856,6 +4060,9 @@
   },
   "10.4088/jcp.v69n1210": {
     "ref": "M. Mercedes P\u00e9rez-Rodr\u00edguez, Enrique Baca\u2010Garc\u00eda, Carmen D\u00edaz-Sastre, Eloy Garc\u00eda-Resa, Antonio Ceverino, Pilar Alejandra S\u00e1iz, Maria A. Oquendo, Jos\u00e9 de Le\u00f3n (2008) Low Serum Cholesterol May Be Associated With Suicide Attempt History. The Journal of Clinical Psychiatry."
+  },
+  "10.4161/cbt.25093": {
+    "ref": "Kalpesh G. Patel, Scott E. Kern (2013) \u201cSelective cell death mediated by small conditional RNAs\u201d is not selective. Cancer Biology & Therapy."
   },
   "10.4172/2471-271x.1000153": {
     "ref": "Lauren Berger, Nava Caluori, Maya Pintar, Samuel Sinemus, Lindsay Conley, Shahwar Salahuddin, Juliana Genovese (2018) College Students\u2019 Attitudes towards Traditional and Nontraditional Parenting Roles: A Replication and Extension. Journal of Mental Disorders and Treatment."
@@ -3904,6 +4111,9 @@
   },
   "10.52825/gjae.v74i.2635": {
     "ref": "Lorenz Schmidt, Martin Odening, G\u00fcnther Filler, Masud Heydarli (2025) Using Cubic Splines in Crop Insurance Models \u2013 A Replication Study. German Journal of Agricultural Economics."
+  },
+  "10.5296/iss.v3i2.8484": {
+    "ref": "Stephen C. Rice, Keegan Kraemer, Rian Mehta (2015) Which Emotion(s) Mediate the Relationship Between Mental Illness and Trust?. Issues in Social Science."
   },
   "10.5334/irsp.546": {
     "ref": "Benedek Kurdi, Ian Hussey, Christoph Stahl, Sean Hughes, Christian Unkelbach, Melissa J. Ferguson, Olivier Corneille (2022) Unaware Attitude Formation in the Surveillance Task? Revisiting the Findings of Moran et al. (2021). International Review of Social Psychology."
@@ -3973,6 +4183,9 @@
   },
   "10.7326/0003-4819-127-1-199707010-00007": {
     "ref": "Lisa Anne Bero, Alejandro R. Jadad (1997) How Consumers and Policymakers Can Use Systematic Reviews for Decision Making. Annals of Internal Medicine."
+  },
+  "10.7352/ijsp.2025.56.105": {
+    "ref": "R. van Hemert, John van der Kamp (2025) The role of performance pressure during shootouts in soccer. UvA-DARE (University of Amsterdam)."
   },
   "10.7554/eLife.42256": {
     "ref": "Takamitsu Watanabe, Geraint E. Rees, Naoki Masuda (2019) Atypical intrinsic neural timescale in autism. eLife."
