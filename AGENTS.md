@@ -77,14 +77,16 @@ If the sign-in fails, tell the person; do not retry (8 failures lock it for 15 m
 | One record or pair should go (entry-sheet records) | `exclude ID --scope pair --reason "…"` |
 | The whole replication paper should go | `exclude ID --scope paper --reason "…"` |
 | Undo an exclusion | `exclusions --history`, then `restore-exclusion EXCLUSION_ID --note "…"` |
-| Several of these at once | `batch FILE.json` (step 4 below) |
+| Several of these at once | `batch FILE.json` (step 4 below); `batch-status BATCH-ID` if its answer was lost |
 | A record added by hand should go, or come back | `withdraw MAN-ID --reason "…"` / `restore-withdrawn MAN-ID --note "…"` |
 
 How to run a change:
 
 1. Read first: `show ID`. Check the record is the one meant.
 2. Run the change **without `--apply`**. It changes nothing and prints what would
-   happen (old → new values, or the records that would leave).
+   happen (old → new values, or the records that would leave), with any field the
+   website changes besides, such as a replaced preprint DOI it keeps in
+   `alt_identifier_r`. For a new DOI it names the paper: check that it is the one meant.
 3. Show the person that output and wait for an explicit yes. Then run the same command
    with the `--apply --plan CODE` its last line prints, and report the answer. The code
    covers everything the dry run showed and everything it would send: if any of it has
@@ -94,10 +96,23 @@ How to run a change:
    change, lists any it has to leave out and why, and ends with one plan code. Show the
    person the whole output, including what is left out; on their yes run
    `batch FILE.json --apply --plan CODE`. The code covers every change as shown: if
-   anything shown has changed since, nothing is sent. If the website refuses one
-   midway, it stops and says which were made, which not, and which are unknown (sent
-   without an answer: check those with `show`); run the dry run again for the rest and
-   ask again.
+   anything shown has changed since, nothing is sent.
+   - The dry run says how the changes would be made. Tell the person before they say
+     yes. **Together, all of them or none**: the edits, type changes and exclusions, in
+     one request that takes one rebuild. **One at a time**, after those: restores and
+     withdrawals, which stop at the first refusal with those before it made. An older
+     website makes everything one at a time, and the dry run says so.
+   - If the changes made together are refused, none was made, and the answer names each
+     one that stood in the way. "It would bring … back as a record of its own" is for the
+     person to decide: leave that edit out of the batch, or make it by itself.
+   - If one made by itself is refused, the script says which were made, which not, and
+     which are unknown (sent without an answer: check those with `show`). Either way, run
+     the dry run again for the rest and ask again.
+   - If the answer is lost, the script asks the website for up to 10 minutes what became
+     of the batch. If it still does not know, ask with `batch-status BATCH-ID` and **do
+     not run the batch again** before that says made or not made.
+   - The website takes no batch while a pipeline run is queued or running (nothing is
+     changed). Run the same command again when the run is done.
 5. If `--apply` is refused because the record changed meanwhile, run `show` and the dry
    run again, and ask again. If it gets no answer, check with `show` or `exclusions`
    before running it again.

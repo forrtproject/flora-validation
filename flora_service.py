@@ -10,11 +10,12 @@ Transport-agnostic like source_records_service: cursors in, plain dicts out.
 
 WHY A CACHE
 -----------
-A build is ~0.5s in-process — fine once, wasteful on every keystroke of a search
-box and every page change. The frame is cached and reused until the underlying
-tables actually change, detected by a cheap signature query (row counts plus the
-latest updated_at) rather than a timer, so a correction saved here, a sync or a
-duplicate ruling shows up immediately instead of after an arbitrary delay.
+A build of some 3,000 records takes seconds (about 10 on a laptop, December 2026), so
+the frame is cached and reused until the underlying tables actually change, detected
+by a cheap signature query (row counts plus the latest updated_at) rather than a timer:
+a correction saved here, a sync or a duplicate ruling shows up immediately instead of
+after an arbitrary delay. Every save pays for one build; a batch of changes
+(flora_batch.py) for one between them all.
 
 The build's two big inputs — every source row, and every cached work_metadata
 row with its abstract — are cached separately, each keyed on only the signature
@@ -210,6 +211,17 @@ def _current(cur) -> "tuple[pd.DataFrame, list]":
 def dataset(cur) -> pd.DataFrame:
     """The prepared FLoRA dataset with flora_id attached. Read-only."""
     return _current(cur)[0]
+
+
+def work_titles(cur, dois) -> dict:
+    """{doi: the title a record with that DOI gets, None for one not looked up yet}, from
+    the metadata the cached build was made with."""
+    dataset(cur)
+    with _lock:
+        metadata = _cache["metadata"]
+    found = {doi: metadata.get(bibliographic_helpers.normalise_key(doi)) or {} for doi in dois}
+    return {doi: transform_sources.clean_text(work.get("title"), one_line=True) or None
+            for doi, work in found.items()}
 
 
 def source_rows(cur) -> pd.DataFrame:
@@ -504,6 +516,25 @@ def find_record(frame, flora_id: str) -> "tuple[dict, dict] | None":
     row = {key: _cell(value) for key, value in match.iloc[0].items()}
     derived = (frame.attrs.get("flora_edits") or {}).get(row.get("export_id")) or {}
     return row, derived
+
+
+def find_records(frame, flora_ids) -> dict:
+    """find_record() for many ids of one frame, reading it once: {id: (row, derived)},
+    without the ids that are not in it."""
+    if frame.empty:
+        return {}
+    positions = {}
+    for position, ids in enumerate(zip(*(frame[column] for column in ("flora_id", "export_id")
+                                         if column in frame))):
+        for found in ids:
+            positions.setdefault(found, position)
+    wanted = {flora_id: positions[flora_id] for flora_id in flora_ids if flora_id in positions}
+    edits = frame.attrs.get("flora_edits") or {}
+    records = {}
+    for flora_id, row in zip(wanted, frame.iloc[list(wanted.values())].to_dict("records")):
+        row = {key: _cell(value) for key, value in row.items()}
+        records[flora_id] = row, edits.get(row.get("export_id")) or {}
+    return records
 
 
 def _find(cur, flora_id: str) -> "tuple[dict, dict] | None":

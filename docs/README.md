@@ -1550,15 +1550,71 @@ until it is run again with `--apply --plan CODE`. The code is a hash of everythi
 dry run showed (old and new values, the records that would leave) and of the request,
 which carries the record's version or the records an exclusion takes. `--apply` works
 the change out again and sends nothing unless the code is the same; the website's own
-version and `plan_changed` checks cover the moment of the save. `batch FILE.json` takes
-up to 200 such changes, one per record (a hand-added entry counts as the FLoRA record
-it feeds): its dry run leaves out, and names, the ones that cannot be made, and prints
-one code for the rest. `--apply --plan CODE` makes them in order and stops at the first
-refusal, naming what was made, what was not, and what was sent without an answer.
-Redirects are not followed. Every change needs a note or reason of 3 to 500 characters. `--apply` is refused from 02:00 to 05:00 UTC, while the
-nightly job runs. The script signs out when done, never prints the password or the
-cookie, and imports nothing from the repository (standard library only). How an agent
-uses it: [AGENTS.md](../AGENTS.md).
+version and `plan_changed` checks cover the moment of the save. The dry run of an edit, a
+type change or an exclusion also has the website check it (`POST /api/admin/flora/batch`
+with `check`), and shows the fields a save would change besides those asked for: the
+replaced preprint DOI kept in `alt_identifier_o`/`_r`, or a value stored another way. For a
+new DOI it names the paper it stands for, whose title, authors, journal, year and reference
+the record gets, or says that the DOI has not been looked up yet. With `--json`, `shown`
+holds the same lines.
+
+`batch FILE.json` takes up to 500 such changes, one per record (a hand-added entry counts
+as the FLoRA record it feeds): its dry run leaves out, and names, the ones that cannot be
+made, prints one code for the rest, and says how they would be made:
+
+- **Together**: edits, type changes and exclusions go in one request (below), all of them
+  or none.
+- **One at a time**, after those: `restore-exclusion`, `withdraw` and `restore-withdrawn`,
+  in order. They stop at the first refusal, naming what was made, what was not, and what
+  was sent without an answer. The website has no batch for them: what a restore brings back
+  is not fixed by its preview, and the other two write source rows.
+
+A website without the batch route (404 or 405) makes all of them one at a time, and the
+dry run says so. The code covers the way as well as the changes, so a yes to one is never
+used for the other.
+
+Redirects are not followed. Every change needs a note or reason of 3 to 500 characters.
+`--apply` is refused from 02:00 to 05:00 UTC, while the nightly job runs. The script signs
+out when done, never prints the password or the cookie, and imports nothing from the
+repository (standard library only). How an agent uses it: [AGENTS.md](../AGENTS.md).
+
+### Changes made together (`flora_batch.py`)
+
+Every save rebuilds FLoRA once, to write through what follows from it and to check an
+exclusion: seconds each, so hundreds of them one by one can take an hour. `flora_batch.py`
+makes up to 500 edits, type changes and exclusions in one transaction with one rebuild.
+What a change is, what refuses it and what it logs are the single save's own functions
+(`flora_edits.prepare_save`, `prepare_type_change`, `flora_exclusions.prepare`), and the
+tables end up as they would one by one.
+
+- **No change is made that the check did not show.** Each edit is sent back with what the
+  check answered (`expected_changes`: every field it corrects, before and after), each
+  exclusion with its preview's records and identifiers. Each is worked out again under the
+  locks and refused if it differs. After the rebuild, exactly the named records must have
+  left FLoRA, no row of another source may have, and no row merged into a record may have
+  come back as a record of its own (`unexpected_effect`, naming the edit). That happens when
+  a publication link had made two rows one record and the edit changes its identifiers; a
+  single save allows it. What merely follows from a correction is not listed field by field:
+  the metadata of a new DOI (`works` names the paper), a reproduction's outcome from its two
+  parts.
+- **All refusals at once.** A 409 `batch_refused` lists every change that cannot be made.
+  Two changes that meet in one batch are refused: two on one record, an edit of a record an
+  exclusion takes or takes rows from, two exclusions that reach one record, an edit onto
+  identifiers the batch excludes. Two edits that make their records look alike are made,
+  with a warning on both.
+- **When it is not taken** (409, nothing changed): from 02:00 to 05:00 UTC (`nightly`),
+  while a pipeline run is queued or running (`pipeline_running`, asked again before the
+  commit), or while another batch runs (`batch_running`; `already_running` for the same
+  request delivered twice, whose status says what becomes of it). Single saves have none of these
+  limits. A lock not had within 60 seconds is a 503 `busy`.
+- **Others meanwhile.** It holds the exclusions lock and the locks of the records it edits
+  from before the rebuild until its end: a save of one of those records waits, then gets
+  the usual version conflict; excludes and restores wait; every other save goes on.
+- **Records.** Each edit is in its record's change log and each exclusion in
+  `flora_exclusion_log` and the audit trail (`flora.excluded`), as a single one is. The
+  batch adds one audit event, `flora.batch_applied`, with its id, its counts and the range
+  of its change ids. `GET /api/admin/flora/batch/{batch_id}` reads that event, so it can say
+  whether a batch whose answer was lost was made.
 
 ## Source Records pipeline
 
@@ -1908,6 +1964,8 @@ All answer 503 while the feature is switched off or not set up.
 | POST | `/api/admin/flora/exclusions/{exclusion_id}/restore` | `{note}`: delete that exclusion's rows; the record is back in the tab at once and public at the next pipeline run. 409 for a sheet or notebook row |
 | GET | `/api/admin/flora/{flora_id}/exclude-preview` | `?scope=pair\|paper`: the exclusion rows, the records that would leave, or a `refusal` (reads only) |
 | POST | `/api/admin/flora/{flora_id}/exclude` | `{scope, reason, expected_removals, expected_matches}`: exclude a record fed by entry-sheet rows (201). 409 `other_sources`, `not_removed`, `already_excluded`, `stale_exclusion`, `plan_changed`; 422 for a missing identifier or reason |
+| POST | `/api/admin/flora/batch` | `{batch_id, check, changes}`: up to 500 edits, type changes and exclusions, all made or none, with one rebuild. `check: true` writes nothing and answers what each would change and which are refused. 409 `batch_refused` (with `refused`: every one that cannot be made), `nightly`, `pipeline_running`, `batch_running`, `already_running`, `already_applied`, `unexpected_effect`; 503 `busy`, `not_recorded` |
+| GET | `/api/admin/flora/batch/{batch_id}` | Whether that batch was made: `applied` (when, by whom, counts), `running` or `not_applied` |
 | GET | `/api/admin/flora/{flora_id}` | FLoRA record with its editable fields, corrections and history |
 | PATCH | `/api/admin/flora/{flora_id}` | Version-checked change `{fields, revert, version, notes}` (a note per field), written through to `flora_data` |
 | POST | `/api/admin/flora/{flora_id}/restore` | Restore the state after a logged change (`change_id` 0: the original) |

@@ -41,6 +41,7 @@ Transport-agnostic like the other services: cursors in, plain dicts out.
 """
 import json
 import re
+from typing import NamedTuple
 
 import pandas as pd
 from psycopg2.extras import Json
@@ -449,7 +450,9 @@ def apply(cur, frame, corrections: "dict | None" = None):
             _set(out, idx, "author_overlap_pct", pct)
         out.at[idx, "edited_fields"] = " ".join(sorted(applied))
         derived[export_id] = applied
-    out.attrs["flora_edits"] = derived
+    # Shared by the frames made from this one, like the build's own (SharedAttr): with
+    # some hundred corrections, copying it took longer than most of what the tab does.
+    out.attrs["flora_edits"] = transform_sources.SharedAttr(derived)
     return out
 
 
@@ -551,14 +554,48 @@ def editing_info(cur, record: dict, derived: dict) -> dict:
             "type_change": _type_change(record, derived, in_force)}
 
 
-def _guard(cur, record: dict, expected_version) -> tuple:
+class Loaded(NamedTuple):
+    """What a change is checked against, read once for every change of a batch
+    (flora_batch.py), which holds the records' locks itself: their logs as
+    {export_id: (newest change id, corrections in force)}, and the exclusion list."""
+    logs: dict
+    exclusions: list
+
+
+def load_logs(cur, export_ids, lock: bool = False) -> dict:
+    """Loaded.logs for these records. `lock` takes each one's lock first, as _guard
+    does, in order of their ids; they are held until the transaction ends."""
+    export_ids = sorted(set(export_ids))
+    if not export_ids:
+        return {}
+    if lock:
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext('flora_record_changes'), hashtext(id)) "
+                    "FROM unnest(%s::text[]) AS id", (export_ids,))
+    cur.execute(
+        """
+        SELECT DISTINCT ON (export_id) export_id, change_id, corrections
+        FROM flora_record_changes WHERE export_id = ANY(%s)
+        ORDER BY export_id, change_id DESC
+        """,
+        (export_ids,))
+    newest = {row["export_id"]: (int(row["change_id"]), dict(row["corrections"] or {}))
+              for row in cur.fetchall()}
+    return {export_id: newest.get(export_id, (0, {})) for export_id in export_ids}
+
+
+def _guard(cur, record: dict, expected_version, loaded: "Loaded | None" = None) -> tuple:
     """Lock the record's log, check the caller saw its newest change, and return
-    (export_id, corrections in force)."""
+    (export_id, corrections in force). With `loaded`, from what a batch has read."""
     if expected_version is None:
         raise ValueError("version is required")
     export_id = record.get("export_id")
     if not export_id:
         raise ValueError("This row has no FLoRA id yet. Run the pipeline, then correct it.")
+    if loaded is not None:
+        current_version, in_force = loaded.logs[export_id]
+        if int(expected_version) != current_version:
+            raise VersionConflict(current_version)
+        return export_id, dict(in_force)
     # Serialises saves to one record without touching the registry's rows, which
     # a running pipeline holds while it refreshes them.
     cur.execute("SELECT pg_advisory_xact_lock(hashtext('flora_record_changes'), hashtext(%s))",
@@ -573,10 +610,11 @@ def _guard(cur, record: dict, expected_version) -> tuple:
     return export_id, dict(cur.fetchone()["corrections"] or {})
 
 
-def _append(cur, export_id, record, derived, in_force, corrections, action, admin,
+def _change(export_id, record, derived, in_force, corrections, action, admin,
             note=None, restored_from=None, notes=None) -> dict:
-    """Append one change: every field whose value moves, as [before, after], with
-    the note given on each of those fields (`notes`) or on the whole (`note`)."""
+    """One row of the log, not written yet: every field whose value moves, as [before,
+    after], with the note given on each of those fields (`notes`) or on the whole
+    (`note`). No `changes`: nothing moves, and there is nothing to write."""
     def derived_value(field):
         return derived[field] if field in derived else _text(record.get(field))
 
@@ -593,8 +631,6 @@ def _append(cur, export_id, record, derived, in_force, corrections, action, admi
         if retained != existing:
             corrections[alt] = retained
 
-    if corrections == in_force:
-        return {"change_id": None, "changes": {}, "corrections": in_force}
     changes = {}
     for field in sorted(set(in_force) | set(corrections)):
         before = in_force[field] if field in in_force else derived_value(field)
@@ -610,19 +646,55 @@ def _append(cur, export_id, record, derived, in_force, corrections, action, admi
     notes = {field: text for field, text in ((field, _text(text))
                                               for field, text in (notes or {}).items())
              if field in changes and text}
+    return {"export_id": export_id, "admin": admin, "action": action, "note": _text(note),
+            "changes": changes, "corrections": corrections, "restored_from": restored_from,
+            "notes": notes,
+            # What the change does to the corrections: set or changed, or dropped.
+            "changed_fields": sorted(f for f in changes if f in corrections),
+            "reverted_fields": sorted(f for f in changes if f in in_force and f not in corrections)}
+
+
+def _append(cur, change: dict) -> dict:
+    """Append one change to the log, unless nothing moves, and say what it did."""
+    change_id = None
+    if change["changes"]:
+        cur.execute(
+            """
+            INSERT INTO flora_record_changes
+                (export_id, admin_id, admin_handle, action, note, changes, corrections,
+                 restored_from, notes)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING change_id
+            """,
+            (change["export_id"], change["admin"].get("id"), change["admin"]["handle"],
+             change["action"], change["note"], Json(change["changes"]),
+             Json(change["corrections"]), change["restored_from"], Json(change["notes"])),
+        )
+        change_id = cur.fetchone()["change_id"]
+    return {"export_id": change["export_id"], "change_id": change_id,
+            "changed_fields": change["changed_fields"],
+            "reverted_fields": change["reverted_fields"],
+            "version": change_id or version(cur, change["export_id"])}
+
+
+def append_all(cur, changes: list, admin: dict) -> dict:
+    """Append a batch's changes, worked out by prepare_save() and prepare_type_change(),
+    one per record, in one statement. {export_id: change id}."""
+    if not changes:
+        return {}
     cur.execute(
         """
         INSERT INTO flora_record_changes
-            (export_id, admin_id, admin_handle, action, note, changes, corrections,
-             restored_from, notes)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-        RETURNING change_id
+            (export_id, admin_id, admin_handle, action, note, changes, corrections, notes)
+        SELECT export_id, %s::int, %s, action, note, changes, corrections, notes
+        FROM jsonb_to_recordset(%s) AS change(export_id text, action text, note text,
+            changes jsonb, corrections jsonb, notes jsonb)
+        RETURNING export_id, change_id
         """,
-        (export_id, admin.get("id"), admin["handle"], action, _text(note),
-         Json(changes), Json(corrections), restored_from, Json(notes)),
-    )
-    return {"change_id": cur.fetchone()["change_id"], "changes": changes,
-            "corrections": corrections}
+        (admin.get("id"), admin["handle"],
+         Json([{key: change[key] for key in ("export_id", "action", "note", "changes",
+                                             "corrections", "notes")} for change in changes])))
+    return {row["export_id"]: int(row["change_id"]) for row in cur.fetchall()}
 
 
 def _checked_notes(notes) -> dict:
@@ -651,6 +723,15 @@ def save(cur, record: dict, derived: dict, fields: dict, revert, expected_versio
 
     Raises VersionConflict if another change landed since the caller loaded it.
     """
+    return _append(cur, prepare_save(cur, record, derived, fields, revert, expected_version,
+                                     admin, notes))
+
+
+def prepare_save(cur, record: dict, derived: dict, fields: dict, revert, expected_version,
+                 admin: dict, notes: "dict | None" = None,
+                 loaded: "Loaded | None" = None) -> dict:
+    """The change save() records, checked but not written (_change). With `loaded`, a
+    batch's own reading, nothing is locked or read."""
     record_type = record.get("type")
     fields, revert = dict(fields or {}), list(dict.fromkeys(revert or []))
     allowed = set(editable_fields(record_type))
@@ -660,7 +741,7 @@ def save(cur, record: dict, derived: dict, fields: dict, revert, expected_versio
     if set(fields) & set(revert):
         raise ValueError("A field cannot be changed and reverted in the same save")
     notes = _checked_notes(notes)
-    export_id, in_force = _guard(cur, record, expected_version)
+    export_id, in_force = _guard(cur, record, expected_version, loaded)
 
     corrections = dict(in_force)
     for field in revert:
@@ -685,10 +766,8 @@ def save(cur, record: dict, derived: dict, fields: dict, revert, expected_versio
         if needed:
             raise ValueError(f"This record's type was changed, so it needs {', '.join(needed)}. "
                              "Change the type back, or restore an earlier version, to undo it.")
-    _refuse_excluded(cur, record, derived, in_force, corrections)
-    result = _append(cur, export_id, record, derived, in_force, corrections, "edit",
-                     admin, notes=notes)
-    return _summary(cur, export_id, result, in_force)
+    _refuse_excluded(cur, record, derived, in_force, corrections, loaded)
+    return _change(export_id, record, derived, in_force, corrections, "edit", admin, notes=notes)
 
 
 def restore(cur, record: dict, derived: dict, change_id: int, expected_version,
@@ -713,9 +792,8 @@ def restore(cur, record: dict, derived: dict, change_id: int, expected_version,
     else:
         target = {}
     _refuse_excluded(cur, record, derived, in_force, target)
-    result = _append(cur, export_id, record, derived, in_force, target, "restore", admin,
-                     note, restored_from=int(change_id) or None)
-    return _summary(cur, export_id, result, in_force)
+    return _append(cur, _change(export_id, record, derived, in_force, target, "restore", admin,
+                                note, restored_from=int(change_id) or None))
 
 
 def outcome_options(record: dict) -> list:
@@ -773,9 +851,8 @@ def confirm_outcome(cur, record: dict, derived: dict, expected_version, admin: d
             corrections[field] = values[field]
         else:
             corrections.setdefault(field, _text(record.get(field)))
-    result = _append(cur, export_id, record, derived, in_force, corrections, "confirm",
-                     admin, note=note)
-    return _summary(cur, export_id, result, in_force)
+    return _append(cur, _change(export_id, record, derived, in_force, corrections, "confirm",
+                                admin, note=note))
 
 
 def change_type(cur, record: dict, derived: dict, new_type: str, fields: dict,
@@ -796,12 +873,21 @@ def change_type(cur, record: dict, derived: dict, new_type: str, fields: dict,
     row's `changes` say what it is.
     Raises VersionConflict if another change landed since the caller loaded it.
     """
+    return _append(cur, prepare_type_change(cur, record, derived, new_type, fields,
+                                            expected_version, admin, notes))
+
+
+def prepare_type_change(cur, record: dict, derived: dict, new_type: str, fields: dict,
+                        expected_version, admin: dict, notes: "dict | None" = None,
+                        loaded: "Loaded | None" = None) -> dict:
+    """The change change_type() records, checked but not written; `loaded` as in
+    prepare_save()."""
     if new_type not in FIELD_GROUPS:
         raise ValueError("type must be replication or reproduction")
     notes = _checked_notes(notes)
     # The version first: a page loaded before someone else changed the type has to
     # reload rather than be told the record already is what it asked for.
-    export_id, in_force = _guard(cur, record, expected_version)
+    export_id, in_force = _guard(cur, record, expected_version, loaded)
     if new_type == record.get("type"):
         raise ValueError(f"This record is already a {new_type}")
     allowed = set(editable_fields(new_type))
@@ -816,29 +902,18 @@ def change_type(cur, record: dict, derived: dict, new_type: str, fields: dict,
                    **cleaned}
     if new_type != derived.get("type", record.get("type")):
         corrections["type"] = new_type
-    _refuse_excluded(cur, record, derived, in_force, corrections)
+    _refuse_excluded(cur, record, derived, in_force, corrections, loaded)
     # A dropped correction's field now shows what the new type makes of it, which is
-    # not the derived value _append would log: a replication has no axes, and a
+    # not the derived value _change would log: a replication has no axes, and a
     # reproduction's outcome comes from them.
     follows = (_from_axes({**corrections, "type": new_type})
                if new_type == "reproduction" else {})
     shown = {field: follows.get(field) for field in set(in_force) - set(corrections) - {"type"}}
-    result = _append(cur, export_id, record, {**derived, **shown}, in_force, corrections,
-                     "edit", admin, notes=notes)
-    return _summary(cur, export_id, result, in_force)
+    return _change(export_id, record, {**derived, **shown}, in_force, corrections, "edit",
+                   admin, notes=notes)
 
 
-def _summary(cur, export_id, result, in_force) -> dict:
-    """What the change did to the corrections: set or changed, or dropped."""
-    corrections = result["corrections"]
-    return {"export_id": export_id, "change_id": result["change_id"],
-            "changed_fields": sorted(f for f in result["changes"] if f in corrections),
-            "reverted_fields": sorted(f for f in result["changes"]
-                                      if f in in_force and f not in corrections),
-            "version": result["change_id"] or version(cur, export_id)}
-
-
-def _refuse_excluded(cur, record, derived, in_force, corrections):
+def _refuse_excluded(cur, record, derived, in_force, corrections, loaded=None):
     """Refuse a change that puts a record on an excluded identifier.
 
     The build would leave the record out, so the change would make it disappear;
@@ -856,31 +931,42 @@ def _refuse_excluded(cur, record, derived, in_force, corrections):
             return corrections[field]
         return derived[field] if field in derived else _text(record.get(field))
 
-    cur.execute("SELECT doi_o, doi_r, url_r, reason FROM transform_exclusions")
+    if loaded is None:
+        cur.execute("SELECT doi_o, doi_r, url_r, reason FROM transform_exclusions")
+        exclusions = [dict(row) for row in cur.fetchall()]
+    else:
+        exclusions = loaded.exclusions
     match = transform_sources.matching_exclusion(
-        [dict(row) for row in cur.fetchall()], value("doi_o"), value("doi_r"), value("url_r"))
+        exclusions, value("doi_o"), value("doi_r"), value("url_r"))
     if match is not None:
         raise ValueError("These identifiers are on the exclusion list, so the record would "
                          "leave FLoRA" + (f" ({match['reason']})" if match.get("reason") else "")
                          + ". Remove the exclusion first if the record belongs in FLoRA.")
 
 
-def duplicate_warnings(frame, record: dict) -> list:
+def identity_keys(frame) -> tuple:
+    """What duplicate_warnings() compares: each row's record_keys and dedup_keys."""
+    return transform_sources.record_keys(frame), transform_sources.dedup_keys(frame)
+
+
+def duplicate_warnings(frame, record: dict, keys: "tuple | None" = None) -> list:
     """Records the duplicate steps would take for this one. They never see corrected
     identifiers — so a correction can never make a record disappear — and this says
     when one makes two records look like the same study to them: the same identifiers,
     or the same DOIs where only one of the two has a replication link, which step 5b
-    combines (transform_sources.record_keys, as the build's own warning)."""
+    combines (transform_sources.record_keys, as the build's own warning).
+
+    `keys` is identity_keys(frame), for a batch that asks about many records of one
+    frame: working them out is nearly all of the time this takes."""
     if frame.empty or not record.get("export_id"):
         return []
     mine = frame["export_id"] == record["export_id"]
     if not mine.any():
         return []
-    groups = transform_sources.record_keys(frame)
+    groups, keys = keys or identity_keys(frame)
     group = groups[mine].iloc[0]
     if pd.isna(group):
         return []                                   # no identifiers to compare
-    keys = transform_sources.dedup_keys(frame)
     key = keys[mine].iloc[0]
     others = (groups == group) & ~mine
     return [f"{row.get('flora_id') or row.get('source_display_id')} "
@@ -912,12 +998,20 @@ def changed_since(cur, watermark: int) -> set:
 
 # ── writing a change through to the FLoRA table ──────────────────────────────
 
-def _published(row: dict) -> dict:
-    """One FLoRA tab row as flora_data stores it: the output contract, serialised
-    and read back exactly as a pipeline snapshot is, so a value written here
-    equals the one the next run would write."""
-    _, records, _ = flora_store._snapshot(transform_sources.to_output_shape(pd.DataFrame([row])))
-    return records[0]
+def _published(rows: list) -> dict:
+    """FLoRA tab rows as flora_data stores them, by id: the output contract, serialised
+    and read back exactly as a pipeline snapshot is, so a value written here equals the
+    one the next run would write."""
+    # As objects: beside a blank, a whole number would become 5.0.
+    frame = pd.DataFrame(rows, dtype=object)
+    _, records, _ = flora_store._snapshot(transform_sources.to_output_shape(frame))
+    return {record["id"]: record for record in records}
+
+
+def _altered(old: dict, new: dict) -> dict:
+    """The flora_data values that differ between two _published rows of a record."""
+    return {column: value for column, value in new.items()
+            if column not in ("id", "id_md5") and value != old.get(column)}
 
 
 def publish(cur, before: dict, after: dict) -> bool:
@@ -936,9 +1030,8 @@ def publish(cur, before: dict, after: dict) -> bool:
     """
     if transform_sources.drop_untitled(pd.DataFrame([after])).empty:
         return False
-    old, new = _published(before), _published(after)
-    changed = {column: value for column, value in new.items()
-               if column not in ("id", "id_md5") and value != old.get(column)}
+    [old], [new] = _published([before]).values(), _published([after]).values()
+    changed = _altered(old, new)
     if not changed:
         return False
     data = [column for column in flora_store.DATA_COLUMNS if column in changed]
@@ -959,3 +1052,40 @@ def publish(cur, before: dict, after: dict) -> bool:
         return False
     cur.execute("UPDATE flora_data_metadata SET updated_at = NOW() WHERE singleton")
     return True
+
+
+def publish_many(cur, pairs: list) -> set:
+    """publish() for every (before, after) of a batch, in one statement that moves the
+    table's revision once. Returns the export_ids whose rows it rewrote."""
+    kept = transform_sources.drop_untitled(pd.DataFrame([after for _, after in pairs])).index
+    titled = [pairs[position] for position in kept]
+    if not titled:
+        return set()
+    old, new = (_published([pair[side] for pair in titled]) for side in (0, 1))
+    altered = {identifier: _altered(old[identifier], row) for identifier, row in new.items()}
+    altered = {identifier: changed for identifier, changed in altered.items() if changed}
+    if not altered:
+        return set()
+    # Column names come from the checked-in schema contract, never from input.
+    assignments = "".join(
+        f"{column} = CASE WHEN altered.data ? '{column}' THEN altered.data->>'{column}' "
+        f"ELSE flora_data.{column} END, "
+        for column in flora_store.DATA_COLUMNS
+        if any(column in changed for changed in altered.values()))
+    cur.execute(
+        f"""
+        UPDATE flora_data
+           SET {assignments}extra_fields = flora_data.extra_fields || altered.extras,
+               record_version = flora_data.record_version + 1, updated_at = NOW()
+          FROM jsonb_to_recordset(%s) AS altered(id text, data jsonb, extras jsonb)
+         WHERE flora_data.id = altered.id AND flora_data.retired_at IS NULL
+        RETURNING flora_data.id
+        """,
+        (Json([{"id": identifier,
+                "data": {c: v for c, v in changed.items() if c in flora_store.DATA_COLUMNS},
+                "extras": {c: v for c, v in changed.items() if c not in flora_store.DATA_COLUMNS}}
+               for identifier, changed in altered.items()]),))
+    published = {row["id"] for row in cur.fetchall()}
+    if published:
+        cur.execute("UPDATE flora_data_metadata SET updated_at = NOW() WHERE singleton")
+    return published

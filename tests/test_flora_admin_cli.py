@@ -18,6 +18,7 @@ from scripts import flora_admin
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "s3cret-pass-word"
 EXCLUSION_ID = "6d1c2d4e-0000-4000-8000-000000000001"
+BATCH = "/api/admin/flora/batch"
 
 RECORD = {
     "flora_id": "REPL-000482", "export_id": "FLORA-000430", "type": "replication",
@@ -96,7 +97,8 @@ class Site:
                     return self._reply(401, {"detail": "Invalid handle or password"})
                 if self.headers.get("Cookie") != "flora_session=tok":
                     return self._reply(401, {"detail": "Unauthorized"})
-                status, answer, *delay = site.answers.get((method, path), (404, {"detail": "Not Found"}))
+                answered = site.answers.get((method, path), (404, {"detail": "Not Found"}))
+                status, answer, *delay = answered(body) if callable(answered) else answered
                 if delay:
                     time.sleep(delay[0])        # longer than the client waits
                 try:
@@ -116,8 +118,10 @@ class Site:
         return Handler
 
     def writes(self):
+        """What it was asked to change. A batch's check changes nothing."""
         return [(r["method"], r["path"]) for r in self.requests
-                if r["method"] != "GET" and r["path"] not in ("/api/admin/login", "/api/logout")]
+                if r["method"] != "GET" and r["path"] not in ("/api/admin/login", "/api/logout")
+                and not (r["path"] == BATCH and r["body"]["check"])]
 
 
 @pytest.fixture
@@ -505,7 +509,7 @@ def test_one_yes_makes_the_whole_batch_as_shown(site, env, batch, capsys):
     assert site.writes() == [("PATCH", "/api/admin/flora/REPL-000482"),
                              ("POST", "/api/admin/flora/manual/MAN-000007/withdraw")]
     patch, withdraw = [r["body"] for r in site.requests
-                       if r["method"] != "GET" and r["path"] not in ("/api/admin/login", "/api/logout")]
+                       if r["method"] != "GET" and r["path"] not in ("/api/admin/login", "/api/logout", BATCH)]
     assert patch["version"] == 3 and withdraw == {"version": 2, "reason": "not a replication"}
 
 
@@ -550,7 +554,7 @@ def test_a_batch_waits_for_the_nightly_job_too(site, env, batch, capsys, monkeyp
     ([{"action": "exclude", "id": "REPL-1", "scope": "all", "reason": "why not"}], "is pair or paper"),
     ([{"action": "edit", "id": "REPL-1", "note": "nothing to do"}], "Say what to change"),
     ([], "holds no changes"),
-    ([{"action": "withdraw", "id": "MAN-1", "reason": "x y z"}] * 201, "batches of at most 200"),
+    ([{"action": "withdraw", "id": "MAN-1", "reason": "x y z"}] * 501, "batches of at most 500"),
     ([{"action": "edit", "id": "REPL-1", "set": {"outcome": True}, "note": "why not"}], "must be text"),
     ([{"action": "edit", "id": "REPL-1", "set": {"outcome": ["a"]}, "note": "why not"}], "must be text"),
     ([{"action": "edit", "id": "REPL-1", "set": {"year_r": 2023.5}, "note": "why not"}], "must be text"),
@@ -611,6 +615,366 @@ def test_an_answer_of_an_odd_shape_leaves_that_change_out(site, env, tmp_path, c
     assert "1 change(s) would be made" in out and "Traceback" not in out
 
 
+# ── a website that checks changes and makes them together ────────────────────
+
+class Batches:
+    """The stand-in's batch route: what its check says each change does or why it refuses
+    it, by the change's number in the request, and how it answers a batch that is sent."""
+
+    def __init__(self, site):
+        self.site, self.changes, self.refused, self.works = site, {}, {}, {}
+        self.reply = None                           # (status, answer, seconds) instead of made
+        self.states = []                            # what the status route says, in turn
+        site.answers[("POST", BATCH)] = self.post
+
+    def post(self, body):
+        if body["check"]:
+            return 200, {
+                "refused": [{"number": n, **why} for n, why in self.refused.items()],
+                "changes": [{"number": c["number"], "changes": self.changes.get(c["number"], self.does(c)),
+                             "works": self.works.get(c["number"], {})}
+                            for c in body["changes"] if c["number"] not in self.refused]}
+        self.site.answers[("GET", f"{BATCH}/{body['batch_id']}")] = self.status
+        return self.reply or (200, {"batch_id": body["batch_id"], "made": [
+            {"number": c["number"], "head": f"Excluded {c['id']}."} if c["action"] == "exclude"
+            else {"number": c["number"], "change_id": 100 + c["number"], "published": True, "warnings": []}
+            for c in body["changes"]]})
+
+    def does(self, change):
+        if change["action"] == "exclude":
+            return {}
+        return {field: ["as it was", value] for field, value in change["fields"].items()}
+
+    def status(self, body):
+        state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+        return state if isinstance(state, tuple) else (200, {"status": state})
+
+    def sent(self, check=False):
+        return [r["body"] for r in self.site.requests if r["path"] == BATCH and r["body"]["check"] == check]
+
+
+@pytest.fixture
+def batches(site, monkeypatch):
+    monkeypatch.setattr(flora_admin, "POLL_EVERY", 0.01)
+    return Batches(site)
+
+
+EDIT = ["edit", "REPL-000482", "--set", "doi_o=10.9999/the-article", "--set", "outcome=failed",
+        "--note", "p. 4 of the report"]
+
+
+def test_a_dry_run_shows_what_the_website_would_change_besides(site, env, batches, capsys):
+    """The replaced preprint DOI it keeps, a value it stores another way, and one that is
+    already so. --apply still uses the edit's own route."""
+    batches.changes = {1: {"doi_o": ["10.31235/osf.io/3ye4b", "10.9999/the-Article"],
+                           "alt_identifier_o": [None, "10.31235/osf.io/3ye4b"]}}
+    assert run(env, *EDIT) == 0
+    out = capsys.readouterr().out
+    assert "  alt_identifier_o: (empty)  ->  10.31235/osf.io/3ye4b  (the website changes this too)\n" in out
+    assert "  doi_o is saved as: 10.9999/the-Article\n" in out
+    assert "  outcome: already so, nothing to change\n  note: p. 4" in out
+    [check] = batches.sent(check=True)
+    assert check["changes"] == [{
+        "number": 1, "action": "edit", "id": "REPL-000482",
+        "fields": {"doi_o": "10.9999/the-article", "outcome": "failed"}, "revert": [], "version": 3,
+        "notes": {"doi_o": "p. 4 of the report", "outcome": "p. 4 of the report"}}]
+    assert site.writes() == []
+
+    site.answers[("PATCH", "/api/admin/flora/REPL-000482")] = (200, {"change_id": 4})
+    assert run(env, *EDIT, "--apply", "--plan", plan_of(out)) == 0
+    assert site.writes() == [("PATCH", "/api/admin/flora/REPL-000482")] and batches.sent() == []
+
+
+def test_a_reverted_field_that_would_not_get_the_builds_value_says_what_it_gets(site, env, batches, capsys):
+    """The replaced preprint DOI goes into the field the person asked to empty."""
+    batches.changes = {1: {"doi_o": ["10.31235/osf.io/3ye4b", "10.9999/the-article"], "year_r": ["2023", "2021"]}}
+    command = ["edit", "REPL-000482", "--set", "doi_o=10.9999/the-article", "--revert", "year_r", "--note", "p. 4"]
+    assert run(env, *command) == 0
+    out = capsys.readouterr().out
+    assert "  year_r: 2023  ->  2022  (back to what the build gives)\n" in out
+    assert "  year_r is saved as: 2021\n" in out
+    batches.changes[1]["year_r"] = ["2023", "2022"]
+    assert run(env, *command) == 0
+    assert "is saved as" not in capsys.readouterr().out
+
+
+def test_a_new_doi_names_its_paper_and_what_is_merged_into_the_record(site, env, batches, capsys):
+    site.answers[("GET", "/api/admin/flora/REPL-000482")] = (200, {
+        **RECORD, "merged_sources": [{"display_id": "REPL-000007"}]})
+    batches.works = {1: {"doi_o": "Do good deeds make bad people?"}}
+    code = dry_plan(env, capsys, *EDIT)
+    run(env, *EDIT)
+    out = capsys.readouterr().out
+    assert "  the original's title, authors, journal, year and reference follow the new doi_o: Do good deeds" in out
+    assert "  1 other source row(s) are merged into this record; one that no longer belongs" in out
+    assert "\n  note: p. 4" in out
+    batches.works = {1: {"doi_o": None}}            # the cache lost it, or the DOI is wrong
+    assert run(env, *EDIT, "--apply", "--plan", code) == 1
+    assert "not what its dry run showed" in capsys.readouterr().out and site.writes() == []
+    assert run(env, *EDIT) == 0
+    assert "follow the new doi_o: not looked up yet" in capsys.readouterr().out
+    # An edit of another field moves neither.
+    assert run(env, "edit", "REPL-000482", "--set", "outcome=mixed", "--note", "p. 4") == 0
+    assert "merged" not in capsys.readouterr().out
+
+
+def test_a_type_change_does_not_call_a_field_left_out_empty(site, env, batches, capsys):
+    change = RECORD["editing"]["type_change"]
+    site.answers[("GET", "/api/admin/flora/REPL-000482")] = (200, {**RECORD, "editing": {
+        **RECORD["editing"], "type_change": {**change, "fields": [
+            *change["fields"], {"field": "outcome_quote", "required": False, "choices": None}]}}})
+    batches.changes = {1: {"type": ["replication", "reproduction"], "outcome_computation": [None, "failed"]}}
+    assert run(env, "change-type", "REPL-000482", "--to", "reproduction", "--set",
+               "outcome_computation=failed", "--note", "p. 4") == 0
+    out = capsys.readouterr().out
+    assert "  outcome_computation (required): failed" in out and "changes this too" not in out
+    assert "  outcome_quote: (not given: what the source has for it stays, if anything)" in out
+
+
+def test_what_the_website_would_change_besides_is_part_of_the_plan_code(site, env, batches, capsys):
+    batches.changes = {1: {"doi_o": ["10.31235/osf.io/3ye4b", "10.9999/the-article"]}}
+    code = dry_plan(env, capsys, *EDIT)
+    batches.changes[1]["alt_identifier_o"] = [None, "10.31235/osf.io/3ye4b"]
+    assert run(env, *EDIT, "--apply", "--plan", code) == 1
+    assert "not what its dry run showed" in capsys.readouterr().out and site.writes() == []
+
+
+@pytest.mark.parametrize("command", [EDIT, EXCLUDE])
+def test_a_change_the_check_refuses_has_no_plan_code(site, env, batches, capsys, command):
+    batches.refused = {1: {"code": "invalid", "message": "doi_o must be a DOI."}}
+    assert run(env, *command) == 1
+    out = capsys.readouterr().out
+    assert "Not possible here: doi_o must be a DOI." in out and "--plan" not in out
+
+
+def test_an_older_website_cannot_check_and_the_dry_run_says_so(site, env, capsys):
+    """404 or 405 for a route it does not have."""
+    for status in (404, 405):
+        site.answers[("POST", BATCH)] = (status, {"detail": "Method Not Allowed"})
+        assert run(env, *EDIT) == 0
+        assert "This website cannot check a change before it is saved" in capsys.readouterr().out
+    assert run(env, *EXCLUDE) == 0                  # its preview says it all
+    assert "cannot check" not in capsys.readouterr().out
+
+
+def test_a_check_without_an_answer_is_not_called_a_change_that_may_be_made(site, env, batches, capsys,
+                                                                          monkeypatch):
+    monkeypatch.setattr(flora_admin, "TIMEOUT", 0.5)
+    site.answers[("POST", BATCH)] = (200, {}, 2)
+    assert run(env, *EDIT) == 1
+    out = capsys.readouterr().out
+    assert "Try again in a minute" in out and "may or may not" not in out
+
+
+@pytest.fixture
+def mixed(site, batches, tmp_path):
+    """Two changes the website makes together, with one it does not between them."""
+    site.answers[("GET", "/api/admin/flora/manual/MAN-000007")] = (200, MANUAL)
+    site.answers[("POST", "/api/admin/flora/manual/MAN-000007/withdraw")] = (200, {"head": "Withdrew MAN-000007."})
+    other = {**RECORD, "flora_id": "REPL-000816", "export_id": "FLORA-000816"}
+    site.answers[("GET", "/api/admin/flora/REPL-000816")] = (200, other)
+    return batch_file(tmp_path, [
+        {"action": "edit", "id": "REPL-000816", "set": {"outcome": "mixed"}, "note": "p. 4"},
+        {"action": "withdraw", "id": "MAN-000007", "reason": "not a replication"},
+        {"action": "exclude", "id": "REPL-000482", "reason": "its own preprint"}])
+
+
+TOGETHER_THEN_ONE = ("Together, all of them or none: 1, 3.\n"
+                     "Then ONE AT A TIME, stopping at the first refusal, with those before it made: 2.\n")
+
+
+def test_a_mixed_batch_is_one_request_and_then_the_rest(site, env, batches, mixed, capsys):
+    assert run(env, "batch", mixed) == 0
+    out = capsys.readouterr().out
+    assert TOGETHER_THEN_ONE in out and "3 change(s) would be made. Nothing was changed." in out
+    assert site.writes() == [] and len(batches.sent(check=True)) == 1
+
+    assert run(env, "batch", mixed, "--apply", "--plan", plan_of(out)) == 0
+    out = capsys.readouterr().out
+    assert TOGETHER_THEN_ONE in out
+    assert "1. Saved as change #101 under your handle. The public data shows it now." in out
+    assert "3. Excluded REPL-000482. Saved under your handle" in out
+    assert "2. Withdrew MAN-000007." in out and "All 3 change(s) made under your handle." in out
+    assert site.writes() == [("POST", BATCH), ("POST", "/api/admin/flora/manual/MAN-000007/withdraw")]
+    [sent] = batches.sent()
+    assert f"as batch {sent['batch_id']}" in out
+    edit, exclude = sent["changes"]
+    assert edit == {"number": 1, "action": "edit", "id": "REPL-000816", "fields": {"outcome": "mixed"},
+                    "revert": [], "version": 3, "notes": {"outcome": "p. 4"},
+                    "expected_changes": {"outcome": ["as it was", "mixed"]}}
+    assert exclude == {"number": 3, "action": "exclude", "id": "REPL-000482", "scope": "pair",
+                       "reason": "its own preprint", "expected_removals": ["REPL-000482"],
+                       "expected_matches": PREVIEW["matches_on"]}
+
+
+def test_a_change_the_check_refuses_is_left_out_of_the_batch(site, env, batches, mixed, capsys):
+    batches.refused = {1: {"code": "version_conflict", "message": "This record was changed by someone else."}}
+    assert run(env, "batch", mixed) == 0
+    out = capsys.readouterr().out
+    assert "Cannot be made, so left out (1):\n  1. edit REPL-000816: This record was changed" in out
+    assert "Together, all of them or none: 3." in out and "2 change(s) would be made" in out
+    assert run(env, "batch", mixed, "--apply", "--plan", plan_of(out)) == 0
+    assert [c["number"] for c in batches.sent()[0]["changes"]] == [3]
+
+
+def test_an_older_website_makes_the_batch_one_at_a_time_and_the_dry_run_says_so(site, env, batches, mixed,
+                                                                                capsys):
+    site.answers[("POST", BATCH)] = (405, {"detail": "Method Not Allowed"})
+    assert run(env, "batch", mixed) == 0
+    out = capsys.readouterr().out
+    assert "\nONE AT A TIME, stopping at the first refusal, with those before it made: 1-3. This website " \
+           "is older than this script and cannot make changes together." in out
+    assert "Together" not in out
+    site.answers[("PATCH", "/api/admin/flora/REPL-000816")] = (200, {"change_id": 4})
+    site.answers[("POST", "/api/admin/flora/REPL-000482/exclude")] = (201, {"head": "Excluded REPL-000482."})
+    assert run(env, "batch", mixed, "--apply", "--plan", plan_of(out)) == 0
+    assert site.writes() == [("PATCH", "/api/admin/flora/REPL-000816"),
+                             ("POST", "/api/admin/flora/manual/MAN-000007/withdraw"),
+                             ("POST", "/api/admin/flora/REPL-000482/exclude")]
+
+
+def test_a_yes_to_one_way_is_not_a_yes_to_the_other(site, env, batches, mixed, capsys):
+    """The website is replaced by an older or a newer one between the dry run and --apply,
+    or after the check that --apply itself makes: nothing is sent one by one instead."""
+    code = dry_plan(env, capsys, "batch", mixed)
+    site.answers[("POST", BATCH)] = (405, {"detail": "Method Not Allowed"})
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    out = capsys.readouterr().out
+    assert "not what its dry run showed" in out and site.writes() == []
+    one_at_a_time = dry_plan(env, capsys, "batch", mixed)
+    site.answers[("POST", BATCH)] = batches.post
+    assert run(env, "batch", mixed, "--apply", "--plan", one_at_a_time) == 1
+    assert "not what its dry run showed" in capsys.readouterr().out and site.writes() == []
+
+    batches.reply = (405, {"detail": "Method Not Allowed"})
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    assert "can no longer make changes together. Nothing was changed" in capsys.readouterr().out
+    assert site.writes() == [("POST", BATCH)]
+
+
+def test_a_refused_batch_names_every_change_and_stops_there(site, env, batches, mixed, capsys):
+    code = dry_plan(env, capsys, "batch", mixed)
+    batches.reply = (409, {"detail": {
+        "code": "batch_refused", "message": "Nothing was changed. 2 of the 2 change(s) cannot be made.",
+        "refused": [{"number": 1, "code": "version_conflict", "message": "Changed by someone else."},
+                    {"number": 3, "code": "plan_changed", "message": "It would take another record."}]}})
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    out = capsys.readouterr().out
+    assert "Refused by the website (409, batch_refused): Nothing was changed." in out
+    assert "  1. edit REPL-000816: Changed by someone else.\n  3. exclude REPL-000482: It would take" in out
+    assert "Made: none. Not made: 1-3." in out
+    assert site.writes() == [("POST", BATCH)]       # the withdrawal is not sent either
+
+
+def test_a_refusal_after_the_batch_says_the_batch_was_made(site, env, batches, mixed, capsys):
+    code = dry_plan(env, capsys, "batch", mixed)
+    site.answers[("POST", "/api/admin/flora/manual/MAN-000007/withdraw")] = (409, {"detail": "Changed."})
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    out = capsys.readouterr().out
+    assert "Stopped at change 2 (withdraw MAN-000007)" in out and "Made: 1, 3. Not made: 2." in out
+
+
+# Railway's own answer while the app behind it does not respond: its code is no refusal's.
+RAILWAY = {"status": "error", "code": 502, "message": "Application failed to respond", "request_id": "r"}
+LOST = {"a proxy's error": (502, "Bad Gateway"), "a proxy's error with a code": (502, RAILWAY),
+        "a proxy's error in words": (504, {"code": "TIMEOUT"}), "no answer in time": (200, {}, 2),
+        "a page that is not the website's": (200, ["?"]),
+        "a request sent on twice": (409, {"detail": {"code": "already_applied", "message": "Made."}}),
+        "the first one still running": (409, {"detail": {"code": "already_running", "message": "Being made."}})}
+
+
+@pytest.mark.parametrize("reply", LOST.values(), ids=LOST)
+def test_a_lost_answer_is_asked_after_and_the_rest_follows(site, env, batches, mixed, capsys, monkeypatch, reply):
+    code = dry_plan(env, capsys, "batch", mixed)
+    monkeypatch.setattr(flora_admin, "TIMEOUT", 0.5)
+    # Not there yet, still running, a moment out of reach, made.
+    batches.reply, batches.states = reply, ["not_applied", "running", (503, "Unavailable"), "applied"]
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 0
+    out = capsys.readouterr().out
+    assert "The website's answer did not arrive." in out and "The batch was made, all of it: 1, 3." in out
+    assert "2. Withdrew MAN-000007." in out and "All 3 change(s) made" in out
+    assert len(batches.sent()) == 1                 # asked after, never sent again
+
+
+@pytest.mark.parametrize("reply", [(502, RAILWAY), (500, "Internal Server Error")])
+def test_a_change_by_itself_whose_answer_is_a_proxys_is_unknown(site, env, batches, mixed, capsys, reply):
+    code = dry_plan(env, capsys, "batch", mixed)
+    site.answers[("POST", "/api/admin/flora/manual/MAN-000007/withdraw")] = reply
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    assert "Made: 1, 3. Unknown: 2. Not made: none." in capsys.readouterr().out
+    code = dry_plan(env, capsys, *EDIT)
+    site.answers[("PATCH", "/api/admin/flora/REPL-000482")] = reply
+    assert run(env, *EDIT, "--apply", "--plan", code) == 1
+    assert "may or may not have been made. Check with `show`" in capsys.readouterr().out
+
+
+def test_a_lost_answer_of_a_batch_that_was_not_made(site, env, batches, mixed, capsys):
+    code = dry_plan(env, capsys, "batch", mixed)
+    batches.reply, batches.states = (502, "Bad Gateway"), ["not_applied"]
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    assert "The batch was not made. Made: none. Not made: 1-3." in capsys.readouterr().out
+    assert [r["path"] for r in site.requests].count(f"{BATCH}/{batches.sent()[0]['batch_id']}") == 2
+    assert site.writes() == [("POST", BATCH)]
+
+
+def test_a_batch_whose_fate_stays_unknown_says_how_to_ask_again(site, env, batches, mixed, capsys, monkeypatch):
+    code = dry_plan(env, capsys, "batch", mixed)
+    monkeypatch.setattr(flora_admin, "POLL_FOR", 0.3)
+    batches.reply, batches.states = (502, "Bad Gateway"), ["running"]
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    out = capsys.readouterr().out
+    assert "not known whether the batch was made. Unknown: 1, 3. Not made: 2." in out
+    assert f"`batch-status {batches.sent()[0]['batch_id']}`, and do not run the batch again" in out
+    assert site.writes() == [("POST", BATCH)]
+
+
+def test_a_busy_website_changed_nothing_and_is_not_asked_after(site, env, batches, mixed, capsys):
+    code = dry_plan(env, capsys, "batch", mixed)
+    batches.reply = (503, {"detail": {"code": "busy", "message": "Nothing was changed. Try again."}})
+    assert run(env, "batch", mixed, "--apply", "--plan", code) == 1
+    out = capsys.readouterr().out
+    assert "(503, busy): Nothing was changed." in out and "did not arrive" not in out
+
+
+def test_json_of_a_batch_names_both_groups_and_the_answers(site, env, batches, mixed, capsys):
+    assert run(env, "--json", "batch", mixed) == 0
+    dry = json.loads(capsys.readouterr().out)
+    assert (dry["together"], dry["one_at_a_time"]) == ([1, 3], [2])
+    assert "  outcome: failed  ->  mixed" in dry["changes"][0]["shown"]
+    batches.changes = {1: {"outcome": ["failed", "mixed"], "alt_identifier_o": [None, "10.1/kept"]}}
+    assert run(env, "--json", "edit", "REPL-000482", "--set", "outcome=mixed", "--note", "p. 4") == 0
+    assert any("10.1/kept" in line for line in json.loads(capsys.readouterr().out)["shown"])
+    batches.changes = {}
+    assert run(env, "--json", "batch", mixed, "--apply", "--plan", dry["plan"]) == 0
+    made = json.loads(capsys.readouterr().out)["made"]
+    assert [m["number"] for m in made] == [1, 3, 2] and made[0]["answer"]["change_id"] == 101
+
+
+@pytest.mark.parametrize("answer, said", [
+    ({"status": "applied", "applied_by": "lukas", "applied_at": "2026-12-10T12:01:30Z",
+      "counts": {"edits": 4, "type_changes": 1, "exclusions": 2}},
+     "was made, all of it: by lukas, 2026-12-10T12:01 UTC. 4 edit(s), 1 type change(s), 2 exclusion(s)."),
+    ({"status": "running"}, "is still being made"),
+    ({"status": "not_applied"}, "was not made: none of its changes were saved"),
+])
+def test_batch_status(site, env, capsys, answer, said):
+    site.answers[("GET", f"{BATCH}/{EXCLUSION_ID}")] = (200, answer)
+    assert run(env, "batch-status", EXCLUSION_ID.upper()) == 0
+    assert f"Batch {EXCLUSION_ID} {said}" in capsys.readouterr().out
+
+
+def test_batch_status_of_no_batch_id_and_of_an_older_website(site, env, capsys):
+    assert run(env, "batch-status", "0123456789ab") == 1
+    assert "is not a batch ID" in capsys.readouterr().out and site.requests == []
+    assert run(env, "batch-status", EXCLUSION_ID) == 1
+    assert "older than this script" in capsys.readouterr().out
+
+
+def test_runs_of_numbers_are_short():
+    assert flora_admin._numbers([]) == "none"
+    assert flora_admin._numbers([7, 1, 2, 4, 5, 6, 9, 10]) == "1, 2, 4-7, 9, 10"
+
+
 # ── the instructions ──────────────────────────────────────────────────────────
 
 def test_every_command_is_in_the_docstring_and_agents_md():
@@ -625,5 +989,5 @@ def test_it_imports_nothing_from_the_repository():
     source = (ROOT / "scripts" / "flora_admin.py").read_text(encoding="utf-8")
     imported = {line.split()[1].split(".")[0] for line in source.splitlines()
                 if line.startswith(("import ", "from "))}
-    assert imported <= {"__future__", "argparse", "hashlib", "http", "json", "os", "sys", "urllib",
-                        "datetime"}
+    assert imported <= {"__future__", "argparse", "hashlib", "http", "json", "os", "sys", "time",
+                        "urllib", "uuid", "datetime"}

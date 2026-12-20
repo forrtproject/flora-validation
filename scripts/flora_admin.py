@@ -20,9 +20,12 @@ Read only:
     find TEXT                               search the FLoRA tab (DOI, title, ID)
     show ID                                 one record: fields, corrections, history
     exclusions [--history]                  records excluded in the FLoRA tab
+    batch-status BATCH-ID                   whether a batch was made, if its answer was lost
 Changes (without --apply, a dry run: it prints what would happen and a plan code; with
 --apply --plan CODE it makes exactly that, and sends nothing if anything it showed has
-changed since):
+changed since). The dry run of an edit, type change or exclusion also asks the website to
+check it, and shows what it would change besides, such as keeping a replaced preprint DOI
+among the alternative identifiers, and the paper a new DOI stands for:
     edit ID --set FIELD=VALUE ... [--revert FIELD ...] --note TEXT
     change-type ID --to TYPE [--set FIELD=VALUE ...] --note TEXT
     exclude ID --scope pair|paper --reason TEXT
@@ -34,7 +37,13 @@ Many changes with one yes:
                                             one plan code; --apply --plan CODE makes
                                             them all, refused if anything changed since
 
-A batch file is a JSON list (or {"changes": [...]}), at most 200 changes, one per
+The edits, type changes and exclusions of a batch are made together: all of them, or
+none. The others (restore-exclusion, withdraw, restore-withdrawn) follow one by one and
+stop at the first refusal, with those before it made. The dry run says which go which
+way. An older website cannot make changes together; its dry run says that all of them
+would go one by one.
+
+A batch file is a JSON list (or {"changes": [...]}), at most 500 changes, one per
 record, each with the arguments of its command. Values are text (a whole number is
 taken as its digits); null clears a field. A change the dry run leaves out, because the
 website refuses it or another change touches the same record, is not made:
@@ -61,13 +70,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import http.cookiejar
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 
 DEFAULT_URL = "https://validation.forrt.org"
@@ -78,7 +90,15 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # A note or reason, as the website bounds it: a correction's note and an exclusion's
 # reason or restore note are at most 500 characters.
 NOTE_MIN, NOTE_MAX = 3, 500
-BATCH_MAX = 200
+BATCH_MAX = 500
+BATCH_PATH = "/api/admin/flora/batch"
+# The fields that decide which source rows are one record.
+IDENTIFIERS = {"doi_o", "doi_r", "url_o", "url_r"}
+# What a batch makes together; the website has no such way for the other actions.
+TOGETHER = ("edit", "change-type", "exclude")
+# When the answer to a batch is lost: how often and how long the website is asked what
+# became of it, in seconds.
+POLL_EVERY, POLL_FOR, POLL_TIMEOUT = 15, 600, 30
 # Where the readable lines go: stdout, or stderr with --json so stdout is JSON only.
 OUT = sys.stdout
 
@@ -156,7 +176,10 @@ class Site:
                                                   _NoRedirect())
         self.signed_in = False
 
-    def call(self, method: str, path: str, body=None, query=None):
+    def call(self, method: str, path: str, body=None, query=None, *, reads=None, timeout=None):
+        """One request. `reads`: it changes nothing, so a lost answer can just be asked
+        for again (by default, a GET)."""
+        reads = method == "GET" if reads is None else reads
         address = self.url + path
         if query:
             address += "?" + urllib.parse.urlencode(query)
@@ -167,29 +190,38 @@ class Site:
         if data is not None:
             request.add_header("Content-Type", "application/json")
         try:
-            with self.opener.open(request, timeout=TIMEOUT) as response:
+            with self.opener.open(request, timeout=timeout or TIMEOUT) as response:
                 text = response.read().decode("utf-8")
         except urllib.error.HTTPError as error:
-            raise ApiError(error.code, _detail(error.read().decode("utf-8", "replace"))) from None
+            refused = ApiError(error.code, _detail(error.read().decode("utf-8", "replace")))
+            # The website's own refusals have a code, or are a 4xx. Any other comes from a
+            # proxy on the way, which says nothing about the website behind it.
+            if not reads and refused.code is None and (error.code >= 500 or error.code == 408):
+                raise self._unanswered(f"HTTP {error.code}") from None
+            raise refused from None
         except urllib.error.URLError as error:
             raise Failed(f"Could not reach {self.url}: {error.reason}") from None
-        except OSError as error:            # a timeout or a dropped connection mid-answer
-            if method == "GET":
+        # A timeout, or a connection dropped before or in the middle of the answer.
+        except (OSError, http.client.HTTPException) as error:
+            if reads:
                 raise Failed(f"No answer from {self.url} ({error.__class__.__name__}). "
                              "Try again in a minute.") from None
-            raise Unanswered(f"No answer from {self.url} ({error.__class__.__name__}), so this "
-                             "change may or may not have been made. Check with `show` or "
-                             "`exclusions` before running it again.") from None
+            raise self._unanswered(error.__class__.__name__) from None
         try:
             return json.loads(text) if text else None
         except ValueError:
             raise Failed(f"{self.url} answered something that is not JSON. Is FLORA_ADMIN_URL "
                          "the FLoRA validation website?") from None
 
+    def _unanswered(self, why: str) -> Unanswered:
+        return Unanswered(f"No answer from {self.url} ({why}), so this change may or may not have "
+                          "been made. Check with `show` or `exclusions` before running it again.")
+
     def sign_in(self, handle: str, password: str) -> dict:
         try:
             answer = self.call("POST", "/api/admin/login",
-                               {"handle": handle, "password": password, "remember": False})
+                               {"handle": handle, "password": password, "remember": False},
+                               reads=True)
         except ApiError as error:
             if error.status == 401:
                 raise Failed("Sign-in refused: check FLORA_ADMIN_HANDLE and FLORA_ADMIN_PASSWORD. "
@@ -215,6 +247,7 @@ class ApiError(Exception):
 
     @property
     def code(self):
+        """What the website calls its refusal, or None."""
         return self.detail.get("code") if isinstance(self.detail, dict) else None
 
     def describe(self) -> str:
@@ -223,11 +256,15 @@ class ApiError(Exception):
 
 
 def _detail(text: str):
+    """What the website says in an error: its `detail`. Any other body is not the
+    website's own, and is kept as text only, so that nothing in it counts as a code."""
     try:
         body = json.loads(text)
     except ValueError:
         return text.strip()[:500]
-    return body.get("detail", body) if isinstance(body, dict) else body
+    if isinstance(body, dict) and "detail" in body:
+        return body["detail"]
+    return _message(body)[:500]
 
 
 def _message(detail) -> str:
@@ -444,20 +481,72 @@ ACTIONS = ("edit", "change-type", "exclude", "restore-exclusion", "withdraw", "r
 
 
 class Change:
-    def __init__(self, title, lines, pin, method, path, body, done, keys=()):
+    def __init__(self, title, lines, pin, method, path, body, done, keys=(), asked=None):
         self.title, self.lines, self.pin = title, list(lines), dict(pin)
         self.method, self.path, self.body = method, path, body
         self.done = done                    # the answer -> the line that says it is done
         self.keys = {key for key in keys if key}    # the records it touches
+        self.asked = asked or {}            # {field: the new value its lines show}
+        self.expected = None                # what the website's check says it changes
 
     def content(self, spec) -> list:
         """Everything the person is shown and everything that is sent."""
-        return [spec, self.title, self.lines, self.method, self.path, self.body]
+        return [spec, self.title, self.lines, self.method, self.path, self.body, self.expected]
+
+    def expect(self, changes: dict, works: dict) -> None:
+        """Keep what the website's check says the change does, {field: [before, after]},
+        and show where that is not simply what was asked for. `works` is the paper each
+        new DOI stands for, {doi_o or doi_r: its title, or None when it is not known yet}."""
+        self.expected, more = changes, []
+        for field, (old, new) in changes.items():
+            if field not in self.asked:
+                more.append(f"  {field}: {_value(old)}  ->  {_full(new)}  (the website changes this too)")
+            elif _plain(new) != _plain(self.asked[field]):
+                more.append(f"  {field} is saved as: {_full(new)}")
+        more += [f"  {field}: already so, nothing to change"
+                 for field in self.asked if changes and field not in changes]
+        for field, title in works.items():
+            side = "original" if field == "doi_o" else "replication"
+            more.append(f"  the {side}'s title, authors, journal, year and reference follow the new {field}: "
+                        + (_full(title) if title else
+                           "not looked up yet, so they can be blank until the next pipeline run. Check the DOI"))
+        self.lines[-1:-1] = more                    # above the note
 
     def show(self, prefix="") -> None:
         say(prefix + self.title)
         for line in self.lines:
             say(line)
+
+
+def _plain(value) -> str:
+    return str(value or "").replace(chr(13) + chr(10), chr(10)).strip()
+
+
+def _batch_body(changes, check: bool) -> dict:
+    """The request for a batch, or for its check: [(number, spec, change)]."""
+    return {"batch_id": str(uuid.uuid4()), "check": check,
+            "changes": [{"number": number, "action": spec["action"], "id": spec["id"], **change.body,
+                         **({"expected_changes": change.expected}
+                            if not check and spec["action"] != "exclude" else {})}
+                        for number, spec, change in changes]}
+
+
+def check_changes(site, changes) -> "dict | None":
+    """Have the website work these changes out without making them. Returns {number: why
+    it refuses that one}, and notes on each of the others what it would do
+    (Change.expect). None from a website older than this script, which cannot say."""
+    try:
+        answer = site.call("POST", BATCH_PATH, _batch_body(changes, True), reads=True)
+    except ApiError as error:
+        if error.status in (404, 405):
+            return None
+        raise
+    refused = {r["number"]: _message(r) for r in answer["refused"]}
+    checked = {c["number"]: c for c in answer["changes"]}
+    for number, _, change in changes:
+        if number not in refused:
+            change.expect(checked[number]["changes"], checked[number].get("works") or {})
+    return refused
 
 
 def checked_spec(raw, where="") -> dict:
@@ -554,6 +643,10 @@ def prepare_edit(site, spec, cache) -> Change:
     lines += [f"  {field}: {_value(fields[field].get('value'))}  ->  "
               f"{_full(fields[field]['edit'].get('derived'))}  (back to what the build gives)"
               for field in reverts]
+    merged = record.get("merged_sources") or []
+    if merged and IDENTIFIERS & {*values, *reverts}:
+        lines.append(f"  {len(merged)} other source row(s) are merged into this record; one that no longer "
+                     "belongs with it comes back as a record of its own")
     lines.append(f"  note: {note}")
 
     def done(result):
@@ -565,7 +658,8 @@ def prepare_edit(site, spec, cache) -> Change:
                   "PATCH", f"/api/admin/flora/{_path(spec['id'])}",
                   {"fields": values, "revert": reverts, "version": version,
                    "notes": {field: note for field in [*values, *reverts]}},
-                  done, (record.get("flora_id"), record.get("export_id")))
+                  done, (record.get("flora_id"), record.get("export_id")),
+                  {**values, **{field: fields[field]["edit"].get("derived") for field in reverts}})
 
 
 def prepare_change_type(site, spec, cache) -> Change:
@@ -586,7 +680,9 @@ def prepare_change_type(site, spec, cache) -> Change:
     if unknown:
         raise Failed(f"Not a field of this record or of a {change.get('type')}: {', '.join(unknown)}.")
     version = editing.get("version")
-    lines = [f"  {s['field']}{' (required)' if s.get('required') else ''}: {_full(values.get(s['field']))}"
+    lines = [f"  {s['field']}{' (required)' if s.get('required') else ''}: "
+             + (_full(values[s["field"]]) if s["field"] in values
+                else "(not given: what the source has for it stays, if anything)")
              + (f"   choices: {', '.join(map(str, s['choices']))}" if s.get("choices") else "")
              for s in change.get("fields") or []]
     # The other fields it corrects at the same time, each as it is and as it would be.
@@ -600,7 +696,7 @@ def prepare_change_type(site, spec, cache) -> Change:
                   {"type": change["type"], "fields": values, "version": version,
                    "notes": {field: note for field in ["type", *values]}},
                   lambda result: f"Saved as change #{result.get('change_id')} under your handle.",
-                  (record.get("flora_id"), record.get("export_id")))
+                  (record.get("flora_id"), record.get("export_id")), {"type": change["type"], **values})
 
 
 def prepare_exclude(site, spec, cache) -> Change:
@@ -710,12 +806,20 @@ def cmd_change(site, args):
     """One change: a dry run, or with --apply the change the dry run showed."""
     spec = args.spec
     change = PREPARE[spec["action"]](site, spec, {})
+    if spec["action"] in TOGETHER:
+        refused = check_changes(site, [(1, spec, change)])
+        if refused:
+            raise Failed(f"Not possible here: {refused[1]}")
+        if refused is None and spec["action"] != "exclude":
+            change.lines.append("  (This website cannot check a change before it is saved. What it "
+                                "changes besides, such as keeping a replaced preprint DOI, is not shown.)")
     change.show()
     code = plan_code([(1, spec, change)])
     if not args.apply:
         say()
         say(f"Nothing was changed. To make this change, run the same command with --apply --plan {code}.")
-        return {"dry_run": True, "plan": code, "request": change.body} if args.json else None
+        return {"dry_run": True, "plan": code, "request": change.body,
+                "shown": [change.title, *change.lines]} if args.json else None
     _check_plan(args, code, "the change")
     _check_window()
     result = site.call(change.method, change.path, change.body)
@@ -750,12 +854,26 @@ def _label(spec: dict) -> str:
     return f"{spec['action']} {spec.get('id') or spec.get('exclusion_id')}"
 
 
-def plan_code(ready) -> str:
+def _numbers(numbers) -> str:
+    """Change numbers as text, runs of three and more as 4-9; "none" without any."""
+    runs = []
+    for number in sorted(numbers):
+        if runs and number == runs[-1][-1] + 1:
+            runs[-1].append(number)
+        else:
+            runs.append([number])
+    return ", ".join(f"{run[0]}-{run[-1]}" if len(run) > 2 else ", ".join(map(str, run))
+                     for run in runs) or "none"
+
+
+def plan_code(ready, together=()) -> str:
     """Names the changes exactly as the dry run worked them out and showed them: each
-    one's lines (old and new values, the records that would leave, the reason) and its
-    request (with the record's version, or the records an exclusion takes). Anything
-    shown that changes changes the code, so --apply then sends nothing."""
+    one's lines (old and new values, the records that would leave, the reason), its
+    request (with the record's version, or the records an exclusion takes), what the
+    website's check said of it, and which ones are made together. Anything shown that
+    changes changes the code, so --apply then sends nothing."""
     content = [[number, *change.content(spec)] for number, spec, change in ready]
+    content.append([number for number, _, _ in together])
     return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
@@ -781,8 +899,17 @@ def cmd_batch(site, args):
             continue
         owner.update({key: number for key in change.keys})
         kept.append((number, spec, change))
-    ready, left_out = kept, sorted(left_out, key=lambda item: item[0])
-    code = plan_code(ready)
+    together = [item for item in kept if item[1]["action"] in TOGETHER]
+    refused = check_changes(site, together) if together else {}
+    older = refused is None                         # it cannot make changes together
+    if older:
+        together, refused = [], {}
+    left_out += [(number, spec, refused[number]) for number, spec, _ in kept if number in refused]
+    left_out.sort(key=lambda item: item[0])
+    ready = [item for item in kept if item[0] not in refused]
+    together = [item for item in together if item[0] not in refused]
+    singly = [item for item in ready if item not in together]
+    code = plan_code(ready, together)
 
     for number, spec, change in ready:
         change.show(f"{number}. {spec['action']}: ")
@@ -793,8 +920,17 @@ def cmd_batch(site, args):
             say(f"  {number}. {_label(spec)}: {why}")
     if not ready:
         raise Failed("None of the changes in the batch can be made. Nothing was changed.")
-    summary = {"plan": code, "changes": [{"number": n, "action": s["action"], "request": c.body}
-                                         for n, s, c in ready],
+    say()
+    if together:
+        say(f"Together, all of them or none: {_numbers(n for n, _, _ in together)}.")
+    if singly:
+        say(("Then ONE" if together else "ONE") + " AT A TIME, stopping at the first refusal, with "
+            f"those before it made: {_numbers(n for n, _, _ in singly)}."
+            + (" This website is older than this script and cannot make changes together."
+               if older else ""))
+    summary = {"plan": code, "changes": [{"number": n, "action": s["action"], "request": c.body,
+                                          "shown": [c.title, *c.lines]} for n, s, c in ready],
+               "together": [n for n, _, _ in together], "one_at_a_time": [n for n, _, _ in singly],
                "left_out": [{"number": n, "label": _label(s), "why": w} for n, s, w in left_out]}
     if not args.apply:
         say()
@@ -805,18 +941,26 @@ def cmd_batch(site, args):
     _check_plan(args, code, "the batch")
     say()
     made, results = [], []
-    for position, (number, spec, change) in enumerate(ready):
+    if together:
+        _check_window()
+        answers = send_together(site, together, singly)
+        for number, spec, change in together:
+            made.append(number)
+            results.append({"number": number, "answer": answers.get(number)})
+            if number in answers:
+                say(f"{number}. {change.done(answers[number])}")
+    for position, (number, spec, change) in enumerate(singly):
         try:
             _check_window()
             result = site.call(change.method, change.path, change.body)
         except (Failed, ApiError) as error:
-            rest = [n for n, _, _ in ready[position + 1:]]
+            rest = [n for n, _, _ in singly[position + 1:]]
             unknown = isinstance(error, Unanswered)
             not_made = ([] if unknown else [number]) + rest
             raise Failed(f"Stopped at change {number} ({_label(spec)}): {_why(error)}\n"
-                         f"Made: {', '.join(map(str, made)) or 'none'}."
+                         f"Made: {_numbers(made)}."
                          + (f" Unknown: {number}." if unknown else "")
-                         + f" Not made: {', '.join(map(str, not_made)) or 'none'}."
+                         + f" Not made: {_numbers(not_made)}."
                          + " Run the batch's dry run again: the changes already made show as "
                          "changed or gone.") from None
         made.append(number)
@@ -824,6 +968,85 @@ def cmd_batch(site, args):
         say(f"{number}. {change.done(result)}")
     say(f"All {len(made)} change(s) made under your handle.")
     return {"plan": code, "made": results} if args.json else None
+
+
+def send_together(site, together, later) -> dict:
+    """Make these changes in one request: {number: the website's answer}, or Failed with
+    what became of them. {} when they were made but the answer was lost. `later` are the
+    changes that would have followed."""
+    body = _batch_body(together, False)
+    batch_id = body["batch_id"]
+    say(f"Sending {len(together)} change(s) as batch {batch_id}. This can take a few minutes; do "
+        f"not run it again meanwhile. If it is cut off: `batch-status {batch_id}`.")
+    nothing = f"Made: none. Not made: {_numbers(n for n, _, _ in [*together, *later])}."
+    try:
+        answer = site.call("POST", BATCH_PATH, body)
+        return {made["number"]: made for made in answer["made"]}
+    except ApiError as error:
+        if error.status in (404, 405):
+            raise Failed("The website can no longer make changes together. Nothing was changed: run "
+                         "the batch's dry run again, and show it before applying.") from None
+        # A request a proxy sent on twice: the second one's answer says nothing about the
+        # first, which is made or still being made.
+        if error.code not in ("already_applied", "already_running"):
+            labels = {number: _label(spec) for number, spec, _ in together}
+            why = [f"  {r['number']}. {labels.get(r['number'], '?')}: {_message(r)}"
+                   for r in (error.detail.get("refused") or [] if error.code else [])]
+            raise Failed("\n".join([error.describe(), *why, nothing,
+                                    "Run the batch's dry run again for a new plan code."])) from None
+    except (Failed, KeyError, TypeError):           # no answer, or not one of the website's
+        pass
+    say(f"The website's answer did not arrive. Asking it what became of the batch, for up to "
+        f"{POLL_FOR // 60} minutes.")
+    became = batch_outcome(site, batch_id)
+    if became == "applied":
+        say(f"The batch was made, all of it: {_numbers(n for n, _, _ in together)}. Its answer, with any "
+            "warnings, is lost; `show` has each record's log.")
+        return {}
+    if became == "not_applied":
+        raise Failed(f"The batch was not made. {nothing} Run its dry run again.")
+    raise Failed(f"It is not known whether the batch was made. Unknown: {_numbers(n for n, _, _ in together)}. "
+                 f"Not made: {_numbers(n for n, _, _ in later)}.\nAsk again with `batch-status {batch_id}`, "
+                 "and do not run the batch again before it says.")
+
+
+def batch_outcome(site, batch_id: str) -> str:
+    """Ask until the website says what became of a batch: applied, not_applied or, after
+    POLL_FOR seconds, unknown. not_applied counts only when it is said twice in a row: a
+    request can still be on its way the first time."""
+    until, said = time.monotonic() + POLL_FOR, None
+    while time.monotonic() < until:
+        time.sleep(POLL_EVERY)
+        try:
+            status = site.call("GET", f"{BATCH_PATH}/{batch_id}", timeout=POLL_TIMEOUT).get("status")
+        except (Failed, ApiError, AttributeError):
+            status = None
+        if status == "applied" or status == said == "not_applied":
+            return status
+        said = status
+    return "unknown"
+
+
+def cmd_batch_status(site, args):
+    try:
+        answer = site.call("GET", f"{BATCH_PATH}/{_path(args.batch_id)}")
+    except ApiError as error:
+        if error.status == 404:
+            raise Failed("This website is older than this script: it makes no changes together, so "
+                         "it has no batches.") from None
+        raise
+    if args.json:
+        return answer
+    status, counts = answer.get("status"), answer.get("counts") or {}
+    if status == "applied":
+        say(f"Batch {args.batch_id} was made, all of it: by {answer.get('applied_by')}, "
+            f"{str(answer.get('applied_at'))[:16]} UTC. {counts.get('edits', 0)} edit(s), "
+            f"{counts.get('type_changes', 0)} type change(s), {counts.get('exclusions', 0)} exclusion(s).")
+    elif status == "running":
+        say(f"Batch {args.batch_id} is still being made. Ask again in a minute.")
+    else:
+        say(f"Batch {args.batch_id} was not made: none of its changes were saved. (If it was sent only "
+            "a moment ago, ask again in a minute.)")
 
 
 # ── entry point ───────────────────────────────────────────────────────────────
@@ -854,6 +1077,9 @@ def parser() -> argparse.ArgumentParser:
     sub.add_argument("id")
     sub = command("exclusions", cmd_exclusions, "records excluded in the FLoRA tab")
     sub.add_argument("--history", action="store_true", help="also every exclude and restore")
+
+    sub = command("batch-status", cmd_batch_status, "whether a batch was made")
+    sub.add_argument("batch_id", metavar="BATCH-ID")
 
     sub = command("edit", cmd_change, "correct fields of a record", write=True)
     sub.add_argument("id")
@@ -899,6 +1125,12 @@ def main(argv=None) -> int:
             args.specs = read_batch(args.file)
         elif args.command in ACTIONS:
             args.spec = spec_from_args(args)
+        elif args.command == "batch-status":
+            try:
+                args.batch_id = str(uuid.UUID(args.batch_id))
+            except ValueError:
+                raise Failed(f"{args.batch_id} is not a batch ID: `batch --apply` prints it when it "
+                             "sends the batch.") from None
         config = settings(args.env)
         site = Site(config["url"])
         site.sign_in(config["handle"], config["password"])

@@ -76,6 +76,10 @@ FLORA_MANUAL_RESTORED = "flora.manual_restored"
 # The restore deletes the exclusion rows, so what they were, and the note, are kept here.
 FLORA_EXCLUDED = "flora.excluded"
 FLORA_EXCLUSION_RESTORED = "flora.exclusion_restored"
+# A batch of changes made in one go (flora_batch.py), beside the event of each of its
+# exclusions: the batch's id and counts. It commits with the changes, so it also
+# answers whether a batch whose answer was lost was made.
+FLORA_BATCH_APPLIED = "flora.batch_applied"
 # A sheet edit (Source Records > Sheet edits) answered "Keep FLoRA value", and that
 # withdrawn. The finding keeps only the current decision, so a withdrawn one, with
 # its note, is kept here.
@@ -93,7 +97,7 @@ ACTIONS = frozenset({
     FLORA_PREPRINT_RULED, FLORA_PREPRINT_WITHDRAWN,
     FLORA_FINDING_DISMISSED, FLORA_FINDING_UNDISMISSED,
     FLORA_MANUAL_ADDED, FLORA_MANUAL_EDITED, FLORA_MANUAL_WITHDRAWN, FLORA_MANUAL_RESTORED,
-    FLORA_EXCLUDED, FLORA_EXCLUSION_RESTORED,
+    FLORA_EXCLUDED, FLORA_EXCLUSION_RESTORED, FLORA_BATCH_APPLIED,
     SOURCE_DRIFT_KEPT, SOURCE_DRIFT_KEEP_WITHDRAWN,
 })
 

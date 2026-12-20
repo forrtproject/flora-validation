@@ -1268,6 +1268,8 @@ rather than after an arbitrary delay.
 | `POST /api/admin/flora/{flora_id}/exclude` | Exclude a record fed by entry-sheet rows `{scope, reason, expected_removals, expected_matches}` (§11) |
 | `GET /api/admin/flora/exclusions` | The exclusions made in this tab, and by scripts before it, one entry per exclusion, with the latest excludes and restores (`history`, §11) |
 | `POST /api/admin/flora/exclusions/{exclusion_id}/restore` | `{note}`: undo one; a sheet or notebook row is refused (409) |
+| `POST /api/admin/flora/batch` | Up to 500 edits, type changes and exclusions, all made or none, with one rebuild; with `check`, what each would do, and nothing is written (`flora_batch.py`; [README](README.md#changes-made-together-flora_batchpy)) |
+| `GET /api/admin/flora/batch/{batch_id}` | Whether that batch was made: `applied`, `running` or `not_applied` |
 
 The export uses the same column order as the nightly artifact — `FLORA_COLUMNS` then
 `PROVENANCE_COLUMNS` — so the two files are interchangeable rather than subtly

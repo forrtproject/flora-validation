@@ -39,7 +39,9 @@ list shows it under History.
 
 Each write takes one rebuild, in its own transaction, and checks it before it
 commits: the record has gone, no row of another source has, and no record the
-preview did not show has either. Otherwise nothing is written.
+preview did not show has either. Otherwise nothing is written. A batch of changes
+(flora_batch.py) excludes through the same steps (prepare, insert, verify, finish),
+with one rebuild for all of its changes.
 
 No FastAPI types here: app.py maps ExclusionRefused to an HTTP response.
 """
@@ -48,6 +50,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -242,6 +245,40 @@ def _sources(cur, record_ids) -> dict:
     return {row["record_id"]: dict(row) for row in cur.fetchall()}
 
 
+def _corrected(frame) -> list:
+    """[(position, source row id, doi_o, doi_r, url_r)] of the records whose identifiers
+    were corrected in this tab, with the corrected ones."""
+    edits = frame.attrs.get("identifier_edits") or {}
+    if not edits:
+        return []
+    return [(position, *values) for position, values in enumerate(
+                zip(*(frame[column] for column in ("source_record_id", "doi_o", "doi_r", "url_r"))))
+            if values[0] in edits]
+
+
+class Loaded(NamedTuple):
+    """What an exclusion is worked out from besides the frame, read once for every
+    exclusion of a batch (flora_batch.py)."""
+    exclusions: list    # transform_exclusions, oldest first
+    others: dict        # {row id: {display_id, source}} of the live rows not from an entry sheet
+    owners: dict        # _owners(frame)
+    corrected: list     # _corrected(frame)
+
+
+def load_list(cur) -> list:
+    """Loaded.exclusions."""
+    cur.execute("SELECT doi_o, doi_r, url_r, reason, added_by, added_at, flora_id, export_id "
+                "FROM transform_exclusions ORDER BY added_at")
+    return [dict(row) for row in cur.fetchall()]
+
+
+def load(cur, frame, exclusions: list) -> Loaded:
+    cur.execute("SELECT record_id::text AS record_id, display_id, source FROM source_records "
+                "WHERE deleted_at IS NULL AND NOT (source = ANY(%s))", (sorted(sheet_sources()),))
+    others = {row["record_id"]: dict(row) for row in cur.fetchall()}
+    return Loaded(exclusions, others, _owners(frame), _corrected(frame))
+
+
 def _named(ids, limit: int = 8) -> str:
     ids = list(ids)
     return ", ".join(ids[:limit]) + (f" and {len(ids) - limit} more" if len(ids) > limit else "")
@@ -256,7 +293,7 @@ def _corrections(cur, export_id) -> int:
 
 # ── the preview ───────────────────────────────────────────────────────────────
 
-def _work_out(cur, frame, flora_id: str, scope: str) -> dict:
+def _work_out(cur, frame, flora_id: str, scope: str, loaded: "Loaded | None" = None) -> dict:
     """What excluding the record would do on this frame. Raises ExclusionRefused
     for a refusal; nothing is written."""
     target = _position(frame, flora_id)
@@ -270,7 +307,7 @@ def _work_out(cur, frame, flora_id: str, scope: str) -> dict:
            if record_id in keys}
     proposed = _proposed(dict.fromkeys(own.values()), scope)
     matched = _matched(keys, proposed)
-    owner = _owners(frame)
+    owner = loaded.owners if loaded else _owners(frame)
 
     reached = {}                                   # position -> its rows this matches
     for record_id in matched:
@@ -278,22 +315,21 @@ def _work_out(cur, frame, flora_id: str, scope: str) -> dict:
             reached.setdefault(owner[record_id], set()).add(record_id)
     # Step 6c drops a row whose corrected identifiers an exclusion matches, so a
     # record corrected onto these identifiers leaves too, whole.
-    identifier_edits = frame.attrs.get("identifier_edits") or {}
     corrected_out = set()
-    for position, source_record_id in enumerate(sources_of):
-        if source_record_id in identifier_edits:
-            values = frame.iloc[position]
-            if transform_sources.matching_exclusion(
-                    proposed, values.get("doi_o"), values.get("doi_r"), values.get("url_r")):
-                corrected_out.add(position)
-                reached[position] = set(_feeders(frame, source_record_id))
+    for position, source_record_id, *identifiers in (loaded.corrected if loaded
+                                                     else _corrected(frame)):
+        if transform_sources.matching_exclusion(proposed, *identifiers):
+            corrected_out.add(position)
+            reached[position] = set(_feeders(frame, source_record_id))
     removed, kept = set(), set()
     for position, rows in reached.items():
         whole = set(_feeders(frame, sources_of[position]))
         (removed if position in corrected_out or whole <= rows else kept).add(position)
 
     # Rows of another source go out where they came in, which keeps its record of it.
-    sources = _sources(cur, set().union(*reached.values()) if reached else set())
+    rows_reached = set().union(*reached.values()) if reached else set()
+    sources = ({r: loaded.others[r] for r in rows_reached if r in loaded.others} if loaded
+               else _sources(cur, rows_reached))
     others = sorted((s for s in sources.values() if s["source"] not in sheet_sources()),
                     key=lambda s: str(s["display_id"]))
     if others:
@@ -441,6 +477,20 @@ def exclude(cur, flora_id: str, scope: str, reason, expected_removals, admin: di
     labels the preview showed (the record alone when not given), `expected_matches`
     the identifiers it showed (not checked when not given): a plan that has changed
     since is refused."""
+    text, handle = asked(scope, reason, admin)
+    _lock(cur)
+    before = flora_service.dataset(cur)
+    prepared = prepare(cur, before, flora_id, scope, expected_removals, expected_matches)
+    added = insert(cur, prepared, text, handle)
+    # One rebuild, which sees the new rows (they change the cache signature). Rolled
+    # back with the transaction if it is wrong; the frame it caches is keyed on rows
+    # that then never existed, so no later request is served it.
+    verify(cur, before, flora_service.dataset(cur), [prepared])
+    return finish(cur, prepared, added, text, handle)
+
+
+def asked(scope: str, reason, admin: dict) -> tuple:
+    """The reason and the handle an exclusion is recorded under, or a refusal."""
     _check_scope(scope)
     text = clean_reason(reason)
     handle = _text(admin.get("handle"))
@@ -448,16 +498,31 @@ def exclude(cur, flora_id: str, scope: str, reason, expected_removals, admin: di
         raise ExclusionRefused(422, "reserved_handle",
                                "Exclusions are recorded under your admin handle, and this one is "
                                "the name of the nightly sync's own rows. Ask for another handle.")
-    _lock(cur)
-    earlier = _earlier(cur, flora_id)
-    before = flora_service.dataset(cur)
+    return text, handle
+
+
+def _earlier_in(exclusions: list, *ids) -> "dict | None":
+    """_earlier() from the rows a batch has read."""
+    ids = {i for i in ids if i}
+    return next((row for row in exclusions
+                 if row["flora_id"] in ids or row["export_id"] in ids), None)
+
+
+def prepare(cur, before, flora_id: str, scope: str, expected_removals, expected_matches=None,
+            loaded: "Loaded | None" = None) -> dict:
+    """What exclude() is about to do (_work_out), refused if it is not what the preview
+    showed. Reads only; with `loaded`, nothing but the frame."""
+    def earlier_of(*ids):
+        return _earlier_in(loaded.exclusions, *ids) if loaded else _earlier(cur, *ids)
+
+    earlier = earlier_of(flora_id)
     if earlier is not None:
         if _position(before, flora_id) is None:
             raise ExclusionRefused(409, "already_excluded",
                                    "This record is already excluded. Reload the grid.")
         raise _stale(earlier)
-    worked = _work_out(cur, before, flora_id, scope)
-    earlier = _earlier(cur, worked["flora_id"], worked["export_id"])
+    worked = _work_out(cur, before, flora_id, scope, loaded)
+    earlier = earlier_of(worked["flora_id"], worked["export_id"])
     if earlier is not None:
         raise _stale(earlier)
     labels = sorted(r["label"] for r in worked["removes"])
@@ -469,8 +534,13 @@ def exclude(cur, flora_id: str, scope: str, reason, expected_removals, admin: di
         raise ExclusionRefused(409, "plan_changed",
                                "What this would take out of FLoRA, or what it matches on, has "
                                "changed since the preview. Open the preview again.", removes=labels)
+    return {**worked, "asked": flora_id, "labels": labels}
+
+
+def insert(cur, prepared: dict, text: str, handle: str) -> list:
+    """The transform_exclusions rows of one exclusion, as they were added."""
     added = []
-    for exclusion in worked["matches_on"]:
+    for exclusion in prepared["matches_on"]:
         cur.execute(
             """
             INSERT INTO transform_exclusions
@@ -479,43 +549,51 @@ def exclude(cur, flora_id: str, scope: str, reason, expected_removals, admin: di
             RETURNING exclusion_id::text AS exclusion_id, doi_o, doi_r, url_r, added_at
             """,
             (exclusion["doi_o"], exclusion["doi_r"], exclusion["url_r"], text, handle,
-             worked["flora_id"], worked["export_id"]))
+             prepared["flora_id"], prepared["export_id"]))
         added.append(dict(cur.fetchone()))
+    return added
 
-    # One rebuild, which sees the new rows (they change the cache signature). Rolled
-    # back with the transaction if it is wrong; the frame it caches is keyed on rows
-    # that then never existed, so no later request is served it.
-    after = flora_service.dataset(cur)
-    owner_after = _owners(after)
-    target = worked["record"]
-    left = [record_id for record_id in _feeders(before, _row(before, flora_id)["source_record_id"])
-            if record_id in owner_after]
-    if _row(after, flora_id) is not None or left:
-        raise ExclusionRefused(409, "not_removed",
-                               f"{target['label']} would stay in FLoRA, built from source rows this "
-                               "exclusion does not match, so nothing was changed.")
-    staying = sorted(set(labels) & _registered(after))
-    if staying:
-        raise ExclusionRefused(409, "not_removed",
-                               f"{_named(staying)} would stay in FLoRA, which the preview said would "
-                               "leave, so nothing was changed.")
-    owner_before = _owners(before)
+
+def verify(cur, before, after, excluded: list) -> None:
+    """Refuse the rebuild `after` unless exactly the records of these exclusions left
+    (prepare()'s answers; none, for a batch that only edits), and no row of another source."""
+    owner_before, owner_after = _owners(before), _owners(after)
+    registered, labels = _registered(after), set()
+    for prepared in excluded:
+        flora_id = prepared["asked"]
+        left = [record_id for record_id in _feeders(before, _row(before, flora_id)["source_record_id"])
+                if record_id in owner_after]
+        if _row(after, flora_id) is not None or left:
+            raise ExclusionRefused(409, "not_removed",
+                                   f"{prepared['record']['label']} would stay in FLoRA, built from "
+                                   "source rows this exclusion does not match, so nothing was changed.")
+        staying = sorted(set(prepared["labels"]) & registered)
+        if staying:
+            raise ExclusionRefused(409, "not_removed",
+                                   f"{_named(staying)} would stay in FLoRA, which the preview said "
+                                   "would leave, so nothing was changed.")
+        labels.update(prepared["labels"])
     lost = sorted(display_id for record_id, display_id in _nonsheet(cur).items()
                   if record_id in owner_before and record_id not in owner_after)
     if lost:
         raise ExclusionRefused(409, "other_sources",
                                f"This would also take {_named(lost)} out of FLoRA, which are not from "
                                "the entry sheets, so nothing was changed.")
-    vanished = sorted(_registered(before) - _registered(after) - set(labels))
+    vanished = sorted(_registered(before) - registered - labels)
     if vanished:
         raise ExclusionRefused(409, "unexpected_effect",
                                f"This would also take {_named(vanished)} out of FLoRA, which the "
                                "preview did not show, so nothing was changed.", removes=vanished)
-    _log(cur, "excluded", handle, flora_id=worked["flora_id"], export_id=worked["export_id"],
-         scope=scope, rows=added, reason=text, records=labels)
-    return {"flora_id": worked["flora_id"], "export_id": worked["export_id"], "scope": scope,
-            "reason": text, "exclusions": added, "removed": labels,
-            "head": f"Excluded {target['label']}"
+
+
+def finish(cur, prepared: dict, added: list, text: str, handle: str) -> dict:
+    """Log an exclusion that was made, and answer what it did."""
+    labels = prepared["labels"]
+    _log(cur, "excluded", handle, flora_id=prepared["flora_id"], export_id=prepared["export_id"],
+         scope=prepared["scope"], rows=added, reason=text, records=labels)
+    return {"flora_id": prepared["flora_id"], "export_id": prepared["export_id"],
+            "scope": prepared["scope"], "reason": text, "exclusions": added, "removed": labels,
+            "head": f"Excluded {prepared['record']['label']}"
                     + (f" and {len(labels) - 1} other record" + ("" if len(labels) == 2 else "s")
                        if len(labels) > 1 else "") + ".",
             "effect": EFFECT}

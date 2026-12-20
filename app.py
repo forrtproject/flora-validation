@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import psycopg2
@@ -27,7 +27,7 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 import hashlib
 import hmac
@@ -37,6 +37,7 @@ import consensus_engine
 import extra_originals
 import paper_review
 from consensus_engine import DECIDED_STATUSES, NO_OUTCOME, removal_proposed
+import flora_batch
 import flora_exclusions
 import flora_service
 import flora_store
@@ -7595,6 +7596,96 @@ def admin_flora_exclude(flora_id: str, req: FloraExclusion, request: Request,
                target_kind="flora_record", target_id=result["export_id"] or result["flora_id"],
                detail=flora_exclusions.audit_detail(result))
     return result
+
+
+# Many changes in one request, made together or not at all with one rebuild between
+# them, for scripts/flora_admin.py. Declared before /flora/{flora_id}, which would
+# otherwise take "batch" for a record id. The logic lives in flora_batch.py.
+
+class _FloraBatchChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # What the answer and a refusal call this change.
+    number: int = Field(ge=1, le=1_000_000)
+    id: str = Field(min_length=1, max_length=100)
+
+
+# Far above what any field holds; there to refuse a runaway body. The rules are
+# flora_edits.clean_value's and flora_exclusions.clean_reason's, which say what to fix.
+FloraBatchText = Annotated[str, Field(max_length=100_000)]
+
+
+class _FloraBatchCorrection(_FloraBatchChange):
+    fields: dict[str, FloraBatchText | None] = Field(default={}, max_length=100)
+    version: int
+    notes: dict[str, FloraBatchText] = Field(default={}, max_length=100)
+    # What the check answered for this change, {field: [before, after]}. A batch is
+    # refused unless the change does exactly that; not needed for a check.
+    expected_changes: dict[str, list] | None = Field(default=None, max_length=100)
+
+
+class FloraBatchEdit(_FloraBatchCorrection):
+    action: Literal["edit"]
+    revert: list[str] = Field(default=[], max_length=100)
+
+
+class FloraBatchTypeChange(_FloraBatchCorrection):
+    action: Literal["change-type"]
+    type: Literal["replication", "reproduction"]
+
+
+class FloraBatchExclusion(_FloraBatchChange):
+    action: Literal["exclude"]
+    scope: Literal["pair", "paper"]
+    reason: str = Field(max_length=2000)
+    # The preview's records and identifiers: required here, so that a batch never
+    # takes out a record nobody was shown.
+    expected_removals: list[str] = Field(max_length=1000)
+    expected_matches: list[dict[str, str | None]] = Field(max_length=1000)
+
+
+class FloraBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    batch_id: UUID                # made by the caller, who can ask afterwards what became of it
+    check: bool                   # true: only say what it would do
+    changes: list[Annotated[FloraBatchEdit | FloraBatchTypeChange | FloraBatchExclusion,
+                            Field(discriminator="action")]] = Field(min_length=1, max_length=500)
+
+    @field_validator("changes")
+    @classmethod
+    def numbered_once(cls, changes):
+        if len({change.number for change in changes}) != len(changes):
+            raise ValueError("two changes have the same number")
+        return changes
+
+
+def _batch_call(fn, *args):
+    """Run a flora_batch call, turning its refusals into HTTP errors."""
+    try:
+        return fn(*args)
+    except flora_batch.BatchRefused as exc:
+        raise HTTPException(exc.status, detail=exc.detail) from exc
+
+
+@app.post("/api/admin/flora/batch")
+def admin_flora_batch(req: FloraBatch, request: Request, admin: dict = Depends(current_admin)):
+    """Edits, type changes and exclusions, all made or none. With `check`, what each
+    would do and which are refused, and nothing is written. 409 `batch_refused` names
+    every change that cannot be made."""
+    changes = [change.model_dump() for change in req.changes]
+    with db() as cur:
+        if req.check:
+            return _batch_call(flora_batch.check, cur, changes, admin)
+        return _batch_call(
+            flora_batch.apply, cur, str(req.batch_id), changes, admin,
+            lambda action, **fields: _audit(cur, action, request, actor=admin, **fields))
+
+
+@app.get("/api/admin/flora/batch/{batch_id}")
+def admin_flora_batch_status(batch_id: UUID, admin: dict = Depends(current_admin)):
+    """Whether a batch was made, for a caller whose answer was lost: applied, running
+    or not_applied."""
+    with db() as cur:
+        return flora_batch.status(cur, str(batch_id))
 
 
 @app.get("/api/admin/flora/{flora_id}")
