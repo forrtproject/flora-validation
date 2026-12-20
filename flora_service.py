@@ -181,12 +181,15 @@ def _current(cur) -> "tuple[pd.DataFrame, list]":
     # not depend on whether a later frame operation carries them along.
     dedup_log = list(frame.attrs.get("preprint_dedup_log") or [])
     # The same for what an exclusion made here works from (flora_exclusions.py): the
-    # rows feeding each record, what step 3 matches each row on, and the rows whose
-    # identifiers were corrected, which step 6c checks against the exclusions again.
+    # rows feeding each record, what step 3 matches each row on, the rows step 0 left
+    # out for an exclusion of one record, the rows a replication-side ruling dropped
+    # (and what for), and the rows whose identifiers were corrected, which step 6c
+    # checks against the exclusions again.
     # Shared, not copied: every filter and page of the tab would otherwise deep-copy
     # these dicts of one entry per source row. Nothing changes them after the build.
     feeders = {key: transform_sources.SharedAttr(frame.attrs.get(key) or {})
-               for key in ("merged_record_ids", "exclusion_keys", "identifier_edits")}
+               for key in ("merged_record_ids", "exclusion_keys", "record_exclusions",
+                           "ruled_out", "identifier_edits")}
     frame = flora_registry.attach_ids(cur, frame)
     frame = _attach_merged_ids(cur, frame)
     frame = flora_edits.apply(cur, frame)

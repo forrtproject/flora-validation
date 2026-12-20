@@ -7519,10 +7519,11 @@ def admin_flora_manual_restore(ref: str, req: ManualRecordAction, request: Reque
 
 
 # Records excluded in this tab (flora_exclusions.py): one transform_exclusions row per
-# pair or replication paper, keyed as the build's step 3 sees it, and restored by
-# deleting those rows. The record leaves the tab at once and the public data at the
-# next pipeline run. Declared before /flora/{flora_id}, which would otherwise take
-# "exclusions" for a record id. The logic lives in flora_exclusions.py.
+# source row of the record ("this record only", whatever its sources), or per pair or
+# replication paper as the build's step 3 sees it (entry-sheet records only), and
+# restored by deleting those rows. The record leaves the tab at once and the public
+# data at the next pipeline run. Declared before /flora/{flora_id}, which would
+# otherwise take "exclusions" for a record id. The logic lives in flora_exclusions.py.
 
 def _exclusion_call(fn, *args, **kwargs):
     """Run a flora_exclusions call, turning its refusals into HTTP errors."""
@@ -7533,15 +7534,16 @@ def _exclusion_call(fn, *args, **kwargs):
 
 
 class FloraExclusion(BaseModel):
-    scope: Literal["pair", "paper"] = "pair"
+    scope: Literal["record", "pair", "paper"] = "pair"
     # Generous bound, there to refuse a runaway body; the rule (3 to 500 characters)
     # is flora_exclusions.clean_reason's, which says what to fix.
     reason: str = Field(max_length=2000)
     # The records the preview showed. The exclusion is refused if they have changed;
     # without them, if it would take any record but this one.
     expected_removals: list[str] | None = Field(default=None, max_length=1000)
-    # The identifiers it showed (matches_on: doi_o, doi_r, url_r). Refused if they
-    # have changed; not checked when absent.
+    # What it showed the rows match on (matches_on: doi_o, doi_r and url_r, or for
+    # "this record only" source_record_id and entry_record_id). Refused if they have
+    # changed; not checked when absent.
     expected_matches: list[dict[str, str | None]] | None = Field(default=None, max_length=1000)
 
 
@@ -7574,10 +7576,11 @@ def admin_flora_exclusion_restore(exclusion_id: UUID, req: FloraExclusionRestore
 
 
 @app.get("/api/admin/flora/{flora_id}/exclude-preview")
-def admin_flora_exclude_preview(flora_id: str, scope: Literal["pair", "paper"] = "pair",
+def admin_flora_exclude_preview(flora_id: str, scope: Literal["record", "pair", "paper"] = "pair",
                                 admin: dict = Depends(current_admin)):
-    """What excluding a record would do: the exclusion rows, the records that would
-    leave, or why it cannot be done here (`refusal`). Reads only."""
+    """What excluding a record would do: the exclusion rows (for "this record only",
+    its source rows, each with what excluding it does where it came from), the records
+    that would leave, or why it cannot be done here (`refusal`). Reads only."""
     with db() as cur:
         return _exclusion_call(flora_exclusions.plan, cur, flora_id, scope)
 
@@ -7585,9 +7588,10 @@ def admin_flora_exclude_preview(flora_id: str, scope: Literal["pair", "paper"] =
 @app.post("/api/admin/flora/{flora_id}/exclude", status_code=201)
 def admin_flora_exclude(flora_id: str, req: FloraExclusion, request: Request,
                         admin: dict = Depends(current_admin)):
-    """Exclude a record fed by entry-sheet rows, with a reason. It leaves this tab at
-    once and the public data at the next pipeline run, which retires its FLoRA ID.
-    A record of another source is refused, naming where it is taken out instead."""
+    """Exclude a record, with a reason: "this record only" whatever its sources, or
+    its pair or replication paper for a record of the entry sheets alone (a record
+    with a row of another source is refused, naming it). It leaves this tab at once
+    and the public data at the next pipeline run, which retires its FLoRA ID."""
     with db() as cur:
         result = _exclusion_call(flora_exclusions.exclude, cur, flora_id, req.scope, req.reason,
                                  req.expected_removals, admin,
@@ -7635,7 +7639,7 @@ class FloraBatchTypeChange(_FloraBatchCorrection):
 
 class FloraBatchExclusion(_FloraBatchChange):
     action: Literal["exclude"]
-    scope: Literal["pair", "paper"]
+    scope: Literal["record", "pair", "paper"]
     reason: str = Field(max_length=2000)
     # The preview's records and identifiers: required here, so that a batch never
     # takes out a record nobody was shown.

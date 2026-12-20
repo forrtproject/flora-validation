@@ -1186,7 +1186,33 @@ def _absorb_by_hand(frame, absorbed, hand_fills=None):
     return frame
 
 
-def _drop_replication(frame, doi_remove, doi_keep, annotate: bool, hand_fills=None):
+def _note_ruled_out(frame, group, dropped, keepers, ruled_out) -> None:
+    """Note in `ruled_out` {source row: [the rows it was dropped for]} for the rows a
+    replication-side ruling drops (the positions in `dropped`, with the rows merged into
+    them) and the rows of their (doi_o, type) group that stay (`keepers`). An exclusion
+    of one record (flora_exclusions.py) reads it: excluding the record that stays would
+    otherwise bring a dropped row back as a record of its own."""
+    if ruled_out is None or "record_id" not in frame.columns:
+        return
+    ids, groups = list(frame["record_id"]), list(group)
+    merged = (list(frame["merged_record_ids"]) if "merged_record_ids" in frame.columns
+              else [None] * len(frame))
+    stays = {}
+    for position in keepers:
+        if not _blank(ids[position]):
+            stays.setdefault(groups[position], []).append(str(ids[position]))
+    for position in dropped:
+        kept_by = stays.get(groups[position])
+        if not kept_by:
+            continue
+        rows = [ids[position], *(merged[position] if isinstance(merged[position], list) else [])]
+        for record_id in rows:
+            if not _blank(record_id):
+                ruled_out.setdefault(str(record_id), list(dict.fromkeys(kept_by)))
+
+
+def _drop_replication(frame, doi_remove, doi_keep, annotate: bool, hand_fills=None,
+                      ruled_out=None):
     """Drop rows carrying the losing doi_r, but ONLY where the surviving one has a
     row of the same type under the same original.
 
@@ -1195,7 +1221,8 @@ def _drop_replication(frame, doi_remove, doi_keep, annotate: bool, hand_fills=No
     being removed because the published version was recorded only as a replication:
     those are two records about one paper, and only one of them has a survivor.
 
-    A row added by hand never removes another source's row (_drop_replication_by_hand)."""
+    A row added by hand never removes another source's row (_drop_replication_by_hand).
+    Given a dict, `ruled_out` notes the rows dropped (_note_ruled_out)."""
     lower_r = frame["doi_r"].apply(lambda v: _s(v).lower())
     lower_o = frame["doi_o"].apply(lambda v: _s(v).lower())
     kind = frame["type"].apply(_s) if "type" in frame.columns else pd.Series("", index=frame.index)
@@ -1210,9 +1237,12 @@ def _drop_replication(frame, doi_remove, doi_keep, annotate: bool, hand_fills=No
     if by_hand.any():
         return _drop_replication_by_hand(
             frame, group, (lower_r == _s(doi_keep).lower()) & in_keeper_group, is_target,
-            by_hand, doi_remove, annotate, hand_fills)
+            by_hand, doi_remove, annotate, hand_fills, ruled_out)
+    is_kept = (lower_r == _s(doi_keep).lower()) & in_keeper_group
+    if ruled_out is not None:
+        _note_ruled_out(frame, group, [p for p, hit in enumerate(is_target) if hit],
+                        [p for p, hit in enumerate(is_kept) if hit], ruled_out)
     if annotate:
-        is_kept = (lower_r == _s(doi_keep).lower()) & in_keeper_group
         if is_kept.any():
             frame.loc[is_kept, "alt_identifier_r"] = [
                 append_alt_identifier(v, doi_remove)
@@ -1222,7 +1252,7 @@ def _drop_replication(frame, doi_remove, doi_keep, annotate: bool, hand_fills=No
 
 
 def _drop_replication_by_hand(frame, group, is_kept, is_target, by_hand, doi_remove, annotate,
-                              hand_fills=None):
+                              hand_fills=None, ruled_out=None):
     """_drop_replication with rows added by hand among the rows, (doi_o, type) group by
     group. "Added by hand" is _yields': rows that only fill blanks. Where the
     replication DOI to keep is held only by rows added by hand and
@@ -1258,6 +1288,14 @@ def _drop_replication_by_hand(frame, group, is_kept, is_target, by_hand, doi_rem
         for p in drop_rows:
             if drop[p] and manual[p] and not hand[p]:
                 drop[p] = False
+    if ruled_out is not None:
+        # The rows each group's dropped rows go for: the rows to keep that stay, or,
+        # turned round, the rows that stay instead.
+        keepers = []
+        for positions in members.values():
+            keepers += ([p for p in positions if kept[p] and not drop[p]]
+                        or [p for p in positions if not drop[p]])
+        _note_ruled_out(frame, group, [p for p, hit in enumerate(drop) if hit], keepers, ruled_out)
     if any(annotated):
         mask = pd.Series(annotated, index=frame.index)
         frame.loc[mask, "alt_identifier_r"] = [
@@ -1348,11 +1386,11 @@ def merge_publication_pair(frame, remove, keep, normalise_outcome=None, hand_fil
 
 def apply_confirmed(frame, confirmed_path: Path = CONFIRMED_PATH,
                     normalise_outcome=None, verbose=True, conflicts_out=None,
-                    rulings=None, hand_fills=None, publication_guards=None):
+                    rulings=None, hand_fills=None, publication_guards=None, ruled_out=None):
     """Step 6a — apply only the confirmed keep_1/keep_2 rows, before enrichment.
 
     `rulings` are admin rulings from the FLoRA tab, overlaid on the file.
-    `hand_fills`: see apply_hand_fills().
+    `hand_fills`: see apply_hand_fills(). `ruled_out`: see _note_ruled_out().
     """
     frame = _ensure_alt_columns(frame.copy())
     confirmed = [r for r in confirmed_decisions(confirmed_path, rulings)
@@ -1373,7 +1411,8 @@ def apply_confirmed(frame, confirmed_path: Path = CONFIRMED_PATH,
             if conflicts_out is not None and not conflicts.empty:
                 conflicts_out.extend(conflicts.to_dict("records"))
         elif (row.get("side") or "").startswith("replication"):
-            frame = _drop_replication(frame, remove, keep, annotate=True, hand_fills=hand_fills)
+            frame = _drop_replication(frame, remove, keep, annotate=True, hand_fills=hand_fills,
+                                      ruled_out=ruled_out)
 
     originals = [r for r in confirmed if (r.get("side") or "").startswith("original")
                  and r.get("side") != "original (publication link)"]
@@ -1437,11 +1476,12 @@ def _against_another_source(frame, candidate, remove, keep) -> bool:
 def resolve(frame, confirmed_path: Path = CONFIRMED_PATH,
             candidates_out: Path = CANDIDATES_PATH,
             title_threshold=TITLE_THRESHOLD, normalise_outcome=None, verbose=True,
-            conflicts_out=None, open_review_issue=False, rulings=None, hand_fills=None):
+            conflicts_out=None, open_review_issue=False, rulings=None, hand_fills=None,
+            ruled_out=None):
     """Step 7d — detect candidates and apply overrides or the default rule.
 
     `rulings` are admin rulings from the FLoRA tab, overlaid on the file.
-    `hand_fills`: see apply_hand_fills().
+    `hand_fills`: see apply_hand_fills(). `ruled_out`: see _note_ruled_out().
     """
     frame = _ensure_alt_columns(frame.copy())
     candidates = find_duplicates(frame, title_threshold, verbose)
@@ -1512,7 +1552,8 @@ def resolve(frame, confirmed_path: Path = CONFIRMED_PATH,
             continue
         frame = _drop_replication(
             frame, decision["doi_remove"], decision["doi_keep"],
-            annotate=decision["applied_action"] in confirmed_actions, hand_fills=hand_fills)
+            annotate=decision["applied_action"] in confirmed_actions, hand_fills=hand_fills,
+            ruled_out=ruled_out)
 
     originals = [d for d in decisions
                  if d["side"].startswith("original") and not _blank(d["doi_remove"])]

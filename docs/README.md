@@ -1512,35 +1512,81 @@ withdrawn (its source row marked deleted) and restored with the same id. `valida
 
 ## Excluding a record
 
-An admin takes a record fed by entry-sheet rows out of FLoRA from its editor in the
-FLoRA tab (**Exclude from FLoRA…**, `flora_exclusions.py`), with a reason of 3 to 500
-characters. "This pair only" adds a `transform_exclusions` row per (`doi_o`, `doi_r`)
-pair its rows carry; "the whole replication paper" one per `doi_r`, or per `url_r` for
-a report without a DOI, which also takes every row giving that link. The rows are keyed
-on the identifiers the build's step 3 compares, after confirmed preprint rulings and
-before automatic ones and corrections, and carry the admin's handle and the record's
-`flora_id` and `export_id`. The dialog previews the records that would leave and the
-save refuses a plan that changed since. It leaves the tab at once; Download full CSV and
-the public API change at the next pipeline run, which retires its FLoRA ID (the
-corrections stay in its log). **Excluded** lists these exclusions, and the rows a
-script added before the screen, with Restore: the rows are deleted, so the record is
-back in the tab at once under the same FLoRA ID and public at the next run. Each exclude
-and restore also writes a `flora_exclusion_log` row in the same transaction (who, when,
-the reason or note, the rows and the FLoRA IDs), never updated or deleted, so who
-excluded a record is still known after the restore deleted its rows and after
-`security_events` pruned the audit event (a year); **Excluded** shows it under History.
-An exclusion whose identifiers have since changed (a preprint ruling, a correction, a
-sheet edit) matches nothing, so its record comes back: **Excluded** flags it, and the
-record cannot be excluded again until that one is restored.
-A record with a row of another source (validated, adjudicated, added by hand) is
-refused, naming where that row is taken out instead. Details:
+An admin takes a record out of FLoRA from its editor in the FLoRA tab (**Exclude from
+FLoRA…**, `flora_exclusions.py`), with a reason of 3 to 500 characters, in one of three
+ways. Each adds `transform_exclusions` rows that carry the admin's handle and the
+record's `flora_id` and `export_id`:
+
+- **This record only** (the default), whatever its sources: one row per source row the
+  record is built from, its own and those merged into it (`source_record_id`; a row
+  validated on this website also by its entry, `entry_record_id`). The build drops
+  those rows before anything else (step 0), so they merge with nothing and fill nothing,
+  and nothing else leaves FLoRA. It works through the exclusion, never through the
+  source's own tool, and the preview says for each row what that means where it came
+  from:
+  - an entry-sheet row stays in Source Records as the sheet has it;
+  - a row validated on this website: the entry stays validated in Entries and in the
+    daily validated export (`data/validated_export.csv`). A resolve in Entries writes a
+    new validated row, and so a new source row and VAL ID, for the same entry: that row
+    is dropped too, by its entry, so editing the entry does not bring the record back;
+  - a record added by hand: the entry stays active and shows that it is excluded.
+    Withdraw (under Added by hand) remains the tool when the entry itself is wrong;
+    withdrawing an excluded entry leaves its exclusion taking nothing out, which
+    **Excluded** says;
+  - an adjudicated answer stays published in Disagreements, and publishing it again
+    brings back the same source row, still excluded.
+
+  A row entered later with the same identifiers is not excluded (a sheet row
+  re-imported under a new sheet ID among them): **Excluded** names a record in FLoRA
+  with the identifiers of an excluded row. A row ruled a duplicate of an excluded row
+  leaves with it, as with the other two ways. So does a preprint that a ruling in
+  Preprint duplicates dropped in favour of the record (and one dropped for that one in
+  turn): the build records what each replication-side ruling dropped and for which rows
+  (`attrs["ruled_out"]`), and step 0 runs before the rulings, so without it the
+  preprint would come back as a record of its own. The preview lists it, with that
+  reason.
+- **This pair only**: a row per (`doi_o`, `doi_r`) pair its rows carry.
+- **The whole replication paper**: a row per `doi_r`, or per `url_r` for a report
+  without a DOI, which also takes every row giving that link.
+
+The last two match every row with those identifiers, in every entry sheet, now and
+later, so they take entry-sheet records only: one that would reach a row of another
+source (validated, adjudicated, added by hand) is refused, naming it, and points to
+"This record only". Their rows are keyed on the identifiers the build's step 3
+compares, after confirmed preprint rulings and before automatic ones and corrections.
+
+The dialog previews the records that would leave (and, for "this record only", the
+source rows) and the save refuses a plan that changed since. It leaves the tab at once;
+Download full CSV and the public API change at the next pipeline run, which retires its
+FLoRA ID (the corrections stay in its log). The save rebuilds once in its transaction
+and keeps nothing unless the record is gone, no record the preview did not show went,
+and no row of another source went, other than the record's own rows under "this record
+only". Under "this record only" alone, every other record must be built from the same
+source rows as before: none taken out, none losing rows, no two merged (three reports
+of one pair, kept apart by their links, merge once one of them goes) and no row back
+as a record of its own; the refusal names which. A batch leaves out of that the records
+it edits, which its own check covers. A restore names every record it brings back,
+also one with no FLoRA ID yet (an entry validated again since).
+**Excluded** lists these exclusions, and the rows a script added before the screen,
+with Restore: the rows are deleted, so the record is back in the tab at once under the
+same FLoRA ID and public at the next run. Each exclude and restore also writes a
+`flora_exclusion_log` row in the same transaction (who, when, the reason or note, the
+rows, with each source row's display ID and source for "this record only", and the
+FLoRA IDs), never updated or deleted, so who excluded a record is still known after the
+restore deleted its rows and after `security_events` pruned the audit event (a year);
+**Excluded** shows it under History. An exclusion that takes nothing out any more is
+flagged and must be restored before the record can be excluded again: a pair or paper
+exclusion whose identifiers have since changed (a preprint ruling, a correction, a
+sheet edit), or a "this record only" exclusion whose rows were withdrawn, deleted or
+ruled duplicates (each row's state is listed). Details:
 [SOURCE_RECORDS.md §11](SOURCE_RECORDS.md#exclude-a-paper-from-the-output).
 
 ## FLoRA-tab changes from the command line
 
 `scripts/flora_admin.py` makes the FLoRA tab's changes from a terminal, for an admin or
 a coding agent working for one: find and show a record, edit and revert fields, change
-the type, exclude and restore, withdraw and restore a record added by hand. It signs in
+the type, exclude (`--scope record`, `pair` or `paper`) and restore, withdraw and restore a
+record added by hand. It signs in
 with the admin's own handle and password (`FLORA_ADMIN_HANDLE`, `FLORA_ADMIN_PASSWORD`
 in a `.env` given with `--env`; `FLORA_ADMIN_URL` defaults to the live site and must be
 https) and calls the same admin routes as the tab. So each change carries that admin's
@@ -1559,11 +1605,12 @@ the record gets, or says that the DOI has not been looked up yet. With `--json`,
 holds the same lines.
 
 `batch FILE.json` takes up to 500 such changes, one per record (a hand-added entry counts
-as the FLoRA record it feeds): its dry run leaves out, and names, the ones that cannot be
-made, prints one code for the rest, and says how they would be made:
+as the FLoRA record it feeds, and so does each source row an exclusion of "this record
+only" names): its dry run leaves out, and names, the ones that cannot be made, prints one
+code for the rest, and says how they would be made:
 
-- **Together**: edits, type changes and exclusions go in one request (below), all of them
-  or none.
+- **Together**: edits, type changes and exclusions of any scope go in one request (below),
+  all of them or none.
 - **One at a time**, after those: `restore-exclusion`, `withdraw` and `restore-withdrawn`,
   in order. They stop at the first refusal, naming what was made, what was not, and what
   was sent without an answer. The website has no batch for them: what a restore brings back
@@ -1582,16 +1629,19 @@ repository (standard library only). How an agent uses it: [AGENTS.md](../AGENTS.
 
 Every save rebuilds FLoRA once, to write through what follows from it and to check an
 exclusion: seconds each, so hundreds of them one by one can take an hour. `flora_batch.py`
-makes up to 500 edits, type changes and exclusions in one transaction with one rebuild.
+makes up to 500 edits, type changes and exclusions (of any scope) in one transaction with
+one rebuild.
 What a change is, what refuses it and what it logs are the single save's own functions
 (`flora_edits.prepare_save`, `prepare_type_change`, `flora_exclusions.prepare`), and the
 tables end up as they would one by one.
 
 - **No change is made that the check did not show.** Each edit is sent back with what the
   check answered (`expected_changes`: every field it corrects, before and after), each
-  exclusion with its preview's records and identifiers. Each is worked out again under the
-  locks and refused if it differs. After the rebuild, exactly the named records must have
-  left FLoRA, no row of another source may have, and no row merged into a record may have
+  exclusion with its preview's records and identifiers (or, for "this record only", its
+  source rows). Each is worked out again under the locks and refused if it differs. After
+  the rebuild, exactly the named records must have left FLoRA, no row of another source may
+  have but those of a record excluded "this record only" (when those are all its
+  exclusions, no other source row at all), and no row merged into a record may have
   come back as a record of its own (`unexpected_effect`, naming the edit). That happens when
   a publication link had made two rows one record and the edit changes its identifiers; a
   single save allows it. What merely follows from a correction is not listed field by field:
@@ -1727,6 +1777,11 @@ combinations and prevent self-reference.
 
 `transform_sources.py` is read-only with respect to PostgreSQL. It:
 
+0. drops the source rows of records excluded "this record only" (`transform_exclusions`
+   rows with `source_record_id`; a validated row also by its entry, `entry_record_id`),
+   before any other step, so they merge with nothing and fill nothing. It records which
+   rows it dropped for which exclusion (`attrs["record_exclusions"]`). Until the website
+   has added the columns, it reads the exclusions as before (`has_record_exclusions`);
 1. normalizes replication outcomes through `outcome_alias` and derives the flat
    reproduction compatibility outcome directly from the two authoritative axes;
 2. cleans DOI prefixes, case, whitespace, and known scraped suffixes;
@@ -1811,7 +1866,7 @@ be reviewed as executable migration history, not only fresh-install DDL.
 | `flora_record_changes` | Append-only change log of FLoRA records: one row per save with who, note, `[before, after]` per field and the corrections in force; the newest row per record is re-applied by every build |
 | `source_sync_runs` | Per-source freshness, gate result, counts, and payload hash |
 | `source_display_counters` | Last sequential number handed out per source |
-| `transform_exclusions` | DOI/URL decisions omitted from transformed output: rows the exclusions sync replaces (`added_by` `sheet`, `notebook`, `notebook-cos`), and rows an admin added in the FLoRA tab (their handle, and the record's `flora_id` and `export_id`) or a script before it, which the sync leaves alone |
+| `transform_exclusions` | Decisions omitted from transformed output, by DOI/URL or, for "this record only", by source row (`source_record_id`, and a validated row's entry, `entry_record_id`; CHECK `transform_exclusions_keyed`: identifiers or one source row, never both): rows the exclusions sync replaces (`added_by` `sheet`, `notebook`, `notebook-cos`), and rows an admin added in the FLoRA tab (their handle, and the record's `flora_id` and `export_id`) or a script before it, which the sync leaves alone |
 | `flora_exclusion_log` | One row per exclude or restore made in the FLoRA tab: who, when, the reason or note, the `transform_exclusions` rows (on a restore with their `added_by` and `added_at`) and the FLoRA IDs; never updated or deleted, so who excluded a record outlives the restore |
 | `preprint_dedup_decisions` | Admin rulings on preprint duplicate pairs, made in the FLoRA tab |
 | `outcome_alias` | Replication raw-to-canonical outcome lookup |
@@ -1960,10 +2015,10 @@ All answer 503 while the feature is switched off or not set up.
 | GET | `/api/admin/source-records/duplicates` | Cross-table fingerprint groups |
 | POST | `/api/admin/source-records/{record_id}/duplicate` | Mark distinct/duplicate and survivor |
 | GET | `/api/admin/source-records/{record_id}` | Detail, history, duplicates, FLoRA records fed, neighbors |
-| GET | `/api/admin/flora/exclusions` | Exclusions made in the FLoRA tab (and by scripts before it), one entry per exclusion, and `history`: the latest 200 excludes and restores from `flora_exclusion_log` |
+| GET | `/api/admin/flora/exclusions` | Exclusions made in the FLoRA tab (and by scripts before it), one entry per exclusion (for "this record only" also `rows`, each source row with where it stands, and `lookalikes`, records in FLoRA with the identifiers of an excluded row), and `history`: the latest 200 excludes and restores from `flora_exclusion_log` |
 | POST | `/api/admin/flora/exclusions/{exclusion_id}/restore` | `{note}`: delete that exclusion's rows; the record is back in the tab at once and public at the next pipeline run. 409 for a sheet or notebook row |
-| GET | `/api/admin/flora/{flora_id}/exclude-preview` | `?scope=pair\|paper`: the exclusion rows, the records that would leave, or a `refusal` (reads only) |
-| POST | `/api/admin/flora/{flora_id}/exclude` | `{scope, reason, expected_removals, expected_matches}`: exclude a record fed by entry-sheet rows (201). 409 `other_sources`, `not_removed`, `already_excluded`, `stale_exclusion`, `plan_changed`; 422 for a missing identifier or reason |
+| GET | `/api/admin/flora/{flora_id}/exclude-preview` | `?scope=record\|pair\|paper` (default `pair`): the exclusion rows (for `record`, also `rows`: each source row with its source and what excluding it does there), the records that would leave, or a `refusal` (reads only) |
+| POST | `/api/admin/flora/{flora_id}/exclude` | `{scope, reason, expected_removals, expected_matches}`: exclude a record, `record` whatever its sources, `pair` or `paper` for one fed by entry-sheet rows only (201). `expected_matches` is the preview's `matches_on` (`doi_o`, `doi_r`, `url_r`, or `source_record_id`, `entry_record_id`). 409 `other_sources`, `not_removed`, `already_excluded`, `stale_exclusion`, `plan_changed`, `unexpected_effect`; 422 for a missing identifier or reason |
 | POST | `/api/admin/flora/batch` | `{batch_id, check, changes}`: up to 500 edits, type changes and exclusions, all made or none, with one rebuild. `check: true` writes nothing and answers what each would change and which are refused. 409 `batch_refused` (with `refused`: every one that cannot be made), `nightly`, `pipeline_running`, `batch_running`, `already_running`, `already_applied`, `unexpected_effect`; 503 `busy`, `not_recorded` |
 | GET | `/api/admin/flora/batch/{batch_id}` | Whether that batch was made: `applied` (when, by whom, counts), `running` or `not_applied` |
 | GET | `/api/admin/flora/{flora_id}` | FLoRA record with its editable fields, corrections and history |

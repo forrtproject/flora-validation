@@ -916,3 +916,41 @@ def test_issue_filing_is_off_by_default():
     when somebody opens a page."""
     import inspect
     assert inspect.signature(pdd.resolve).parameters["open_review_issue"].default is False
+
+
+def _ruled_frame(rows):
+    return pd.DataFrame([{"record_id": r, "doi_o": "10.1/orig", "doi_r": doi, "type": "replication",
+                          "source": source, "merged_record_ids": merged, "alt_identifier_r": None}
+                         for r, doi, source, merged in rows])
+
+
+def test_a_dropped_preprint_is_noted_with_the_row_it_was_dropped_for():
+    """An exclusion of one record reads it (flora_exclusions._ruled_out_with): the rows
+    merged into the dropped row come with it, and a row of another original is not
+    touched."""
+    frame = pd.concat([_ruled_frame([("journal", "10.1/journal", "replications", []),
+                                     ("preprint", "10.31234/osf.io/x", "replications", ["folded"])]),
+                       pd.DataFrame([{"record_id": "elsewhere", "doi_o": "10.1/other",
+                                      "doi_r": "10.31234/osf.io/x", "type": "replication",
+                                      "source": "replications", "merged_record_ids": [],
+                                      "alt_identifier_r": None}])], ignore_index=True)
+    ruled_out = {}
+    out = pdd._drop_replication(frame, "10.31234/osf.io/x", "10.1/journal", annotate=True,
+                                ruled_out=ruled_out)
+    assert list(out["record_id"]) == ["journal", "elsewhere"]
+    assert ruled_out == {"preprint": ["journal"], "folded": ["journal"]}
+    # Not asked for: nothing noted, and the result is the same.
+    assert list(pdd._drop_replication(frame, "10.31234/osf.io/x", "10.1/journal",
+                                      annotate=True)["record_id"]) == ["journal", "elsewhere"]
+
+
+def test_a_dropped_row_beside_rows_added_by_hand_is_noted_too():
+    frame = _ruled_frame([("journal", "10.1/journal", "replications", []),
+                          ("preprint", "10.31234/osf.io/x", "replications", []),
+                          ("by-hand", "10.31234/osf.io/x", pdd.MANUAL_SOURCE, [])])
+    ruled_out = {}
+    out = pdd._drop_replication(frame, "10.31234/osf.io/x", "10.1/journal", annotate=True,
+                                ruled_out=ruled_out)
+    assert list(out["record_id"]) == ["journal"]
+    assert out.iloc[0]["merged_record_ids"] == ["by-hand"]          # absorbed, so a feeder
+    assert ruled_out == {"preprint": ["journal"], "by-hand": ["journal"]}

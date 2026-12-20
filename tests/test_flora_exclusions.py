@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 import flora_edits
 import flora_exclusions
 import flora_service
+import manual_records
 import preprint_dedup
 import security_events
 import sync_exclusions
@@ -55,12 +56,16 @@ def source(display_id, **values):
 
 class Db:
     """The tables the build and the service read, in memory. A save's INSERT lands in
-    `exclusions`, so the rebuild in its transaction sees it."""
+    `exclusions`, so the rebuild in its transaction sees it. `gone` are source rows the
+    build no longer reads (deleted, or ruled a duplicate), with what Source Records
+    says of them."""
 
-    def __init__(self, *rows, exclusions=(), metadata=None, job=None):
+    def __init__(self, *rows, exclusions=(), metadata=None, job=None, gone=()):
         self.rows = list(rows)
+        self.gone = list(gone)
         self.exclusions = [{"exclusion_id": str(uuid.uuid4()), "added_by": "sheet",
                             "doi_o": None, "url_r": None, "flora_id": None, "export_id": None,
+                            "source_record_id": None, "entry_record_id": None,
                             **e} for e in exclusions]
         self.metadata = metadata or {}
         self.job = job
@@ -79,15 +84,26 @@ class Db:
         return list(self.result)
 
     def _answer(self, sql, params):
+        if "FROM pg_attribute" in sql:                  # the columns of a record's exclusion
+            return [{"present": True}]
         if "to_regclass" in sql:
             return [{"present": False}]
         if "FROM outcome_alias" in sql:
             return [{"raw_value": v, "canonical_value": v} for v in REPLICATION_OUTCOMES]
+        if sql.startswith("INSERT INTO transform_exclusions (source_record_id"):
+            source_record_id, entry_record_id, reason, added_by, flora_id, export_id = params
+            row = {"exclusion_id": str(uuid.uuid4()), "doi_o": None, "doi_r": None, "url_r": None,
+                   "source_record_id": source_record_id, "entry_record_id": entry_record_id,
+                   "reason": reason, "added_by": added_by, "flora_id": flora_id,
+                   "export_id": export_id, "added_at": datetime(2026, 12, 7, tzinfo=timezone.utc)}
+            self.exclusions.append(row)
+            return [row]
         if sql.startswith("INSERT INTO transform_exclusions"):
             doi_o, doi_r, url_r, reason, added_by, flora_id, export_id = params
             row = {"exclusion_id": str(uuid.uuid4()), "doi_o": doi_o, "doi_r": doi_r,
                    "url_r": url_r, "reason": reason, "added_by": added_by, "flora_id": flora_id,
-                   "export_id": export_id, "added_at": datetime(2026, 12, 7, tzinfo=timezone.utc)}
+                   "export_id": export_id, "source_record_id": None, "entry_record_id": None,
+                   "added_at": datetime(2026, 12, 7, tzinfo=timezone.utc)}
             self.exclusions.append(row)
             return [row]
         if sql.startswith("INSERT INTO flora_exclusion_log"):
@@ -99,19 +115,33 @@ class Db:
         if "FROM flora_exclusion_log" in sql:
             return [dict(row) for row in reversed(self.log)][:params[0]]
         if "FROM transform_exclusions WHERE flora_id = ANY(%s) OR export_id = ANY(%s)" in sql:
-            return [{"added_by": e["added_by"], "added_at": e.get("added_at")} for e in self.exclusions
+            return [{"added_by": e["added_by"], "added_at": e.get("added_at"),
+                     "source_record_id": e.get("source_record_id")} for e in self.exclusions
                     if e["flora_id"] in params[0] or e["export_id"] in params[1]]
         if "FROM transform_exclusions" in sql:
             return [dict(e) for e in self.exclusions]
         if "FROM source_sync_jobs" in sql:
             return [{"job_id": self.job}] if self.job else []
+        if "FROM source_records s LEFT JOIN source_records d" in sql:       # the list's rows
+            return [{"record_id": r["record_id"], "display_id": r["display_id"], "source": r["source"],
+                     **{k: r.get(k) for k in ("type", "doi_o", "doi_r", "url_r", "deleted_reason",
+                                              "duplicate_status", "duplicate_of")},
+                     "deleted": bool(r.get("deleted_reason"))}
+                    for r in self.rows + self.gone if r["record_id"] in params[0]]
         if "FROM source_records WHERE record_id = ANY" in sql:
-            return [{"record_id": r["record_id"], "display_id": r["display_id"], "source": r["source"]}
-                    for r in self.rows if r["record_id"] in params[0]]
+            return [_named(r) for r in self.rows + self.gone if r["record_id"] in params[0]]
         if "FROM source_records WHERE deleted_at IS NULL AND NOT" in sql:
             return [{"record_id": r["record_id"], "display_id": r["display_id"]}
                     for r in self.rows if r["source"] not in params[0]]
+        if "entry_record_id FROM source_records WHERE deleted_at IS NULL" in sql:
+            return [_named(r) for r in self.rows]
         return []
+
+
+def _named(row):
+    """A source row as flora_exclusions reads it: its IDs, source and entry."""
+    return {"record_id": row["record_id"], "display_id": row["display_id"], "source": row["source"],
+            "entry_record_id": row.get("entry_record_id") if row["source"] == "validated" else None}
 
 
 def dataset(cur):
@@ -178,6 +208,7 @@ def test_the_tab_keeps_what_its_build_matched_on(monkeypatch):
     finally:
         flora_service.invalidate()
     assert frame.attrs["exclusion_keys"] == {"id-REPL-000001": (ORIGINAL, REPORT, None)}
+    assert frame.attrs["record_exclusions"] == {}
     assert frame.attrs["merged_record_ids"] == {"id-REPL-000001": []}
     assert frame.attrs["identifier_edits"] == {}
 
@@ -335,20 +366,27 @@ def test_a_record_corrected_onto_the_excluded_pair_leaves_too(monkeypatch):
     assert ids(cur) == ["REPL-000003"]
 
 
-# ── other sources take their records out their own way ────────────────────────
+# ── pair and paper: entry sheets only, pointing to this record only ───────────
 
-@pytest.mark.parametrize("kind, where", [("validated", "Entries"), ("adjudicated", "Disagreements"),
-                                         ("manual", "Added by hand")])
-def test_a_record_of_another_source_is_refused_naming_its_tool(kind, where):
+@pytest.mark.parametrize("kind, label", [("validated", "validated on this website"),
+                                         ("adjudicated", "an adjudicated answer"),
+                                         ("manual", "added by hand")])
+@pytest.mark.parametrize("scope", ["pair", "paper"])
+def test_pair_and_paper_refuse_a_record_of_another_source_and_point_to_this_record_only(kind, label, scope):
     prefix = {"validated": "VAL", "adjudicated": "ADJ", "manual": "MAN"}[kind]
     cur = Db(source(f"{prefix}-000001", source=kind))
-    plan = flora_exclusions.plan(cur, f"{prefix}-000001", "pair")
+    plan = flora_exclusions.plan(cur, f"{prefix}-000001", scope)
     assert plan["refusal"]["code"] == "other_sources"
-    assert f"{prefix}-000001" in plan["refusal"]["message"] and where in plan["refusal"]["message"]
+    assert plan["refusal"]["message"] == (
+        "This pair and the whole replication paper take out entry-sheet rows only, and this would "
+        f"also reach {prefix}-000001 ({label}). To take out this record whatever its sources, "
+        "choose This record only.")
     refused = refusal(lambda: flora_exclusions.exclude(
-        cur, f"{prefix}-000001", "pair", "Wrong", [f"{prefix}-000001"], ADMIN))
+        cur, f"{prefix}-000001", scope, "Wrong", [f"{prefix}-000001"], ADMIN))
     assert (refused.status, refused.detail["code"]) == (409, "other_sources")
     assert cur.exclusions == []
+    # This record only takes it.
+    assert flora_exclusions.plan(cur, f"{prefix}-000001", "record")["refusal"] is None
 
 
 def test_a_row_merged_in_from_another_source_is_refused_too():
@@ -356,7 +394,18 @@ def test_a_row_merged_in_from_another_source_is_refused_too():
     assert ids(cur) == ["REPL-000001"]                  # it only fills the record's blanks
     plan = flora_exclusions.plan(cur, "REPL-000001", "pair")
     assert plan["refusal"]["code"] == "other_sources"
-    assert "MAN-000004 (added by hand: withdraw it under Added by hand)" in plan["refusal"]["message"]
+    assert "would also reach MAN-000004 (added by hand). " in plan["refusal"]["message"]
+
+
+def test_no_message_says_to_send_a_record_back():
+    """Sending an entry back in Entries is not how a record leaves FLoRA here."""
+    module = (ROOT / "flora_exclusions.py").read_text(encoding="utf-8")
+    script = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+    start = script.index("/* ---------- FLoRA: excluding a record ----------")
+    part = script[start:script.index("/* ---------- FLoRA: preprint duplicate review", start)]
+    for text in (module, part):
+        assert not re.search(r"sen[dt] (it|them|the record|a record)? ?back", text, re.I)
+    assert "POINTERS" not in module
 
 
 def test_the_whole_paper_reaching_a_validated_record_is_refused():
@@ -370,6 +419,324 @@ def test_every_entry_sheet_counts_as_one():
     assert flora_exclusions.sheet_sources() >= {"replications", "reproductions",
                                                 "fred_replication_success", "score_2025"}
     assert not flora_exclusions.sheet_sources() & {"validated", "adjudicated", "manual"}
+
+
+# ── this record only ──────────────────────────────────────────────────────────
+
+ENTRY = "6f1c2d4e-0000-4000-8000-000000000640"         # unvalidated.record_id of a VAL row
+
+
+def entry(n: int) -> str:
+    return str(uuid.UUID(int=n))
+
+
+def validated(display_id, entry_record_id=ENTRY, **values):
+    return source(display_id, source="validated", entry_record_id=entry_record_id, **values)
+
+
+def by_display(rows):
+    return sorted(rows, key=lambda row: row["display_id"])
+
+
+def test_this_record_only_lists_and_excludes_every_row_whatever_its_source():
+    """A record built from an entry-sheet row, a validated row and one added by hand:
+    one exclusion row each, and nothing else leaves (verify lets their rows go)."""
+    cur = Db(source("REPL-000001"), validated("VAL-000002"), source("MAN-000003", source="manual"),
+             source("REPL-000004", doi_o=OTHER_ORIGINAL))
+    assert ids(cur) == ["REPL-000001", "REPL-000004"]       # the other two are merged into it
+    plan = flora_exclusions.plan(cur, "REPL-000001", "record")
+    assert (plan["scope"], plan["refusal"], plan["warnings"]) == ("record", None, [])
+    assert [r["label"] for r in plan["removes"]] == ["REPL-000001"] and plan["keeps_fewer_rows"] == []
+    assert by_display(plan["matches_on"]) == [
+        {"source_record_id": "id-MAN-000003", "entry_record_id": None, "display_id": "MAN-000003",
+         "source": "manual"},
+        {"source_record_id": "id-REPL-000001", "entry_record_id": None, "display_id": "REPL-000001",
+         "source": "replications"},
+        {"source_record_id": "id-VAL-000002", "entry_record_id": ENTRY, "display_id": "VAL-000002",
+         "source": "validated"}]
+    notes = {r["display_id"]: (r["source_label"], r["note"]) for r in plan["rows"]}
+    assert notes == {
+        "REPL-000001": ("entry sheet Replications", "The row stays in Source Records as the sheet has it."),
+        "VAL-000002": ("validated on this website",
+                       "The entry stays validated in Entries and in the daily validated export; "
+                       "editing it there does not bring the record back."),
+        "MAN-000003": ("added by hand",
+                       "The entry stays active and shows it is excluded. If the entry itself is "
+                       "wrong, withdraw it under Added by hand instead.")}
+    assert cur.exclusions == []                                 # a preview writes nothing
+
+    done = flora_exclusions.exclude(cur, "REPL-000001", "record", "Not a replication", ["REPL-000001"],
+                                    ADMIN, expected_matches=plan["matches_on"])
+    assert (done["scope"], done["removed"], done["head"]) == ("record", ["REPL-000001"],
+                                                               "Excluded REPL-000001.")
+    assert sorted((e["source_record_id"], e["entry_record_id"], e["doi_o"], e["doi_r"], e["url_r"],
+                   e["added_by"], e["flora_id"], e["export_id"]) for e in cur.exclusions) == [
+        ("id-MAN-000003", None, None, None, None, "luke", "REPL-000001", "FLORA-000001"),
+        ("id-REPL-000001", None, None, None, None, "luke", "REPL-000001", "FLORA-000001"),
+        ("id-VAL-000002", ENTRY, None, None, None, "luke", "REPL-000001", "FLORA-000001")]
+    assert ids(cur) == ["REPL-000004"]
+    # Logged with each row's display ID and source, and audited within its limits.
+    (logged,) = cur.log
+    assert (logged["action"], logged["scope"], logged["records"]) == ("excluded", "record", ["REPL-000001"])
+    assert sorted((r["display_id"], r["source"], r.get("entry_record_id")) for r in json.loads(logged["exclusions"])) == [
+        ("MAN-000003", "manual", None), ("REPL-000001", "replications", None),
+        ("VAL-000002", "validated", ENTRY)]
+    assert sorted(e["display_id"] for e in flora_exclusions.audit_detail(done)["exclusions"]) == [
+        "MAN-000003", "REPL-000001", "VAL-000002"]
+
+
+def test_a_record_exclusion_names_an_entry_once():
+    """Two validated rows of one entry in one record: the second is named by its own row
+    only, as the unique index on entry_record_id allows one row per entry."""
+    cur = Db(validated("VAL-000001"), validated("VAL-000002"))
+    plan = flora_exclusions.plan(cur, "VAL-000001", "record")
+    assert sorted(m["entry_record_id"] or "" for m in plan["matches_on"]) == ["", ENTRY]
+
+
+def test_many_labs_rows_without_a_doi_go_one_record_at_a_time():
+    """Many Labs 1: VAL rows of one report with no DOI share its link. The whole report
+    would take every one, and there is no pair to exclude; this record only takes one."""
+    ml1 = "https://osf.io/wx7ck"
+    cur = Db(*[validated(f"VAL-00064{n}", entry(n), doi_o=f"10.9999/original.{n}", doi_r=None, url_r=ml1)
+               for n in (1, 2, 3)])
+    assert ids(cur) == ["VAL-000641", "VAL-000642", "VAL-000643"]
+    paper = flora_exclusions.plan(cur, "VAL-000642", "paper")
+    assert paper["refusal"]["code"] == "other_sources"
+    assert ("would also reach VAL-000641 (validated on this website); VAL-000642 (validated on this "
+            "website); VAL-000643 (validated on this website). To take out this record whatever its "
+            "sources, choose This record only.") in paper["refusal"]["message"]
+    pair = flora_exclusions.plan(cur, "VAL-000642", "pair")
+    assert pair["refusal"] == {"code": "no_replication_doi", "message": (
+        "Its replication has no DOI, so there is no pair to exclude. Choose This record only, or the "
+        "whole replication paper (a report is matched on its link).")}
+    record = flora_exclusions.plan(cur, "VAL-000642", "record")
+    assert record["refusal"] is None
+    flora_exclusions.exclude(cur, "VAL-000642", "record", "Not one of the ML1 effects", ["VAL-000642"],
+                             ADMIN, expected_matches=record["matches_on"])
+    assert [(e["source_record_id"], e["entry_record_id"]) for e in cur.exclusions] == [
+        ("id-VAL-000642", entry(2))]
+    assert ids(cur) == ["VAL-000641", "VAL-000643"]
+
+
+def test_a_record_without_an_original_doi_points_to_this_record_only():
+    cur = Db(source("REPL-000001", doi_o=None, ref_o="An original without a DOI"))
+    assert flora_exclusions.plan(cur, "REPL-000001", "pair")["refusal"]["message"] == (
+        "It has no original DOI, so there is no pair to exclude. Choose This record only, or the "
+        "whole replication paper.")
+    assert flora_exclusions.plan(cur, "REPL-000001", "record")["refusal"] is None
+
+
+def test_excluding_a_parent_entry_leaves_the_originals_added_to_it(monkeypatch):
+    """VAL-000648 and the originals added to its entry, each a record of its own with
+    its own entry: this record only takes the parent alone."""
+    rows = [validated("VAL-000648", doi_r=REPORT),
+            *[validated(f"VAL-00065{n}", entry(n), doi_o=f"10.9999/added.{n}") for n in (1, 2, 3)]]
+    cur = Db(*rows)
+    plan = flora_exclusions.plan(cur, "VAL-000648", "record")
+    assert [m["display_id"] for m in plan["matches_on"]] == ["VAL-000648"]
+    flora_exclusions.exclude(cur, "VAL-000648", "record", "Not a replication", ["VAL-000648"], ADMIN,
+                             expected_matches=plan["matches_on"])
+    assert ids(cur) == ["VAL-000651", "VAL-000652", "VAL-000653"]
+
+    # A rebuild in which a child left as well is refused, and nothing is logged.
+    cur = Db(*rows)
+    real, calls = flora_service.dataset, []
+
+    def losing_a_child(cur):
+        frame = real(cur)
+        calls.append(1)
+        return frame if len(calls) == 1 else frame[frame["flora_id"] != "VAL-000652"]
+    monkeypatch.setattr(flora_service, "dataset", losing_a_child)
+    refused = refusal(lambda: flora_exclusions.exclude(cur, "VAL-000648", "record", "Not a replication",
+                                                       ["VAL-000648"], ADMIN))
+    assert refused.detail == {"code": "other_sources", "message": (
+        "This would also take VAL-000652 out of FLoRA, which the preview did not show, so nothing "
+        "was changed.")}
+    assert cur.log == []
+
+
+def test_this_record_only_refuses_a_rebuild_that_takes_rows_of_another_record(monkeypatch):
+    """A row feeds one record, so only the record's own rows may go: here the rebuild
+    also loses a row merged into REPL-000002, which a pair exclusion could show."""
+    cur = Db(source("REPL-000001"), source("REPL-000002", doi_o=OTHER_ORIGINAL),
+             source("REPL-000003", doi_o=OTHER_ORIGINAL))
+    assert ids(cur) == ["REPL-000001", "REPL-000002"]
+    real, calls = flora_service.dataset, []
+
+    def thinning(cur):
+        frame = real(cur)
+        calls.append(1)
+        if len(calls) > 1:
+            frame.attrs["merged_record_ids"] = {**frame.attrs["merged_record_ids"], "id-REPL-000002": []}
+        return frame
+    monkeypatch.setattr(flora_service, "dataset", thinning)
+    refused = refusal(lambda: flora_exclusions.exclude(cur, "REPL-000001", "record", "Wrong", ["REPL-000001"],
+                                                       ADMIN))
+    assert refused.detail == {"code": "unexpected_effect", "removes": ["REPL-000002"], "message": (
+        "This would also take source rows of REPL-000002 out of FLoRA, which the preview did not "
+        "show, so nothing was changed.")}
+    assert cur.log == []
+
+
+def test_a_validated_record_resolved_again_in_entries_stays_out():
+    """Every resolve writes a new validated row, so the entry gets a new source row and
+    VAL ID, and the old one is marked deleted. The exclusion names the entry too."""
+    cur = Db(validated("VAL-000640"), source("REPL-000002", doi_o=OTHER_ORIGINAL))
+    flora_exclusions.exclude(cur, "VAL-000640", "record", "Not a replication", ["VAL-000640"], ADMIN)
+    old = cur.rows.pop(0)
+    cur.gone.append({**old, "deleted_reason": "Replaced by VAL-000700, the newer row for the same "
+                                              "validated record."})
+    cur.rows.append(validated("VAL-000700", outcome="successful"))
+    assert ids(cur) == ["REPL-000002"]
+    assert dataset(cur).attrs["record_exclusions"] == {"id-VAL-000700": cur.exclusions[0]["exclusion_id"]}
+    [listed] = flora_exclusions.list_exclusions(cur)["exclusions"]
+    assert (listed["scope"], listed["matches_now"], listed["identifiers"]) == ("record", True, [])
+    [row] = listed["rows"]
+    assert (row["display_id"], row["status"], row["replaced_by"], row["text"]) == (
+        "VAL-000640", "replaced", ["VAL-000700"],
+        "replaced by VAL-000700, which is taken out through its entry")
+    # Another entry's row is not taken.
+    cur.rows.append(validated("VAL-000701", entry(9), doi_o="10.9999/third.1"))
+    assert ids(cur) == ["REPL-000002", "VAL-000701"]
+
+
+def test_the_list_says_when_a_record_exclusion_takes_nothing_out():
+    """Its row withdrawn (a record added by hand) or ruled a duplicate: it takes nothing
+    out, and the list says why for each row."""
+    cur = Db(source("MAN-000005", source="manual"), source("REPL-000006", doi_o=OTHER_ORIGINAL),
+             source("REPL-000007", doi_o="10.9999/third.1"))
+    flora_exclusions.exclude(cur, "MAN-000005", "record", "Not a replication", ["MAN-000005"], ADMIN)
+    flora_exclusions.exclude(cur, "REPL-000006", "record", "Entered twice", ["REPL-000006"], ADMIN)
+    gone = {row["display_id"]: row for row in cur.rows}
+    cur.rows = [gone["REPL-000007"]]
+    cur.gone = [{**gone["MAN-000005"], "deleted_reason": "Withdrawn by luke: not a replication"},
+                {**gone["REPL-000006"], "duplicate_status": "duplicate", "duplicate_of": "REPL-000007"}]
+    listed = {e["records"][0]["flora_id"]: e for e in flora_exclusions.list_exclusions(cur)["exclusions"]}
+    withdrawn, ruled = listed["MAN-000005"], listed["REPL-000006"]
+    assert (withdrawn["matches_now"], ruled["matches_now"]) == (False, False)
+    assert [(r["status"], r["text"]) for r in withdrawn["rows"]] == [
+        ("deleted", "deleted from Source Records: Withdrawn by luke: not a replication")]
+    assert [(r["status"], r["text"]) for r in ruled["rows"]] == [
+        ("duplicate", "ruled a duplicate of REPL-000007")]
+    assert withdrawn["rows"][0]["source_label"] == "added by hand"
+
+
+def test_the_list_names_a_record_in_flora_with_the_identifiers_of_an_excluded_row():
+    """A row entered again later is not excluded: the list says which record may be it."""
+    cur = Db(source("REPL-000001", url_r="https://osf.io/abc"), source("REPL-000002", doi_o=OTHER_ORIGINAL))
+    flora_exclusions.exclude(cur, "REPL-000001", "record", "Not a replication", ["REPL-000001"], ADMIN)
+    [entry] = flora_exclusions.list_exclusions(cur)["exclusions"]
+    assert (entry["matches_now"], entry["lookalikes"], entry["back_in_flora"]) == (True, [], [])
+    cur.rows.append(source("REPL-000009", url_r="https://www.osf.io/abc/"))     # the same, again
+    [entry] = flora_exclusions.list_exclusions(cur)["exclusions"]
+    assert entry["lookalikes"] == ["REPL-000009"] and entry["matches_now"] is True
+
+
+def test_an_earlier_record_exclusion_that_takes_nothing_out_must_be_restored_first():
+    at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    cur = Db(source("REPL-000001"), exclusions=[
+        {"source_record_id": "id-REPL-000777", "doi_r": None, "reason": "not a replication",
+         "added_by": "ana", "flora_id": "REPL-000001", "export_id": "FLORA-000001", "added_at": at}])
+    assert ids(cur) == ["REPL-000001"]
+    plan = flora_exclusions.plan(cur, "REPL-000001", "record")
+    assert plan["refusal"] == {"code": "stale_exclusion", "message": (
+        "An earlier exclusion of this record (by ana on 2026-12-01) no longer takes it out: one of "
+        "its source rows has been replaced or ruled a duplicate since, so it is back in FLoRA. "
+        "Restore that exclusion under Excluded, then exclude the record again.")}
+
+
+def test_a_record_exclusion_is_refused_if_its_rows_changed_since_the_preview():
+    cur = Db(validated("VAL-000640"))
+    plan = flora_exclusions.plan(cur, "VAL-000640", "record")
+    shown = [{**plan["matches_on"][0], "entry_record_id": entry(5)}]
+    refused = refusal(lambda: flora_exclusions.exclude(cur, "VAL-000640", "record", "Wrong", ["VAL-000640"],
+                                                       ADMIN, expected_matches=shown))
+    assert refused.detail["code"] == "plan_changed" and cur.exclusions == []
+    # Sent as the website's own preview gives it: the same rows, whatever else they carry.
+    sent = [{"source_record_id": m["source_record_id"], "entry_record_id": m["entry_record_id"]}
+            for m in plan["matches_on"]]
+    flora_exclusions.exclude(cur, "VAL-000640", "record", "Wrong", ["VAL-000640"], ADMIN,
+                             expected_matches=sent)
+    assert ids(cur) == []
+
+
+def test_a_record_row_matches_no_identifiers_anywhere():
+    """It names a source row and nothing else: step 3 and the saves' exclusion checks,
+    which match on identifiers, pass it by."""
+    row = {"doi_o": None, "doi_r": None, "url_r": None, "source_record_id": "id-REPL-000001",
+           "entry_record_id": ENTRY, "reason": "not a replication", "added_by": "luke"}
+    for identifiers in ((ORIGINAL, REPORT, "https://osf.io/abc"), (None, None, None), (None, REPORT, None)):
+        assert transform_sources.matching_exclusion([row], *identifiers) is None
+    record = {"doi_o": ORIGINAL, "doi_r": REPORT, "url_r": None}
+    flora_edits._refuse_excluded(None, record, {}, {}, {"doi_r": "10.9999/other"},
+                                 flora_edits.Loaded({}, [row]))
+    cur = Db(exclusions=[{**row, "added_by": "luke"}])
+    manual_records._refuse_excluded(cur, {"doi_o": ORIGINAL, "doi_r": REPORT, "url_r": None})
+    manual_records._refuse_excluded(cur, {"doi_o": None, "doi_r": None, "url_r": None})
+    # An identifier exclusion is still refused, so the checks did run.
+    with pytest.raises(manual_records.ManualRecordError):
+        manual_records._refuse_excluded(Db(exclusions=[{"doi_r": REPORT, "reason": "x"}]),
+                                        {"doi_o": ORIGINAL, "doi_r": REPORT, "url_r": None})
+
+
+def restorable(cur):
+    """The restore's own queries, over the stand-in's rows."""
+    def answer(sql, params, real=cur._answer):
+        if "FROM transform_exclusions WHERE exclusion_id = %s" in sql:
+            return [dict(e) for e in cur.exclusions if e["exclusion_id"] == params[0]]
+        if "FROM transform_exclusions WHERE flora_id = %s AND added_at = %s" in sql:
+            return [dict(e) for e in cur.exclusions
+                    if (e["flora_id"], e["added_at"]) == params[:2] and e["added_by"] not in params[2]]
+        if sql.startswith("DELETE FROM transform_exclusions"):
+            cur.exclusions = [e for e in cur.exclusions if e["exclusion_id"] not in params[0]]
+            return []
+        return real(sql, params)
+    cur._answer = answer
+    return cur
+
+
+def test_restoring_this_record_only_brings_it_back_and_logs_its_rows():
+    cur = restorable(Db(source("REPL-000001"), validated("VAL-000002")))
+    flora_exclusions.exclude(cur, "REPL-000001", "record", "Not a replication", ["REPL-000001"], ADMIN)
+    assert ids(cur) == []
+    done = flora_exclusions.restore(cur, cur.exclusions[0]["exclusion_id"], "checked again", ANA)
+    assert (done["back"], done["still_excluded_by"], cur.exclusions) == (["REPL-000001"], [], [])
+    assert done["head"] == "Restored REPL-000001."
+    restored = cur.log[-1]
+    assert (restored["action"], restored["scope"], restored["done_by"]) == ("restored", "record", "ana")
+    assert sorted((r["display_id"], r["source"], r["added_by"]) for r in json.loads(restored["exclusions"])) == [
+        ("REPL-000001", "replications", "luke"), ("VAL-000002", "validated", "luke")]
+    newest, oldest = flora_exclusions.history(cur)
+    assert (newest["scope"], newest["excluded_by"], newest["identifiers"]) == ("record", "luke", [])
+    assert sorted(r["display_id"] for r in newest["rows"]) == ["REPL-000001", "VAL-000002"]
+    assert sorted(r["source_label"] for r in oldest["rows"]) == ["entry sheet Replications",
+                                                                 "validated on this website"]
+    detail = flora_exclusions.restore_audit_detail(done)
+    assert sorted((e["display_id"], e["reason"]) for e in detail["exclusions"]) == [
+        ("REPL-000001", "Not a replication"), ("VAL-000002", "Not a replication")]
+
+
+def test_restoring_this_record_only_says_what_still_excludes_it():
+    cur = restorable(Db(source("REPL-000001")))
+    flora_exclusions.exclude(cur, "REPL-000001", "record", "Not a replication", ["REPL-000001"], ADMIN)
+    cur.exclusions.append({"exclusion_id": str(uuid.uuid4()), "doi_o": None, "doi_r": REPORT,
+                           "url_r": None, "reason": "a commentary", "added_by": "sheet",
+                           "flora_id": None, "export_id": None, "source_record_id": None,
+                           "entry_record_id": None, "added_at": datetime(2026, 12, 1, tzinfo=timezone.utc)})
+    done = flora_exclusions.restore(cur, cur.exclusions[0]["exclusion_id"], "", ADMIN)
+    assert done["back"] == [] and [e["added_by"] for e in done["still_excluded_by"]] == ["sheet"]
+    assert done["head"] == ("Removed the exclusion, but REPL-000001 stays out of FLoRA: "
+                            "the Exclusions sheet excludes it too (a commentary).")
+
+
+def test_a_record_exclusions_audit_event_stays_within_its_limit():
+    rows = [{"source_record_id": str(uuid.uuid4()), "display_id": f"FRED-{n:06d}",
+             "source": "fred_replication_success", "reason": "x" * 500, "added_by": "x" * 40,
+             "added_at": datetime(2026, 12, 7, tzinfo=timezone.utc)} for n in range(40)]
+    detail = flora_exclusions.audit_detail({"scope": "record", "reason": "x" * 500, "exclusions": rows,
+                                            "removed": [f"REPL-{n:06d}" for n in range(300)]})
+    assert len(detail["exclusions"]) == 20 and set(detail["exclusions"][0]) == {"display_id", "source"}
+    assert len(security_events._detail_json(detail)) < security_events.MAX_DETAIL_CHARS
 
 
 # ── the save's rules ──────────────────────────────────────────────────────────
@@ -698,6 +1065,14 @@ def test_sheet_edits_say_who_excluded_a_row():
     assert text("notebook-cos") == "Excluded by the R notebook's list: why"
     assert text("luke") == "Excluded by luke (FLoRA tab, Excluded): why"
     assert text(None) == "Excluded (FLoRA tab, Excluded): why"
+    # Its own row, excluded with its record ("this record only"): no identifier to match.
+    own = {"record_id": "id-REPL-000001", "doi_o": ORIGINAL, "doi_r": REPORT, "url_r": None}
+    by_record = {"source_record_id": "ID-REPL-000001", "entry_record_id": None, "doi_o": None,
+                 "doi_r": None, "url_r": None, "reason": "not a replication", "added_by": "luke"}
+    assert sheet_drift_service._not_in_flora(own, [], [by_record], {}) == {
+        "reason": "excluded", "text": "Excluded by luke (FLoRA tab, Excluded): not a replication"}
+    assert sheet_drift_service._not_in_flora({**own, "record_id": "id-REPL-000002"}, [], [by_record],
+                                             {})["reason"] == "not_built"
 
 
 # ── routes ────────────────────────────────────────────────────────────────────
@@ -766,6 +1141,8 @@ def test_the_preview_takes_a_scope(api):
     api.service.plan.assert_called_once_with("isolated-cursor", "REPL-000001", "pair")
     assert api.client.get("/api/admin/flora/REPL-000001/exclude-preview?scope=paper").status_code == 200
     assert api.service.plan.call_args.args[-1] == "paper"
+    assert api.client.get("/api/admin/flora/REPL-000001/exclude-preview?scope=record").status_code == 200
+    assert api.service.plan.call_args.args[-1] == "record"
     assert api.client.get("/api/admin/flora/REPL-000001/exclude-preview?scope=article").status_code == 422
     api.service.plan.side_effect = flora_exclusions.ExclusionRefused(404, "not_found", "Not here.")
     response = api.client.get("/api/admin/flora/REPL-999999/exclude-preview")
@@ -784,6 +1161,18 @@ def test_an_exclusion_passes_the_admin_and_is_audited(api):
     assert args[1] == security_events.FLORA_EXCLUDED
     assert (kwargs["target_kind"], kwargs["target_id"]) == ("flora_record", "FLORA-000001")
     assert kwargs["detail"]["removed"] == ["REPL-000001"] and kwargs["detail"]["scope"] == "pair"
+
+
+def test_this_record_only_passes_the_rows_the_preview_showed(api):
+    shown = [{"source_record_id": "5d1c2d4e-0000-4000-8000-000000000002",
+              "entry_record_id": "5d1c2d4e-0000-4000-8000-000000000003"}]
+    response = api.client.post("/api/admin/flora/VAL-000640/exclude",
+                               json={"scope": "record", "reason": "Not a replication",
+                                     "expected_removals": ["VAL-000640"], "expected_matches": shown})
+    assert response.status_code == 201
+    api.service.exclude.assert_called_once_with(
+        "isolated-cursor", "VAL-000640", "record", "Not a replication", ["VAL-000640"], ADMIN,
+        expected_matches=shown)
 
 
 def test_a_refusal_keeps_its_code_and_is_not_audited(api):
@@ -829,3 +1218,17 @@ def test_every_exclusion_element_the_script_uses_is_on_the_page():
     used = set(re.findall(r'\$\("#(flora-exclusions[\w-]*)"\)', script))
     assert used, "the exclusions script no longer looks up its elements"
     assert {i for i in used if f'id="{i}"' not in page} == set()
+
+
+def test_this_record_only_takes_the_rows_ruled_out_for_it_and_for_those_in_turn():
+    """A preprint dropped for a postprint dropped for the journal version: both would come
+    back without the journal record. A row also dropped for another record that stays,
+    and a row that feeds a record, are not taken."""
+    frame = pd.DataFrame({"source_record_id": ["journal", "other"]})
+    frame.attrs["merged_record_ids"] = {"journal": ["folded"]}
+    frame.attrs["ruled_out"] = {"postprint": ["journal"], "preprint": ["postprint"],
+                                "for-folded": ["folded"], "for-both": ["journal", "other"],
+                                "other": ["journal"]}
+    owners = flora_exclusions._owners(frame)
+    assert flora_exclusions._ruled_out_with(frame, ["journal", "folded"], owners) == [
+        "for-folded", "postprint", "preprint"]

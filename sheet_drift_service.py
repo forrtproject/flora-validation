@@ -680,8 +680,11 @@ def _not_in_flora(record_row: dict, links: list, exclusions: list, displays: dic
                 "survivor_display_id": survivor,
                 "text": f"Ruled a duplicate of {survivor}. Check whether {survivor} needs the "
                         "same change."}
-    exclusion = transform_sources.matching_exclusion(
-        exclusions, record_row.get("doi_o"), record_row.get("doi_r"), record_row.get("url_r"))
+    # Its own row, excluded with its record in the FLoRA tab, or its identifiers.
+    exclusion = (transform_sources.record_exclusion(exclusions, record_row.get("record_id"))
+                 or transform_sources.matching_exclusion(
+                     exclusions, record_row.get("doi_o"), record_row.get("doi_r"),
+                     record_row.get("url_r")))
     if exclusion is not None:
         why = (exclusion.get("reason") or "").strip()
         return {"reason": "excluded", "text": _excluded_by(exclusion) + (f": {why}" if why else ".")}

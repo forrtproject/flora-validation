@@ -111,7 +111,8 @@ TABLES = {
     "flora_record_changes": "export_id, admin_id, admin_handle, action, note, changes, corrections, "
                             "restored_from, notes",
     "flora_data": "*",
-    "transform_exclusions": "doi_o, doi_r, url_r, reason, added_by, flora_id, export_id",
+    "transform_exclusions": "doi_o, doi_r, url_r, reason, added_by, flora_id, export_id, "
+                            "source_record_id, entry_record_id",
     "flora_exclusion_log": "action, flora_id, export_id, scope, reason, note, records, done_by",
     "security_events": "action, actor_handle, target_kind, target_id, detail"}
 
@@ -170,6 +171,45 @@ def test_a_batch_leaves_what_the_same_changes_saved_one_by_one_leave(eight):
     stats = _pipeline(eight)
     assert (stats["updated"], stats["retired"], stats["unchanged"]) == (0, 3, 5)
     assert _live(eight)[0] == [f"REPL-00000{n}" for n in range(1, 6)]
+
+
+def test_a_batch_of_record_exclusions_leaves_what_they_leave_one_by_one(eight):
+    """Many Labs 1 went as eight of these. Here three: two entry-sheet records, of which
+    7 shares its paper with 8, and one validated on the website."""
+    from tests.test_flora_exclusions_database import _validated
+    _validated(eight)
+    _pipeline(eight)
+    changes = []
+    with eight, cursor(eight) as cur:
+        for number, record in enumerate(["REPL-000006", "REPL-000007", "VAL-000001"], 1):
+            plan = flora_exclusions.plan(cur, record, "record")
+            changes.append({"number": number, "action": "exclude", "id": record, "scope": "record",
+                            "reason": "not one of the effects", "expected_removals": [record],
+                            "expected_matches": [{"source_record_id": m["source_record_id"],
+                                                  "entry_record_id": m["entry_record_id"]}
+                                                 for m in plan["matches_on"]]})
+    with cursor(eight) as cur:
+        audit = auditing(cur)
+        for change in changes:
+            answer = flora_exclusions.exclude(cur, change["id"], "record", change["reason"],
+                                              change["expected_removals"], LUKE, change["expected_matches"])
+            audit(security_events.FLORA_EXCLUDED, target_kind="flora_record",
+                  target_id=answer["export_id"], detail=flora_exclusions.audit_detail(answer))
+        one_by_one, tab = stored(cur), flora_service.dataset(cur)
+        eight.rollback()
+
+        made = flora_batch.apply(cur, str(uuid.uuid4()), changes, LUKE, audit)["made"]
+        together = stored(cur)
+        for table in TABLES:
+            assert together[table] == one_by_one[table], table
+        assert len(together["transform_exclusions"]) == 3
+        pd.testing.assert_frame_equal(flora_service.dataset(cur), tab)
+    eight.commit()
+    assert [answer["removed"] for answer in made] == [["REPL-000006"], ["REPL-000007"], ["VAL-000001"]]
+    _pipeline(eight)
+    registered = _live(eight)[1]
+    assert "REPL-000008" in registered
+    assert not {"REPL-000006", "REPL-000007", "VAL-000001"} & set(registered)
 
 
 def test_a_batch_takes_one_rebuild_and_the_next_page_none(eight, monkeypatch):

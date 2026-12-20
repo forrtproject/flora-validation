@@ -12,7 +12,8 @@ a cleaning rule and re-running applies the new behaviour to every row. Normal
 CLI exports also register permanent publication IDs before writing the CSV;
 --stats-only keeps the whole operation read-only.
 
-Seven operations:
+Seven operations, after one that comes first:
+  0. drop the rows of records excluded on their own ("This record only")
   1. normalise/derive the outcome (reproductions derive it from their two axes)
   2. clean DOIs                 (prefixes, whitespace, trailing garbage)
   3. strip redundant url_r      (~86% are just doi.org/<doi_r>)
@@ -692,7 +693,8 @@ def strip_redundant_url(row):
 def matching_exclusion(exclusions, doi_o, doi_r, url_r):
     """The transform_exclusions row that removes a row with these identifiers, or
     None. The same rules as step 3: an exclusion with doi_o set matches the pair,
-    one without it matches doi_r or url_r alone."""
+    one without it matches doi_r or url_r alone. An exclusion of one record has no
+    identifier, so it matches nothing here (record_exclusion() finds it)."""
     d_o, d_r, u_r = clean_doi(doi_o), clean_doi(doi_r), norm_url(url_r)
     for exclusion in exclusions:
         if exclusion.get("doi_o"):
@@ -757,6 +759,10 @@ def load(cur):
     """The source rows. Anything ruled a duplicate is left behind here, and so is a
     row marked deleted (a record no longer validated).
 
+    A row validated on this website carries its entry (entry_record_id: the
+    unvalidated.record_id sync_validated.py keeps in raw), which an exclusion of one
+    record can name (step 0 of build()); every other row has none.
+
     In display_id order, except that rows added by hand (manual_records.py) come
     last: the duplicate steps keep each group's first row, so one never takes over
     a record another source holds, whatever its prefix sorts as. It is absorbed
@@ -771,7 +777,9 @@ def load(cur):
                outcome_robustness, outcome_robustness_quote, out_quote_robust_source,
                year_r,
                study_o, alt_identifier_o, alt_identifier_r,
-               validation_status, reviewed_by, duplicate_status
+               validation_status, reviewed_by, duplicate_status,
+               CASE WHEN source = 'validated' AND raw->>'record_id' <> ''
+                    THEN raw->>'record_id' END AS entry_record_id
         FROM source_records
         WHERE duplicate_status IS DISTINCT FROM 'duplicate'
           AND deleted_at IS NULL
@@ -783,12 +791,64 @@ def load(cur):
 
 
 def load_rules(cur):
+    """The outcome aliases and the exclusions. An exclusion of one record ("This record
+    only", flora_exclusions.py) is a row with source_record_id (and entry_record_id)
+    and no identifier; the others match on doi_o, doi_r or url_r."""
     cur.execute("SELECT raw_value, canonical_value FROM outcome_alias")
     aliases = {r["raw_value"]: r["canonical_value"] for r in cur.fetchall()}
 
-    cur.execute("SELECT doi_o, doi_r, url_r, reason, added_by FROM transform_exclusions")
+    record_columns = (", exclusion_id::text AS exclusion_id, "
+                      "source_record_id::text AS source_record_id, "
+                      "entry_record_id::text AS entry_record_id"
+                      if has_record_exclusions(cur) else "")
+    cur.execute("SELECT doi_o, doi_r, url_r, reason, added_by" + record_columns
+                + " FROM transform_exclusions")
     exclusions = [dict(r) for r in cur.fetchall()]
     return aliases, exclusions
+
+
+def has_record_exclusions(cur) -> bool:
+    """Whether transform_exclusions has the columns of an exclusion of one record.
+    db_schema.sql adds them when the deployed site starts; the nightly job runs from
+    the repository and can reach the database before that."""
+    cur.execute("""SELECT COUNT(*) = 2 AS present FROM pg_attribute
+                   WHERE attrelid = to_regclass('transform_exclusions')
+                     AND attname IN ('source_record_id', 'entry_record_id')
+                     AND NOT attisdropped""")
+    found = cur.fetchone()
+    return bool(found and found.get("present"))
+
+
+def _row_key(value) -> "str | None":
+    """A source row's or an entry's id as an exclusion of one record names it."""
+    return _s(value).lower() or None
+
+
+def excluded_by_record(df, exclusions) -> pd.Series:
+    """Which rows of `df` (load()'s) the exclusions of one record drop, as a bool
+    Series on its index: a row named by its record_id, and a row validated on this
+    website whose entry is named, so that the row a resolve in Entries writes for the
+    same entry stays out too."""
+    rows = {_row_key(e.get("source_record_id")) for e in exclusions} - {None}
+    entries = {_row_key(e.get("entry_record_id")) for e in exclusions} - {None}
+    dropped = pd.Series(False, index=df.index, dtype=bool)
+    if df.empty or not (rows or entries):
+        return dropped
+    dropped |= df["record_id"].map(_row_key).isin(rows)
+    if entries and "entry_record_id" in df.columns:
+        dropped |= (df["source"].eq("validated")
+                    & df["entry_record_id"].map(_row_key).isin(entries))
+    return dropped
+
+
+def record_exclusion(exclusions, record_id, entry_record_id=None) -> "dict | None":
+    """The exclusion of one record that drops this source row (excluded_by_record),
+    or None. `entry_record_id` only for a row validated on this website."""
+    row, entry = _row_key(record_id), _row_key(entry_record_id)
+    found = next((e for e in exclusions if row and _row_key(e.get("source_record_id")) == row), None)
+    if found is None and entry:
+        found = next((e for e in exclusions if _row_key(e.get("entry_record_id")) == entry), None)
+    return found
 
 
 def load_live_primaries(cur) -> set:
@@ -1173,6 +1233,32 @@ def build(cur, verbose: bool = True,
           f"({(df['type'] == 'replication').sum()} replication, "
           f"{(df['type'] == 'reproduction').sum()} reproduction)")
 
+    # 0 ── one record's own source rows (flora_exclusions.py, "This record only")
+    # First, so an excluded row folds into nothing, fills no blank and merges with no
+    # other row: every step below runs as if it had never been entered. Keyed on the
+    # row, and on a validated row's entry as well, so the row a resolve in Entries
+    # writes for the same entry stays out. {dropped row: its exclusion} goes beside
+    # the frame, for the FLoRA tab's Excluded list and restore.
+    record_exclusions = SharedAttr()
+    dropped = excluded_by_record(df, exclusions)
+    if dropped.any():
+        entries = (df["entry_record_id"] if "entry_record_id" in df.columns
+                   else pd.Series(None, index=df.index, dtype=object))
+        for record_id, source, entry in zip(df.loc[dropped, "record_id"], df.loc[dropped, "source"],
+                                            entries[dropped]):
+            found = record_exclusion(exclusions, record_id, entry if source == "validated" else None)
+            record_exclusions[str(record_id)] = (found or {}).get("exclusion_id")
+        say(f"  excluded on their own: {int(dropped.sum())} row(s) of records excluded in the "
+            "FLoRA tab (This record only)")
+        df = df[~dropped]
+    # Read for step 0 only: the steps below see the columns they always have.
+    df = df.drop(columns=["entry_record_id"], errors="ignore")
+    if df.empty:
+        say("No rows left to transform.")
+        out = pd.DataFrame(columns=FLORA_COLUMNS + PROVENANCE_COLUMNS)
+        out.attrs["record_exclusions"] = record_exclusions
+        return out
+
     df[preprint_dedup.CONFLICT_COLUMN] = None     # set by the merges and drops below
     # A hand record that is already a FLoRA record keeps it, its id and its values,
     # against rows arriving later, which only fill its blanks (preprint_dedup._yields):
@@ -1271,10 +1357,15 @@ def build(cur, verbose: bool = True,
             for source_id in ids:
                 publication_guards.setdefault(source_id, fields)
 
+    # The rows a replication-side ruling drops, with the rows each was dropped for
+    # (preprint_dedup._note_ruled_out), here and at 6b: an exclusion of one record
+    # takes them with the record they were dropped for (flora_exclusions.py), which
+    # would otherwise bring them back as records of their own.
+    ruled_out = SharedAttr()
     df = preprint_dedup.apply_confirmed(
         df, normalise_outcome=_normalise_outcome, verbose=verbose,
         conflicts_out=conflicts, rulings=dedup_decisions, hand_fills=hand_fills,
-        publication_guards=publication_guards)
+        publication_guards=publication_guards, ruled_out=ruled_out)
 
     # What step 3 matches each row on, for an exclusion made in the FLoRA tab
     # (flora_exclusions.py). Neither the source's identifiers nor FLoRA's: 2b has just
@@ -1318,7 +1409,8 @@ def build(cur, verbose: bool = True,
             + (f" ({n_pair} by (doi_o, doi_r) pair)" if n_pair else ""))
         df = df[~mask]
     else:
-        say("  excluded: 0 (transform_exclusions is empty)")
+        say("  excluded: 0 (transform_exclusions is empty)" if not exclusions
+            else "  excluded: 0 by identifier")
 
     # 4 ── redundant url_r
     before_urls = df["url_r"].notna().sum()
@@ -1495,7 +1587,7 @@ def build(cur, verbose: bool = True,
     df, dedup_log = preprint_dedup.resolve(
         df, candidates_out=None, normalise_outcome=_normalise_outcome,
         verbose=verbose, conflicts_out=conflicts, open_review_issue=review_issue,
-        rulings=dedup_decisions, hand_fills=hand_fills)
+        rulings=dedup_decisions, hand_fills=hand_fills, ruled_out=ruled_out)
     # An automatic original-side decision replaces doi_o after the join (a confirmed
     # one did at 2b, before it), so the rows it moved are joined again: their title,
     # authors and journal describe the DOI they now carry. That includes a row which
@@ -1669,6 +1761,8 @@ def build(cur, verbose: bool = True,
     out.attrs["merged_record_ids"] = SharedAttr(zip(df["record_id"], df["merged_record_ids"]))
     out.attrs["dedup_key"] = SharedAttr(zip(df["record_id"], df["dedup_key"]))
     out.attrs["exclusion_keys"] = exclusion_keys
+    out.attrs["record_exclusions"] = record_exclusions
+    out.attrs["ruled_out"] = ruled_out
     out.attrs["outcome_conflicts"] = conflicts
     # NaN never equals itself, and pandas compares attrs when it combines frames.
     out.attrs["preprint_dedup_log"] = [

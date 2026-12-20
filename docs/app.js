@@ -14956,17 +14956,22 @@ $("#flora-manual-body")?.addEventListener("click", (e) => {
 });
 
 /* ---------- FLoRA: excluding a record ----------
-   A record fed by entry-sheet rows is taken out of FLoRA with a transform_exclusions
-   row per pair, or per replication paper (flora_exclusions.py). It leaves this tab at
-   once and the public data at the next pipeline run; Excluded lists it with Restore.
-   A record of another source is refused, naming where it is taken out instead. */
+   A record is taken out of FLoRA with transform_exclusions rows (flora_exclusions.py):
+   one per source row it is built from, whatever their source ("This record only", the
+   default), or one per pair or replication paper, which take entry-sheet records only
+   and refuse one with a row of another source. It leaves this tab at once and the
+   public data at the next pipeline run; Excluded lists it with Restore. */
 
 const FLORA_EXCLUDE_SCOPES = [
+  { value: "record", label: "This record only",
+    note: "Its source rows, listed below, whatever their source. Nothing else leaves FLoRA. A row added later with the same identifiers is not excluded." },
   { value: "pair", label: "This pair only",
-    note: "This original and this replication. The replication’s other pairs stay in FLoRA." },
+    note: "This original and this replication, in every entry sheet, now and later. Entry-sheet records only." },
   { value: "paper", label: "The whole replication paper",
-    note: "Every pair of this replication, whatever its original." },
+    note: "Every pair of this replication, whatever its original, in every entry sheet, now and later. Entry-sheet records only." },
 ];
+// What the Excluded list and History call each scope.
+const FLORA_EXCLUDE_SCOPE_NAMES = { record: "This record", pair: "This pair", paper: "Whole paper" };
 let _floraExclusionsSeq = 0;    // a list that comes back after a newer one is dropped
 
 /** In the record editor: the way out of FLoRA. */
@@ -14977,9 +14982,15 @@ function floraExclusionBox(rec) {
     "Its source records are kept, and Excluded lists it to restore.</span></div>";
 }
 
-/** One exclusion row's identifiers: a pair, or a replication paper by DOI or link. */
+/** What one exclusion row matches: a source row (this record only), a pair, or a
+    replication paper by DOI or link. */
 function floraExclusionKey(e) {
   const code = (v) => '<code class="flora-doi">' + escapeHtml(v) + "</code>";
+  if (e.source_record_id || e.display_id) {
+    const label = e.source_label || e.source;
+    return '<code class="flora-id">' + escapeHtml(e.display_id || e.source_record_id) + "</code>" +
+      (label ? ' <span class="src-dim2">(' + escapeHtml(label) + ")</span>" : "");
+  }
   if (e.doi_o && e.doi_r) return code(e.doi_o) + " → " + code(e.doi_r);
   if (e.doi_r) return code(e.doi_r) + ' <span class="src-dim2">(every pair)</span>';
   if (e.url_r) return '<span class="flora-url">' + escapeHtml(e.url_r) + '</span> <span class="src-dim2">(every pair)</span>';
@@ -15000,10 +15011,17 @@ function _floraExcludePreviewHtml(p) {
     '<li><code class="flora-id">' + escapeHtml(r.label) + "</code>" +
     (r.export_id && r.export_id !== r.label ? ' <span class="admin-reject-note">CSV ' + escapeHtml(r.export_id) + "</span>" : "") +
     " " + floraRecordIdentifiers(r) + "</li>").join("");
-  const matches = (p.matches_on || []).map((m) => "<li>" + floraExclusionKey(m) + "</li>").join("");
-  return "<p>Leaves FLoRA:</p><ul class=\"withdraw-pairs\">" + removes + "</ul>" +
-    "<p>Matched on, as the build compares them (before corrections and automatic preprint rules):</p>" +
-    '<ul class="withdraw-pairs">' + matches + "</ul>" +
+  const matched = p.scope === "record"
+    // Each source row, its source and what excluding it does there.
+    ? "<p>Built from these source rows; this excludes each:</p>" +
+      '<ul class="withdraw-pairs flora-exclude-rows">' + (p.rows || []).map((r) =>
+        "<li>" + floraExclusionKey(r) +
+        (r.note ? '<br><span class="admin-reject-note">' + escapeHtml(r.note) + "</span>" : "") +
+        "</li>").join("") + "</ul>"
+    : "<p>Matched on, as the build compares them (before corrections and automatic preprint rules):</p>" +
+      '<ul class="withdraw-pairs">' + (p.matches_on || []).map((m) => "<li>" + floraExclusionKey(m) + "</li>").join("") +
+      "</ul>";
+  return "<p>Leaves FLoRA:</p><ul class=\"withdraw-pairs\">" + removes + "</ul>" + matched +
     (p.warnings || []).map((w) => '<p class="flora-warning">⚠ ' + escapeHtml(w) + "</p>").join("") +
     '<p class="admin-reject-note">' + escapeHtml(p.effect || "") + "</p>";
 }
@@ -15013,7 +15031,8 @@ function _floraExcludePreviewHtml(p) {
 // Resolves to the request body, or null when cancelled.
 async function _askFloraExclude(rec) {
   const scopes = FLORA_EXCLUDE_SCOPES.map((s) => s.value === "paper" && !rec.doi_r
-    ? { ...s, label: "The whole report", note: "This report, matched on its link, with every row that gives the same link." }
+    ? { ...s, label: "The whole report",
+        note: "This report, matched on its link, with every row that gives the same link, in every entry sheet, now and later. Entry-sheet records only." }
     : s);
   const pending = showDialog({
     title: "Exclude " + rec.flora_id + " from FLoRA",
@@ -15023,7 +15042,7 @@ async function _askFloraExclude(rec) {
         <p>For a record that should not be in FLoRA. Its source records are not changed, and it can be restored under Excluded.</p>
         <fieldset class="withdraw-scopes"><legend>What to exclude</legend>
           ${scopes.map((s) => `
-          <label class="withdraw-scope"><input type="radio" name="flora-exclude-scope" value="${s.value}"${s.value === "pair" ? " checked" : ""}>
+          <label class="withdraw-scope"><input type="radio" name="flora-exclude-scope" value="${s.value}"${s.value === "record" ? " checked" : ""}>
             <span><strong>${escapeHtml(s.label)}</strong><span class="admin-reject-note">${escapeHtml(s.note)}</span></span></label>`).join("")}
         </fieldset>
         <div id="flora-exclude-preview" class="withdraw-preview" aria-live="polite"></div>
@@ -15065,10 +15084,14 @@ async function _askFloraExclude(rec) {
     input.addEventListener("change", () => load(input.value));
   });
   $("#flora-exclude-reason")?.addEventListener("input", ready);
-  load("pair");
+  load("record");
   if (!(await pending) || !preview || preview.refusal) return null;
+  // What the preview showed the rows match on: its source rows, or identifiers.
+  const shown = preview.scope === "record"
+    ? (m) => ({ source_record_id: m.source_record_id ?? null, entry_record_id: m.entry_record_id ?? null })
+    : (m) => ({ doi_o: m.doi_o ?? null, doi_r: m.doi_r ?? null, url_r: m.url_r ?? null });
   return { scope: preview.scope, reason: reason(), expected_removals: (preview.removes || []).map((r) => r.label),
-           expected_matches: (preview.matches_on || []).map((m) => ({ doi_o: m.doi_o ?? null, doi_r: m.doi_r ?? null, url_r: m.url_r ?? null })) };
+           expected_matches: (preview.matches_on || []).map(shown) };
 }
 
 async function excludeFloraRecord() {
@@ -15131,16 +15154,37 @@ function renderFloraExclusions(data) {
       const records = (e.records || []).map((r) => '<code class="flora-id">' + escapeHtml(r.flora_id) + "</code>" +
         (r.export_id && r.export_id !== r.flora_id ? '<br><small title="Permanent ID in the CSV">CSV: ' + escapeHtml(r.export_id) + "</small>" : "")).join("<br>");
       const id = escapeHtml(e.exclusion_id);
-      // It no longer does what it says: its identifiers changed (a preprint ruling, a
-      // correction, a sheet edit), so the record is back in FLoRA.
-      const stale = !e.matches_now || (e.back_in_flora || []).length
-        ? '<br><span class="flora-exclusions-stale">No longer excludes ' +
-          escapeHtml((e.back_in_flora || []).join(", ") || "anything") +
-          ": its identifiers changed. Restore it to clear it, then exclude again.</span>" : "";
+      const flag = (text) => '<br><span class="flora-exclusions-stale">' + escapeHtml(text) + "</span>";
+      const back = (e.back_in_flora || []).join(", ");
+      const rows = e.rows || [];
+      let stale = "";
+      if (e.scope === "record") {
+        // Its source rows went another way (withdrawn, deleted, ruled duplicates), or a
+        // record with their identifiers is in FLoRA: perhaps the record entered again.
+        if (!e.matches_now) {
+          stale += flag("Takes nothing out now: its source rows were withdrawn, deleted or ruled duplicates (" +
+            rows.map((r) => (r.display_id || "a row") + ": " + r.text).join("; ") + "). Restore it to clear it.");
+        } else if (back) {
+          stale += flag(back + " is in FLoRA again, built from other source rows. Restore it to clear it, then exclude again.");
+        }
+        const alike = e.lookalikes || [];
+        if (alike.length) {
+          stale += flag(alike.join(", ") + (alike.length === 1 ? " is" : " are") +
+            " in FLoRA with the same identifiers. If it is this record entered again, exclude it too.");
+        }
+      } else if (!e.matches_now || back) {
+        // It no longer does what it says: its identifiers changed (a preprint ruling, a
+        // correction, a sheet edit), so the record is back in FLoRA.
+        stale = flag("No longer excludes " + (back || "anything") +
+          ": its identifiers changed. Restore it to clear it, then exclude again.");
+      }
+      const matched = e.scope === "record"
+        ? rows.map((r) => floraExclusionKey(r) + ' <span class="src-dim2">' + escapeHtml(r.text || "") + "</span>").join("<br>")
+        : (e.identifiers || []).map(floraExclusionKey).join("<br>");
       return "<tr><td>" + (records || '<span class="src-dim2">—</span>') +
         (e.by_script ? '<br><span class="src-dim2">added by a script</span>' : "") + stale + "</td>" +
-        "<td>" + (e.scope === "pair" ? "This pair" : "Whole paper") + "</td>" +
-        "<td>" + (e.identifiers || []).map(floraExclusionKey).join("<br>") + "</td>" +
+        "<td>" + escapeHtml(FLORA_EXCLUDE_SCOPE_NAMES[e.scope] || e.scope || "") + "</td>" +
+        "<td>" + matched + "</td>" +
         '<td class="flora-exclusions-reason">' + escapeHtml(e.reason || "") + "</td>" +
         "<td>" + escapeHtml(e.added_by || "—") + '<br><span class="src-dim2">' +
           escapeHtml(new Date(e.added_at).toLocaleDateString()) + "</span></td>" +
@@ -15177,19 +15221,23 @@ function renderFloraExclusionHistory(entries) {
         '<span class="src-dim2">—</span>';
       const csv = h.export_id && !ids.includes(h.export_id)
         ? '<br><small title="Permanent ID in the CSV">CSV: ' + escapeHtml(h.export_id) + "</small>" : "";
+      // This record only: the source rows it excluded or brought back.
+      const rows = (h.rows || []).length
+        ? '<br><span class="src-dim2">source rows: ' +
+          h.rows.map((r) => escapeHtml(r.display_id || r.source_record_id || "")).join(", ") + "</span>" : "";
       const restored = h.action === "restored";
       const action = restored
         ? "Restored" + (h.excluded_by ? '<br><span class="src-dim2">excluded by ' + escapeHtml(h.excluded_by) +
             (h.excluded_at ? ", " + escapeHtml(day(h.excluded_at)) : "") + "</span>" : "") +
           ((h.records || []).length ? "" : '<br><span class="src-dim2">no record came back</span>')
-        : "Excluded" + (h.scope ? '<br><span class="src-dim2">' + (h.scope === "pair" ? "This pair" : "Whole paper") +
-            "</span>" : "");
+        : "Excluded" + (h.scope ? '<br><span class="src-dim2">' +
+            escapeHtml(FLORA_EXCLUDE_SCOPE_NAMES[h.scope] || h.scope) + "</span>" : "");
       const text = restored
         ? (h.note ? escapeHtml(h.note) : '<span class="src-dim2">no note</span>') +
           (h.reason ? '<br><span class="src-dim2">excluded because: ' + escapeHtml(h.reason) + "</span>" : "")
         : escapeHtml(h.reason || "");
       return "<tr><td>" + escapeHtml(day(h.done_at)) + "</td><td>" + escapeHtml(h.done_by || "—") + "</td>" +
-        "<td>" + action + "</td><td>" + record + csv + "</td>" +
+        "<td>" + action + "</td><td>" + record + csv + rows + "</td>" +
         '<td class="flora-exclusions-reason">' + text + "</td></tr>";
     }).join("") + "</tbody></table></div>";
 }

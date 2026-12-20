@@ -288,10 +288,10 @@ def placements(rows: pd.DataFrame, record_ids, exclusions=(), rulings=(), regist
     Runs the build's duplicate steps on the rows that can share a record with them —
     those with the same replication DOI (or, without one, the same link), and the
     other DOI of a confirmed replication-side preprint ruling — in the build's order:
-    DOIs cleaned (2), confirmed preprint rulings (2b), exclusions (3), redundant links
-    (4), the dedup (5) and the pair merge (5b), with their own functions where the
-    build has them. Not the preprint detection after enrichment (6b), which needs
-    the papers' metadata.
+    the exclusions of one record (0), DOIs cleaned (2), confirmed preprint rulings
+    (2b), exclusions (3), redundant links (4), the dedup (5) and the pair merge (5b),
+    with their own functions where the build has them. Not the preprint detection
+    after enrichment (6b), which needs the papers' metadata.
 
     `registered` are the record_ids that are a live FLoRA record's source row
     (transform_sources.load_live_primaries): a hand record among them keeps its record
@@ -300,15 +300,29 @@ def placements(rows: pd.DataFrame, record_ids, exclusions=(), rulings=(), regist
     Returns {record_id: placement}. A placement's `kind` is "own" (a record of its
     own, with `absorbs`, the record_ids folded into it), "absorbed" (into `into`, a
     record_id, by `mode`: "same_identifiers", "same_dois_one_link" or
-    "preprint_ruling"), "excluded" (with the exclusion's `reason`), "left_out"
-    (dropped by a preprint ruling) or "not_loaded" (not among the rows: withdrawn,
-    or ruled a duplicate).
+    "preprint_ruling"), "excluded" (with the exclusion's `reason`; `by` "record" for an
+    exclusion of the record it feeds, made in the FLoRA tab), "left_out" (dropped by a
+    preprint ruling) or "not_loaded" (not among the rows: withdrawn, or ruled a
+    duplicate).
     """
     wanted = [str(r) for r in record_ids]
     out = {rid: {"kind": "not_loaded"} for rid in wanted}
     if rows is None or rows.empty or not wanted:
         return out
     df = rows.reset_index(drop=True)
+    # 0 ── the exclusions of one record ("This record only"): before anything else,
+    # as in the build, so a row they take shares a record with nothing.
+    dropped = transform_sources.excluded_by_record(df, exclusions)
+    if dropped.any():
+        entries = (df["entry_record_id"] if "entry_record_id" in df.columns
+                   else pd.Series(None, index=df.index, dtype=object))
+        for rid, source, entry in zip(df.loc[dropped, "record_id"].astype(str),
+                                      df.loc[dropped, "source"], entries[dropped]):
+            if rid in out:
+                match = transform_sources.record_exclusion(
+                    exclusions, rid, entry if source == "validated" else None) or {}
+                out[rid] = {"kind": "excluded", "by": "record", "reason": match.get("reason")}
+        df = df[~dropped.to_numpy()].reset_index(drop=True)
     present = df["record_id"].astype(str).isin(wanted)
     if not present.any():
         return out
@@ -556,6 +570,9 @@ def _placement_text(place: dict, flora: dict, kept_from: list | None = None) -> 
         return f"{named} {how}, so the build merges this entry into that record: {effect}"
     if kind == "excluded":
         reason = place.get("reason")
+        if place.get("by") == "record":
+            return ("Excluded from FLoRA in the FLoRA tab" + (f" ({reason})" if reason else "")
+                    + ": restore it under Excluded.")
         return ("Its identifiers are on the exclusion list" + (f" ({reason})" if reason else "")
                 + ", so FLoRA leaves it out.")
     if kind == "left_out":
@@ -717,7 +734,10 @@ def check(cur, values: dict, exclude_ref=None, keep_distinct: bool = False) -> d
             "matches": matches,
             "hidden": _hidden(cur, v, rec.get("source_record_id") if rec else None),
             "in_validation": _in_validation(cur, v),
-            "excluded": place.get("reason") if place["kind"] == "excluded" else None}
+            # A save refuses identifiers on the exclusion list. An entry whose own row
+            # is excluded in the FLoRA tab can still be changed: it stays excluded.
+            "excluded": (place.get("reason") if place["kind"] == "excluded"
+                         and place.get("by") != "record" else None)}
 
 
 # ── Reading entries ───────────────────────────────────────────────────────────
@@ -872,6 +892,9 @@ def _withdraw_effect(state: dict, place: dict, role, merged: int) -> str:
     if state["code"] == "absorbed":
         return (f"Nothing is retired: {record or state.get('into') or 'that record'} stays, and "
                 "what this entry fills leaves it at the next build.")
+    if state["code"] == "excluded" and place.get("by") == "record":
+        return ("It is out of FLoRA already, excluded in the FLoRA tab. Its source row is marked "
+                "deleted, so that exclusion then takes nothing out, and Excluded says so.")
     return "It leaves the FLoRA tab at once. No FLoRA ID has been issued under it."
 
 

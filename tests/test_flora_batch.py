@@ -68,8 +68,6 @@ class Db(test_flora_exclusions.Db):
             return [{"id": row["id"]} for row in params[0].adapted]
         if "FROM security_events" in sql:
             return [e for e in self.events if (e["action"], e["target_id"]) == params]
-        if "display_id, source FROM source_records WHERE deleted_at IS NULL" in sql:
-            return [row for row in self.rows if row["source"] not in params[0]]
         return super()._answer(sql, params)
 
     def audit(self, action, **fields):
@@ -245,6 +243,66 @@ def test_two_edits_that_look_alike_are_made_and_both_say_so():
     first, second = apply(cur, *changes)["made"]
     assert "REPL-000002 has the same original and replication identifiers" in first["warnings"][0]
     assert "REPL-000001 has the same original and replication identifiers" in second["warnings"][0]
+
+
+ENTRY = "6f1c2d4e-0000-4000-8000-000000000640"
+
+
+def this_record_only(cur, number, flora_id):
+    """A "this record only" change as the script sends it after the preview."""
+    plan = flora_exclusions.plan(cur, flora_id, "record")
+    return exclusion(number, flora_id, [r["label"] for r in plan["removes"]], scope="record", expected_matches=[
+        {"source_record_id": m["source_record_id"], "entry_record_id": m["entry_record_id"]}
+        for m in plan["matches_on"]])
+
+
+def with_a_validated_record():
+    return Db(source("REPL-000001"),
+              source("VAL-000002", source="validated", doi_o=OTHER_ORIGINAL, entry_record_id=ENTRY),
+              source("REPL-000003", doi_o=OTHER_ORIGINAL, doi_r="10.9999/report.3"))
+
+
+def test_this_record_only_meets_the_other_changes_of_its_record():
+    cur = with_a_validated_record()
+    record = this_record_only(cur, 1, "VAL-000002")
+    assert checked(cur, record)[0] == {}
+    assert checked(cur, record, edit(2, "FLORA-000002", {"outcome": "mixed"}))[0] == {2: "same_record"}
+    assert checked(cur, record, this_record_only(cur, 2, "FLORA-000002"))[0] == {2: "same_record"}
+    # The pair and the whole paper still keep to the entry sheets.
+    assert checked(cur, exclusion(1, "VAL-000002", matches=((OTHER_ORIGINAL, REPORT),)))[0] == {
+        1: "other_sources"}
+
+
+def test_this_record_only_is_made_in_a_batch_with_the_other_scopes_and_edits():
+    cur = with_a_validated_record()
+    changes = as_shown(cur, this_record_only(cur, 1, "VAL-000002"), exclusion(2, "REPL-000001"),
+                       edit(3, "REPL-000003", {"outcome": "mixed"}))
+    answer = apply(cur, *changes)
+    record, pair, edited = answer["made"]
+    assert (record["scope"], record["removed"], pair["scope"], edited["changed_fields"]) == (
+        "record", ["VAL-000002"], "pair", ["outcome"])
+    assert sorted((e["source_record_id"] or "", e["entry_record_id"] or "", e["doi_o"] or "")
+                  for e in cur.exclusions) == [("", "", ORIGINAL), ("id-VAL-000002", ENTRY, "")]
+    assert sorted(test_flora_exclusions.ids(cur)) == ["REPL-000003"]
+    events = [e for e in cur.events if e["action"] == security_events.FLORA_EXCLUDED]
+    assert sorted(e["detail"]["scope"] for e in events) == ["pair", "record"]
+
+
+def test_a_record_exclusion_that_would_take_other_rows_too_stops_the_batch(monkeypatch):
+    """Only the record's own rows may go, also in a batch."""
+    cur = Db(source("REPL-000001"), source("REPL-000002", doi_o=OTHER_ORIGINAL),
+             source("REPL-000003", doi_o=OTHER_ORIGINAL))
+    [change] = as_shown(cur, this_record_only(cur, 1, "REPL-000001"))
+
+    def thinning(cur):
+        frame = dataset(cur)
+        if cur.exclusions:
+            frame.attrs["merged_record_ids"] = {**frame.attrs["merged_record_ids"], "id-REPL-000002": []}
+        return frame
+    monkeypatch.setattr(flora_service, "dataset", thinning)
+    answer = refusal(lambda: apply(cur, change))
+    assert (answer.status, answer.detail["code"]) == (409, "unexpected_effect")
+    assert "source rows of REPL-000002" in answer.detail["message"] and cur.events == []
 
 
 # ── applying ──────────────────────────────────────────────────────────────────
@@ -474,7 +532,9 @@ def test_the_routes_need_an_admin(api):
 
 
 def test_a_check_and_a_batch_pass_the_changes_on_as_sent(api):
-    changes = [EDIT, to_reproduction(2, "REPL-000002"), exclusion(3, "REPL-000003")]
+    changes = [EDIT, to_reproduction(2, "REPL-000002"), exclusion(3, "REPL-000003"),
+               exclusion(4, "VAL-000004", scope="record", expected_matches=[
+                   {"source_record_id": "5d1c2d4e-0000-4000-8000-000000000004", "entry_record_id": None}])]
     assert api.client.post(URL, json=body(*changes, check=True)).json() == {"refused": [], "changes": []}
     api.service.check.assert_called_once_with("isolated-cursor", changes, ADMIN)
     api.service.apply.assert_not_called()
@@ -505,6 +565,7 @@ def without(change, key):
     body({**to_reproduction(1, "REPL-1"), "type": "commentary"}),
     body(without(exclusion(1, "REPL-1"), "expected_removals")),
     body(without(exclusion(1, "REPL-1"), "expected_matches")),
+    body(exclusion(1, "REPL-1", scope="article")),
     {**body(EDIT), "batch_id": "batch-1"},
     without(body(EDIT), "check"),
 ])

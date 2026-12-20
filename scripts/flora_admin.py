@@ -28,7 +28,10 @@ check it, and shows what it would change besides, such as keeping a replaced pre
 among the alternative identifiers, and the paper a new DOI stands for:
     edit ID --set FIELD=VALUE ... [--revert FIELD ...] --note TEXT
     change-type ID --to TYPE [--set FIELD=VALUE ...] --note TEXT
-    exclude ID --scope pair|paper --reason TEXT
+    exclude ID --scope record|pair|paper --reason TEXT
+                                            record: this record only, whatever its
+                                            sources; pair (the default) and paper:
+                                            entry-sheet records only
     restore-exclusion EXCLUSION_ID --note TEXT
     withdraw MAN-ID --reason TEXT           a record added by hand
     restore-withdrawn MAN-ID --note TEXT
@@ -53,6 +56,7 @@ website refuses it or another change touches the same record, is not made:
      {"action": "change-type", "id": "FLORA-000124", "to": "reproduction",
       "set": {"outcome_computation": "failed"}, "note": "a reanalysis, p. 2"},
      {"action": "exclude", "id": "FLORA-000430", "scope": "pair", "reason": "..."},
+     {"action": "exclude", "id": "VAL-000640", "scope": "record", "reason": "..."},
      {"action": "restore-exclusion", "exclusion_id": "6d1c...", "note": "..."},
      {"action": "withdraw", "id": "MAN-000007", "reason": "..."},
      {"action": "restore-withdrawn", "id": "MAN-000007", "note": "..."}]
@@ -310,6 +314,11 @@ def _ids(record: dict) -> str:
 
 
 def _pair(row: dict) -> str:
+    """What an exclusion row matches: a source row (this record only), a pair, or a
+    replication paper."""
+    if row.get("source_record_id") or row.get("display_id"):
+        return (f"{row.get('display_id') or row.get('source_record_id')} "
+                f"({row.get('source_label') or row.get('source') or 'source row'})")
     if row.get("doi_o") and row.get("doi_r"):
         return f"{row['doi_o']} -> {row['doi_r']}"
     if row.get("doi_r"):
@@ -457,6 +466,15 @@ def cmd_exclusions(site, args):
         records = ", ".join(_ids(r) for r in e.get("records") or []) or "(no record now)"
         say(f"  {e['exclusion_id']}  {records}  {e.get('scope')}  by {e.get('added_by')} "
             f"{str(e.get('added_at'))[:10]}: {_value(e.get('reason'))}")
+        if e.get("scope") == "record":
+            say("      source rows: " + "; ".join(f"{_pair(r)}: {r.get('text') or r.get('status')}"
+                                                for r in e.get("rows") or []))
+            if not e.get("matches_now"):
+                say("      takes nothing out now: restore it to clear it")
+            if e.get("lookalikes"):
+                say(f"      in FLoRA with the same identifiers: {', '.join(e['lookalikes'])} "
+                    "(if it is this record entered again, exclude it too)")
+            continue
         say(f"      matched on {'; '.join(_pair(i) for i in e.get('identifiers') or [])}")
     if args.history:
         say()
@@ -478,6 +496,9 @@ def cmd_exclusions(site, args):
 # take), and the one request that makes it. A single command and a batch share this.
 
 ACTIONS = ("edit", "change-type", "exclude", "restore-exclusion", "withdraw", "restore-withdrawn")
+SCOPES = ("record", "pair", "paper")
+SCOPE_TITLES = {"record": "this record only", "pair": "this pair only",
+                "paper": "the whole replication paper"}
 
 
 class Change:
@@ -604,8 +625,8 @@ def checked_spec(raw, where="") -> dict:
         if action == "exclude":
             scope = raw.get("scope")
             scope = "pair" if scope is None else scope
-            if scope not in ("pair", "paper"):
-                raise Failed(f"{where}\"scope\" is pair or paper.")
+            if scope not in SCOPES:
+                raise Failed(f"{where}\"scope\" is record, pair or paper.")
             return {"action": action, "id": text("id"), "scope": scope,
                     "reason": _note(raw.get("reason"), "--reason")}
         if action == "restore-exclusion":
@@ -700,14 +721,31 @@ def prepare_change_type(site, spec, cache) -> Change:
 
 
 def prepare_exclude(site, spec, cache) -> Change:
-    preview = site.call("GET", f"/api/admin/flora/{_path(spec['id'])}/exclude-preview",
-                        query={"scope": spec["scope"]})
+    record = spec["scope"] == "record"
+    try:
+        preview = site.call("GET", f"/api/admin/flora/{_path(spec['id'])}/exclude-preview",
+                            query={"scope": spec["scope"]})
+    except ApiError as error:
+        # FastAPI's own refusal of a scope it does not know, which has no code.
+        if record and error.status == 422 and error.code is None:
+            raise Failed("This website is older than this script: it cannot exclude one record "
+                         "whatever its sources (--scope record). Nothing was changed.") from None
+        raise
     if preview.get("refusal"):
-        raise Failed(f"Not possible here: {_message(preview['refusal'])}")
+        why = _message(preview["refusal"])
+        # The website names "This record only"; here it is a scope.
+        raise Failed(f"Not possible here: {why}" + (" (--scope record)" if "This record only" in why
+                                                    else ""))
     removes = preview.get("removes") or []
+    matches = preview.get("matches_on") or []
     labels = sorted(r["label"] for r in removes)
-    lines = ["  leaves FLoRA: " + ", ".join(_ids(r) for r in removes),
-             "  matched on:   " + "; ".join(_pair(m) for m in preview.get("matches_on") or [])]
+    lines = ["  leaves FLoRA: " + ", ".join(_ids(r) for r in removes)]
+    if record:
+        lines.append("  source rows it excludes:")
+        lines += [f"    {r.get('display_id')} ({r.get('source_label') or r.get('source')}): "
+                  f"{r.get('note') or ''}".rstrip(": ") for r in preview.get("rows") or matches]
+    else:
+        lines.append("  matched on:   " + "; ".join(_pair(m) for m in matches))
     lines += [f"  note: {warning}" for warning in preview.get("warnings") or []]
     lines.append(f"  reason: {spec['reason']}")
     if preview.get("effect"):
@@ -715,14 +753,17 @@ def prepare_exclude(site, spec, cache) -> Change:
     keys = {spec["id"], *labels}
     for r in removes:
         keys |= {r.get("flora_id"), r.get("export_id")}
+    if record:
+        # A row added by hand among them is its entry too: withdrawing it in the same
+        # batch is a change to this record.
+        keys |= {m.get("display_id") for m in matches}
+    shown = (("source_record_id", "entry_record_id") if record else ("doi_o", "doi_r", "url_r"))
     # The website refuses (plan_changed) if its own plan differs from these records
-    # or identifiers by the time it saves.
-    return Change(f"Exclude {spec['id']}, "
-                  f"{'this pair only' if spec['scope'] == 'pair' else 'the whole replication paper'}:",
+    # or what they match on by the time it saves.
+    return Change(f"Exclude {spec['id']}, {SCOPE_TITLES[spec['scope']]}:",
                   lines, {"expect": labels}, "POST", f"/api/admin/flora/{_path(spec['id'])}/exclude",
                   {"scope": spec["scope"], "reason": spec["reason"], "expected_removals": labels,
-                   "expected_matches": [{key: m.get(key) for key in ("doi_o", "doi_r", "url_r")}
-                                        for m in preview.get("matches_on") or []]},
+                   "expected_matches": [{key: m.get(key) for key in shown} for m in matches]},
                   lambda result: f"{result.get('head')} Saved under your handle; Restore with "
                                  "`restore-exclusion`.", keys)
 
@@ -1092,9 +1133,11 @@ def parser() -> argparse.ArgumentParser:
     sub.add_argument("--to", required=True, choices=["replication", "reproduction"])
     sub.add_argument("--set", action="append", metavar="FIELD=VALUE")
     sub.add_argument("--note")
-    sub = command("exclude", cmd_change, "take an entry-sheet record out of FLoRA", write=True)
+    sub = command("exclude", cmd_change, "take a record out of FLoRA", write=True)
     sub.add_argument("id")
-    sub.add_argument("--scope", choices=["pair", "paper"], default="pair")
+    sub.add_argument("--scope", choices=list(SCOPES), default="pair",
+                     help="record: this record only, whatever its sources; pair (the default) "
+                          "or paper: entry-sheet records only")
     sub.add_argument("--reason")
     sub = command("restore-exclusion", cmd_change, "undo an exclusion", write=True)
     sub.add_argument("exclusion_id")

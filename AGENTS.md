@@ -41,9 +41,10 @@ the paper, the DOI's landing page).
 | A preprint and its journal version are both in FLoRA | FLoRA tab → Preprint duplicates: keep one, or both. See [docs/published-versions.md](docs/published-versions.md). |
 | The same pair entered twice | Source Records → Duplicates → "Duplicate of …". Only rows with the same original **and** replication DOI (or report URL, when there is no DOI) are grouped there. |
 | A replication paper should not be in FLoRA at all | A row in the Exclusions sheet (`doi_r` or `url_r`, `reason`; tab named in `sources.yml`). It removes **every** pair with that replication. For one paper decided in the app, Exclude from FLoRA with "The whole replication paper" does the same. |
-| One record or pair is wrong, but the replication has other valid pairs (e.g. the original is the replication's own preprint) | FLoRA tab: open the record → Exclude from FLoRA, "This pair only", with a reason. It adds pair-keyed `transform_exclusions` rows under the admin's handle, which the nightly sync leaves alone (it replaces only `sheet`, `notebook` and `notebook-cos` rows). Restore it under Excluded; `flora_exclusion_log` keeps who excluded and restored it for good. One flagged "No longer excludes" (its identifiers changed since) is restored, then the record excluded again. Entry-sheet records only: a validated, adjudicated or hand-added record is taken out with its own tool (rows below). |
+| One record should not be in FLoRA, whatever its source (entry sheet, validated on the website, added by hand, adjudicated) | FLoRA tab: open the record → Exclude from FLoRA, "This record only" (the default), with a reason. It adds one `transform_exclusions` row per source row the record is built from (a validated row also by its entry, so a resolve in Entries does not bring it back), which the build drops before anything else, with any preprint a ruling in Preprint duplicates dropped in its favour: nothing else leaves FLoRA, and a save that would change another record is refused. The source keeps its own state: the entry stays validated in Entries, a hand-added entry stays active, an adjudicated answer stays published. A row entered later with the same identifiers is not excluded; Excluded flags a record in FLoRA with them. Restore it under Excluded. |
+| A pair is wrong in every entry sheet, now and later, but the replication has other valid pairs (e.g. the original is the replication's own preprint) | FLoRA tab: open the record → Exclude from FLoRA, "This pair only", with a reason (entry-sheet records). It adds pair-keyed `transform_exclusions` rows under the admin's handle, which the nightly sync leaves alone (it replaces only `sheet`, `notebook` and `notebook-cos` rows). Restore it under Excluded; `flora_exclusion_log` keeps who excluded and restored it for good. One flagged "No longer excludes" (its identifiers changed since) is restored, then the record excluded again. A record with a validated, adjudicated or hand-added row is refused here: use "This record only". |
 | A website entry still open for validation should not be | Entries: open it → Withdraw from validation, with a scope (wrong original; correct pair already in FLoRA; does not meet the inclusion criteria, which takes the whole article) and a reason. |
-| A record added by hand should go | FLoRA tab: open the hand-added entry and Withdraw it (it can be restored). |
+| A record added by hand should go | If the entry itself is wrong (a mistake, not a replication): FLoRA tab, open the hand-added entry and Withdraw it (it can be restored). If the entry is right but its record should not be in FLoRA: Exclude from FLoRA, "This record only". |
 | Sheet rows edited after import | [docs/SHEET_EDITS_FOR_AGENTS.md](docs/SHEET_EDITS_FOR_AGENTS.md) |
 | An entry-check finding that is fine | "Not a problem" on the record. |
 
@@ -74,8 +75,9 @@ If the sign-in fails, tell the person; do not retry (8 failures lock it for 15 m
 | Find the record | `find TEXT`, then `show ID` (FLoRA ID `REPL-…` or CSV ID `FLORA-…`) |
 | A field is wrong | `edit ID --set FIELD=VALUE --note "…"`; `--revert FIELD` drops a correction |
 | Wrong type | `change-type ID --to reproduction --set outcome_computation=… --note "…"` |
-| One record or pair should go (entry-sheet records) | `exclude ID --scope pair --reason "…"` |
-| The whole replication paper should go | `exclude ID --scope paper --reason "…"` |
+| One record should go, whatever its source | `exclude ID --scope record --reason "…"` |
+| One pair should go (entry-sheet records) | `exclude ID --scope pair --reason "…"` |
+| The whole replication paper should go (entry-sheet records) | `exclude ID --scope paper --reason "…"` |
 | Undo an exclusion | `exclusions --history`, then `restore-exclusion EXCLUSION_ID --note "…"` |
 | Several of these at once | `batch FILE.json` (step 4 below); `batch-status BATCH-ID` if its answer was lost |
 | A record added by hand should go, or come back | `withdraw MAN-ID --reason "…"` / `restore-withdrawn MAN-ID --note "…"` |
@@ -121,7 +123,8 @@ How to run a change:
 readable lines on stderr. Every change needs a note or reason of 3 to 500 characters
 with the evidence (the page of the paper, the DOI's landing page). Changes are refused from 02:00 to 05:00 UTC, while the nightly job
 runs. A refusal from the website is the answer: don't work around it. For example, a
-record validated on the website is taken out in Entries, and the script says so. The
+pair or paper exclusion that would reach a row validated on the website is refused, and
+the script points to `--scope record`. The
 script does not cover Preprint duplicates, Source Records duplicates, Entries, the
 Exclusions sheet or "Not a problem" marks: the person does those in the website.
 

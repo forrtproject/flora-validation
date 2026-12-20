@@ -368,6 +368,101 @@ def test_an_exclusion_matches_a_link_with_or_without_its_tracking_tag():
     assert built["source_display_id"].tolist() == ["REPL-000002"]
 
 
+# ── step 0: the rows of a record excluded on its own ──────────────────────────
+
+ENTRY = "6f1c2d4e-0000-4000-8000-000000000640"
+
+
+def by_record(exclusion_id, record_id, entry_record_id=None):
+    """A transform_exclusions row of "This record only": a source row, no identifier."""
+    return {"exclusion_id": exclusion_id, "source_record_id": record_id,
+            "entry_record_id": entry_record_id, "doi_o": None, "doi_r": None, "url_r": None,
+            "reason": "not a replication", "added_by": "luke"}
+
+
+def test_an_excluded_row_is_dropped_before_a_preprint_ruling_merges_it(monkeypatch):
+    """Step 0 runs before 2b: the row merges with nothing and fills nothing. Dropped at
+    step 3 instead, it would already be part of the record 2b made of the two."""
+    preprint, journal = "10.31234/osf.io/abcd1", "10.9999/journal.1"
+    monkeypatch.setattr(preprint_dedup, "load_confirmed", lambda path=None: [
+        {"side": "original", "doi_1": preprint, "doi_2": journal, "action": "keep_2"}])
+    rows = [source("REPL-000001", doi_o=preprint, outcome="failed", outcome_quote="From the preprint."),
+            source("REPL-000002", doi_o=journal, outcome="failed", outcome_quote="From the article.",
+                   url_r="https://osf.io/report")]
+    merged = build(*rows)
+    assert merged.attrs["merged_record_ids"] == {"id-REPL-000001": ["id-REPL-000002"]}
+    record = by_id(merged).loc["REPL-000001"]
+    assert "From the article." in record["outcome_quote"] and record["url_r"] == "https://osf.io/report"
+
+    built = build(*rows, exclusions=[by_record("x-2", "id-REPL-000002")])
+    assert built["source_display_id"].tolist() == ["REPL-000001"]
+    assert built.attrs["merged_record_ids"] == {"id-REPL-000001": []}
+    record = by_id(built).loc["REPL-000001"]
+    assert (record["outcome_quote"], value(record["url_r"]), record["doi_o"]) == (
+        "From the preprint.", None, journal)
+    assert built.attrs["record_exclusions"] == {"id-REPL-000002": "x-2"}
+    assert set(built.attrs["exclusion_keys"]) == {"id-REPL-000001"}
+
+
+def test_a_validated_row_is_dropped_by_its_entry_and_no_other_row_is():
+    """The row a resolve in Entries writes for the excluded entry stays out; an
+    entry-sheet row carries no entry, whatever its cells say."""
+    rows = [source("VAL-000700", source="validated", entry_record_id=ENTRY),
+            source("REPL-000002", doi_o="10.9999/original.2", entry_record_id=ENTRY),
+            source("VAL-000701", source="validated", doi_o="10.9999/original.3",
+                   entry_record_id="6f1c2d4e-0000-4000-8000-000000000641")]
+    built = build(*rows, exclusions=[by_record("x-1", "id-VAL-000640", ENTRY.upper())])
+    assert built["source_display_id"].tolist() == ["REPL-000002", "VAL-000701"]
+    assert built.attrs["record_exclusions"] == {"id-VAL-000700": "x-1"}
+    assert "entry_record_id" not in built.columns
+
+
+def test_the_build_is_the_same_when_no_record_exclusion_names_a_row():
+    rows = [source("REPL-000001", outcome="failed"), source("REPL-000002", doi_r="10.9999/report.2")]
+    plain = build(*rows)
+    named_elsewhere = build(*rows, exclusions=[by_record("x-1", "id-REPL-000999", ENTRY)])
+    pd.testing.assert_frame_equal(plain, named_elsewhere)
+    assert plain.attrs["record_exclusions"] == named_elsewhere.attrs["record_exclusions"] == {}
+    assert "entry_record_id" not in plain.columns
+
+
+def test_every_row_excluded_leaves_an_empty_build_that_says_why():
+    built = build(source("REPL-000001"), exclusions=[by_record("x-1", "id-REPL-000001")])
+    assert built.empty and built.attrs["record_exclusions"] == {"id-REPL-000001": "x-1"}
+
+
+class Columns:
+    """A cursor that answers whether transform_exclusions has the record columns."""
+
+    def __init__(self, present):
+        self.present, self.sql = present, []
+
+    def execute(self, sql, params=None):
+        self.sql.append(" ".join(sql.split()))
+
+    def fetchone(self):
+        return {"present": self.present}
+
+    def fetchall(self):
+        return []
+
+
+def test_the_rules_name_the_record_columns_only_once_they_exist():
+    """The nightly job can reach the database before the website has applied
+    db_schema.sql: until then it reads the exclusions as it always has."""
+    before = Columns(False)
+    transform_sources.load_rules(before)
+    assert [q for q in before.sql if "FROM transform_exclusions" in q] == [
+        "SELECT doi_o, doi_r, url_r, reason, added_by FROM transform_exclusions"]
+    after = Columns(True)
+    transform_sources.load_rules(after)
+    probe, query = [q for q in after.sql if "transform_exclusions" in q]
+    assert "pg_attribute" in probe and "'source_record_id', 'entry_record_id'" in probe
+    assert query == ("SELECT doi_o, doi_r, url_r, reason, added_by, exclusion_id::text AS exclusion_id, "
+                     "source_record_id::text AS source_record_id, entry_record_id::text AS "
+                     "entry_record_id FROM transform_exclusions")
+
+
 # ── an automatic preprint replacement brings the new DOI's metadata ──────────
 
 PSYCEXTRA, JOURNAL = "10.1037/e519682015-069", "10.1177/0956797612464058"

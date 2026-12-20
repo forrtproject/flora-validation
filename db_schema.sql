@@ -1851,6 +1851,7 @@ CREATE TABLE IF NOT EXISTS transform_exclusions (
     reason       TEXT        NOT NULL,
     added_by     TEXT,
     added_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- Replaced by transform_exclusions_keyed, below.
     CHECK (doi_r IS NOT NULL OR url_r IS NOT NULL)
 );
 
@@ -1873,6 +1874,45 @@ CREATE INDEX IF NOT EXISTS idx_transform_exclusions_url ON transform_exclusions 
 -- by a script. The build does not read them.
 ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS flora_id TEXT;
 ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS export_id TEXT;
+
+-- "This record only" (flora_exclusions.py): one row per source row a record is built
+-- from, whatever its source, keyed on that row rather than on identifiers. The build
+-- drops these rows first (transform_sources.py, step 0). entry_record_id, for a row
+-- validated on this website, is its entry (unvalidated.record_id, the row's
+-- raw->>'record_id'): the row a resolve in Entries writes for the same entry is
+-- dropped too. Such a row has no doi_o, doi_r or url_r, so whatever matches on those
+-- (step 3, the saves' exclusion checks, a website not yet on this code) passes it by.
+ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS source_record_id UUID;
+ALTER TABLE transform_exclusions ADD COLUMN IF NOT EXISTS entry_record_id UUID;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transform_exclusions_source_record
+    ON transform_exclusions (source_record_id) WHERE source_record_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transform_exclusions_entry_record
+    ON transform_exclusions (entry_record_id) WHERE entry_record_id IS NOT NULL;
+-- A row names identifiers, or one source row and nothing else. Replaces the unnamed
+-- CHECK the table was created with (doi_r or url_r present), once: only while the
+-- named one is missing, so a restart does not lock and re-check the table each time.
+DO $$
+DECLARE
+    old_check name;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                   WHERE conrelid = 'transform_exclusions'::regclass
+                     AND conname = 'transform_exclusions_keyed') THEN
+        FOR old_check IN
+            SELECT conname FROM pg_constraint
+            WHERE conrelid = 'transform_exclusions'::regclass AND contype = 'c'
+              AND regexp_replace(pg_get_constraintdef(oid), '[()[:space:]]', '', 'g')
+                  = 'CHECKdoi_rISNOTNULLORurl_rISNOTNULL'
+        LOOP
+            EXECUTE format('ALTER TABLE transform_exclusions DROP CONSTRAINT %I', old_check);
+        END LOOP;
+        ALTER TABLE transform_exclusions ADD CONSTRAINT transform_exclusions_keyed CHECK (
+            (source_record_id IS NULL AND entry_record_id IS NULL
+             AND (doi_r IS NOT NULL OR url_r IS NOT NULL))
+            OR (source_record_id IS NOT NULL
+                AND doi_o IS NULL AND doi_r IS NULL AND url_r IS NULL));
+    END IF;
+END $$;
 
 -- Who excluded a record in the FLoRA tab and who restored it, kept for good: a restore
 -- deletes the transform_exclusions rows, and security_events are pruned after a year.

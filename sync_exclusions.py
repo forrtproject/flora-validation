@@ -20,6 +20,8 @@ FOUR KINDS OF ROW, DISTINGUISHED BY added_by
 anything    Added by an admin in the FLoRA tab (flora_exclusions.py, which also notes
 else        the record's flora_id and export_id), or by a script before it. NEVER
             touched by this sync: a decision made there is not the sheet's to overrule.
+            That includes the rows of "This record only", keyed on a source row
+            (source_record_id) rather than on doi_r or url_r: only an admin adds those.
 
 Usage:
     python sync_exclusions.py

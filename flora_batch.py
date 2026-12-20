@@ -12,6 +12,9 @@ prepare_type_change(), and flora_exclusions.prepare().
     {number, action: "change-type", id, type, fields, version, notes, expected_changes}
     {number, action: "exclude", id, scope, reason, expected_removals, expected_matches}
 
+An exclusion's scope is any of the single one's: "record" (this record only, whatever
+its sources), "pair" or "paper" (entry-sheet records only).
+
 check() says what each would do and which are refused; it writes nothing and waits for
 nobody. apply() makes them all, or raises BatchRefused and nothing is kept.
 
@@ -19,10 +22,11 @@ NO CHANGE IS MADE THAT THE DRY RUN DID NOT SHOW
 -----------------------------------------------
 apply() works every change out again under its locks. An edit is refused unless it
 corrects exactly the fields and values check() answered (`expected_changes`), an
-exclusion unless it takes the records and matches the identifiers its preview showed.
-After the rebuild it compares the two builds: exactly the records the exclusions named
-have left, every edited record is still there, and no row merged into a record has come
-back as one of its own. What merely follows from a correction (the title and authors of
+exclusion unless it takes the records and matches the identifiers or source rows its
+preview showed. After the rebuild it compares the two builds: exactly the records the
+exclusions named have left, no row of another source has left but those of a record
+excluded "this record only", every edited record is still there, and no row merged into
+a record has come back as one of its own (flora_exclusions.verify, _refuse_split). What merely follows from a correction (the title and authors of
 a new DOI, a reproduction's outcome from its two parts) is not answered field by field;
 for a new DOI check() names the paper it stands for.
 
@@ -292,7 +296,9 @@ def _apply(cur, batch_id, changes, admin, audit) -> dict:
     # The one rebuild: it sees the rows above, which change the cache signature.
     after = flora_service.dataset(cur)
     try:
-        flora_exclusions.verify(cur, before, after, [prepared for _, prepared, *_ in plan.exclusions])
+        # The records it edits are checked by _refuse_split instead.
+        flora_exclusions.verify(cur, before, after, [prepared for _, prepared, *_ in plan.exclusions],
+                                edited={str(record["source_record_id"]) for _, record, _ in plan.edits})
     except flora_exclusions.ExclusionRefused as exc:
         raise BatchRefused(409, "unexpected_effect", exc.detail["message"]) from exc
     _refuse_split(before, after, plan)

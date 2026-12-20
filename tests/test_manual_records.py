@@ -366,6 +366,51 @@ def test_the_prediction_reports_an_exclusion_and_a_preprint_drop(monkeypatch):
     assert manual_records.placements(rows, ["id-elsewhere"])["id-elsewhere"]["kind"] == "not_loaded"
 
 
+def test_an_entry_whose_record_is_excluded_in_the_flora_tab_is_placed_as_excluded():
+    """Step 0 of the build, before anything merges it: the entry was absorbed into
+    REPL-000001, whose exclusion of "this record only" names both rows."""
+    rows = [source("REPL-000001"), by_hand("MAN-000009"), source("REPL-000002", doi_o="10.9999/original.2")]
+    assert manual_records.placements(pd.DataFrame(rows), ["id-MAN-000009"])["id-MAN-000009"]["kind"] == "absorbed"
+    exclusions = [{"exclusion_id": f"x-{n}", "source_record_id": rid, "entry_record_id": None,
+                   "doi_o": None, "doi_r": None, "url_r": None, "reason": "not a replication"}
+                  for n, rid in enumerate(["id-REPL-000001", "id-MAN-000009"])]
+    places = manual_records.placements(pd.DataFrame(rows), ["id-MAN-000009", "id-REPL-000002"], exclusions)
+    assert places["id-MAN-000009"] == {"kind": "excluded", "by": "record", "reason": "not a replication"}
+    assert places["id-REPL-000002"] == {"kind": "own", "absorbs": []}
+    built = build(*rows, exclusions=exclusions)
+    assert _survivor_in_build(built, "id-MAN-000009") == ("missing", None)
+    assert built["source_display_id"].tolist() == ["REPL-000002"]
+    assert manual_records._placement_text(places["id-MAN-000009"], {}) == (
+        "Excluded from FLoRA in the FLoRA tab (not a replication): restore it under Excluded.")
+    # Withdrawing it then leaves that exclusion with nothing to take out.
+    assert "takes nothing out" in manual_records._withdraw_effect(
+        {"code": "excluded", "frozen_by": "MAN-000009"}, places["id-MAN-000009"], "primary", 0)
+
+
+def test_an_entry_excluded_on_its_own_can_still_be_saved(monkeypatch):
+    """A save refuses identifiers on the exclusion list, not an entry whose own row is
+    excluded: it stays excluded, and the check says so without holding the save back."""
+    rows = pd.DataFrame([source("REPL-000001", doi_r="10.9999/report.2"), by_hand("MAN-000009")])
+    by_record = {"exclusion_id": "x-1", "source_record_id": "id-MAN-000009", "entry_record_id": None,
+                 "doi_o": None, "doi_r": None, "url_r": None, "reason": "not a replication"}
+    by_identifier = {"doi_o": None, "doi_r": REPORT, "url_r": None, "reason": "a commentary"}
+    monkeypatch.setattr(manual_records, "_resolve", lambda cur, ref, lock=False: {
+        "source_record_id": "id-MAN-000009", "display_id": "MAN-000009"})
+    monkeypatch.setattr(manual_records, "_source_rows", lambda cur: rows)
+    monkeypatch.setattr(transform_sources, "load_live_primaries", lambda cur: set())
+    for name in ("_hidden", "_in_validation"):
+        monkeypatch.setattr(manual_records, name, lambda *args, **kwargs: [])
+    monkeypatch.setattr(manual_records, "_flora_ids", lambda cur, claims: {})
+    values = {"type": "replication", "doi_o": ORIGINAL, "doi_r": REPORT}
+
+    monkeypatch.setattr(manual_records, "_rules", lambda cur: ([by_record], []))
+    checked = manual_records.check(None, values, exclude_ref="MAN-000009")
+    assert (checked["placement"]["kind"], checked["excluded"]) == ("excluded", None)
+    assert checked["message"].startswith("Excluded from FLoRA in the FLoRA tab")
+    monkeypatch.setattr(manual_records, "_rules", lambda cur: ([by_identifier], []))
+    assert manual_records.check(None, values, exclude_ref="MAN-000009")["excluded"] == "a commentary"
+
+
 # ── preprint and published versions (2b rulings, 6b): never against another source ──
 
 PREPRINT_R, PUBLISHED_R = "10.31234/osf.io/abcde", "10.1177/09567976231234567"

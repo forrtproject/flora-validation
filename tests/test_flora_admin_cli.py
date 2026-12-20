@@ -318,10 +318,15 @@ def test_an_exclusion_previews_then_sends_what_the_preview_showed(site, env, cap
 
 def test_a_refused_exclusion_sends_nothing(site, env, capsys):
     site.answers[("GET", "/api/admin/flora/REPL-000482/exclude-preview")] = (200, {
-        **PREVIEW, "refusal": {"code": "other_sources", "message": "VAL-000002 is validated on "
-                               "this website: send it back for review in Entries."}})
+        **PREVIEW, "refusal": {"code": "other_sources", "message": (
+            "This pair and the whole replication paper take out entry-sheet rows only, and this "
+            "would also reach VAL-000002 (validated on this website). To take out this record "
+            "whatever its sources, choose This record only.")}})
     assert run(env, *EXCLUDE, "--apply", "--plan", "0123456789ab") == 1
-    assert "Not possible here: VAL-000002 is validated" in capsys.readouterr().out
+    assert ("Not possible here: This pair and the whole replication paper take out entry-sheet rows "
+            "only, and this would also reach VAL-000002 (validated on this website). To take out this "
+            "record whatever its sources, choose This record only. (--scope record)\n"
+            ) in capsys.readouterr().out
     assert site.writes() == []
 
 
@@ -331,6 +336,99 @@ def test_a_server_refusal_is_reported_with_its_code(site, env, capsys):
         "code": "plan_changed", "message": "What this would take out of FLoRA has changed."}})
     assert run(env, *EXCLUDE, "--apply", "--plan", code) == 1
     assert "Refused by the website (409, plan_changed): What this would take" in capsys.readouterr().out
+
+
+RECORD_PREVIEW = {
+    "scope": "record", "refusal": None, "warnings": [], "effect": "It leaves the FLoRA tab at once.",
+    "removes": [{"label": "VAL-000640", "flora_id": "VAL-000640", "export_id": "FLORA-000640"}],
+    "matches_on": [{"source_record_id": "5d1c2d4e-0000-4000-8000-000000000640",
+                    "entry_record_id": "6f1c2d4e-0000-4000-8000-000000000640",
+                    "display_id": "VAL-000640", "source": "validated"},
+                   {"source_record_id": "5d1c2d4e-0000-4000-8000-000000000007", "entry_record_id": None,
+                    "display_id": "MAN-000007", "source": "manual"}],
+    "rows": [{"source_record_id": "5d1c2d4e-0000-4000-8000-000000000640",
+              "entry_record_id": "6f1c2d4e-0000-4000-8000-000000000640", "display_id": "VAL-000640",
+              "source": "validated", "source_label": "validated on this website",
+              "note": "The entry stays validated in Entries and in the daily validated export; editing "
+                      "it there does not bring the record back."},
+             {"source_record_id": "5d1c2d4e-0000-4000-8000-000000000007", "entry_record_id": None,
+              "display_id": "MAN-000007", "source": "manual", "source_label": "added by hand",
+              "note": "The entry stays active and shows it is excluded."}]}
+EXCLUDE_RECORD = ["exclude", "VAL-000640", "--scope", "record", "--reason", "Not a replication, p. 2"]
+
+
+@pytest.fixture
+def record_preview(site):
+    site.answers[("GET", "/api/admin/flora/VAL-000640/exclude-preview")] = (200, RECORD_PREVIEW)
+    return site
+
+
+def test_this_record_only_lists_its_rows_and_sends_them_as_shown(site, env, record_preview, capsys):
+    assert run(env, *EXCLUDE_RECORD) == 0
+    out = capsys.readouterr().out
+    assert "Exclude VAL-000640, this record only:" in out
+    assert "  leaves FLoRA: VAL-000640 (CSV FLORA-000640)\n  source rows it excludes:\n" in out
+    assert ("    VAL-000640 (validated on this website): The entry stays validated in Entries and in "
+            "the daily validated export; editing it there does not bring the record back.\n") in out
+    assert "    MAN-000007 (added by hand): The entry stays active and shows it is excluded.\n" in out
+    assert "matched on" not in out and site.writes() == []
+    assert "scope=record" in [r for r in site.requests if r["path"].endswith("preview")][0]["query"]
+
+    site.answers[("POST", "/api/admin/flora/VAL-000640/exclude")] = (
+        201, {"head": "Excluded VAL-000640.", "removed": ["VAL-000640"]})
+    assert run(env, *EXCLUDE_RECORD, "--apply", "--plan", plan_of(out)) == 0
+    assert "Excluded VAL-000640. Saved under your handle" in capsys.readouterr().out
+    [post] = [r for r in site.requests if r["path"].endswith("/exclude")]
+    assert post["body"] == {"scope": "record", "reason": "Not a replication, p. 2",
+                            "expected_removals": ["VAL-000640"],
+                            "expected_matches": [
+                                {"source_record_id": "5d1c2d4e-0000-4000-8000-000000000640",
+                                 "entry_record_id": "6f1c2d4e-0000-4000-8000-000000000640"},
+                                {"source_record_id": "5d1c2d4e-0000-4000-8000-000000000007",
+                                 "entry_record_id": None}]}
+
+
+def test_this_record_only_is_refused_by_a_website_older_than_the_script(site, env, capsys):
+    """FastAPI's own 422 for a scope it does not know: no code, a list of errors."""
+    site.answers[("GET", "/api/admin/flora/VAL-000640/exclude-preview")] = (422, {"detail": [
+        {"loc": ["query", "scope"], "msg": "Input should be 'pair' or 'paper'"}]})
+    assert run(env, *EXCLUDE_RECORD) == 1
+    assert ("This website is older than this script: it cannot exclude one record whatever its "
+            "sources (--scope record). Nothing was changed.") in capsys.readouterr().out
+    assert site.writes() == []
+
+
+def test_a_batch_of_record_exclusions_clashes_with_withdrawing_one_of_their_rows(
+        site, env, record_preview, batches, tmp_path, capsys):
+    """MAN-000007 is one of VAL-000640's rows: withdrawing it in the same batch changes
+    that record."""
+    site.answers[("GET", "/api/admin/flora/manual/MAN-000007")] = (200, MANUAL)
+    path = batch_file(tmp_path, [
+        {"action": "exclude", "id": "VAL-000640", "scope": "record", "reason": "Not a replication"},
+        {"action": "withdraw", "id": "MAN-000007", "reason": "not a replication"}])
+    assert run(env, "batch", path) == 0
+    out = capsys.readouterr().out
+    assert "1. exclude: Exclude VAL-000640, this record only:" in out
+    assert "2. withdraw MAN-000007: it touches the same record as change 1" in out
+    [check] = batches.sent(check=True)
+    assert check["changes"][0]["scope"] == "record"
+    assert check["changes"][0]["expected_matches"][1] == {
+        "source_record_id": "5d1c2d4e-0000-4000-8000-000000000007", "entry_record_id": None}
+
+
+def test_the_list_shows_a_record_exclusions_rows(site, env, capsys):
+    entry = {"exclusion_id": EXCLUSION_ID, "scope": "record", "added_by": "lukas",
+             "added_at": "2026-12-20T10:00:00Z", "reason": "not a replication", "identifiers": [],
+             "records": [{"flora_id": "VAL-000640", "export_id": "FLORA-000640"}], "matches_now": False,
+             "lookalikes": ["REPL-000900"],
+             "rows": [{"display_id": "VAL-000640", "source_label": "validated on this website",
+                       "status": "replaced", "text": "replaced by VAL-000700, which is taken out through its entry"}]}
+    site.answers[("GET", "/api/admin/flora/exclusions")] = (200, {**EXCLUSIONS, "exclusions": [entry]})
+    assert run(env, "exclusions") == 0
+    out = capsys.readouterr().out
+    assert ("source rows: VAL-000640 (validated on this website): replaced by VAL-000700, which is "
+            "taken out through its entry") in out
+    assert "takes nothing out now" in out and "same identifiers: REPL-000900" in out
 
 
 def test_restoring_an_exclusion(site, env, capsys):
@@ -551,7 +649,7 @@ def test_a_batch_waits_for_the_nightly_job_too(site, env, batch, capsys, monkeyp
 @pytest.mark.parametrize("changes, message", [
     ([{"action": "delete", "id": "REPL-1"}], "Change 1 in "),
     ([{"action": "edit", "id": "REPL-1", "set": {"outcome": "failed"}}], "Give --note"),
-    ([{"action": "exclude", "id": "REPL-1", "scope": "all", "reason": "why not"}], "is pair or paper"),
+    ([{"action": "exclude", "id": "REPL-1", "scope": "all", "reason": "why not"}], "is record, pair or paper"),
     ([{"action": "edit", "id": "REPL-1", "note": "nothing to do"}], "Say what to change"),
     ([], "holds no changes"),
     ([{"action": "withdraw", "id": "MAN-1", "reason": "x y z"}] * 501, "batches of at most 500"),
@@ -560,7 +658,7 @@ def test_a_batch_waits_for_the_nightly_job_too(site, env, batch, capsys, monkeyp
     ([{"action": "edit", "id": "REPL-1", "set": {"year_r": 2023.5}, "note": "why not"}], "must be text"),
     ([{"action": "edit", "id": "REPL-1", "set": [], "note": "why not"}], "maps a field"),
     ([{"action": "edit", "id": "REPL-1", "set": {"a": "1", " a": "2"}, "note": "why not"}], "twice"),
-    ([{"action": "exclude", "id": "REPL-1", "scope": 0, "reason": "why not"}], "is pair or paper"),
+    ([{"action": "exclude", "id": "REPL-1", "scope": 0, "reason": "why not"}], "is record, pair or paper"),
     ([{"action": "exclude", "id": 482, "reason": "why not"}], "exclude needs \"id\""),
     ([{"action": "withdraw", "id": "MAN-1", "reason": ["x y z"]}], "--reason must be text"),
 ])
@@ -983,6 +1081,12 @@ def test_every_command_is_in_the_docstring_and_agents_md():
     assert "scripts/flora_admin.py" in agents
     for name in commands:
         assert f"    {name} " in flora_admin.__doc__, name
+    # Every scope of an exclusion, here and where an agent reads how to use it.
+    assert "exclude ID --scope record|pair|paper" in flora_admin.__doc__
+    assert '"scope": "record"' in flora_admin.__doc__
+    for scope in ("record", "pair", "paper"):
+        assert f"`exclude ID --scope {scope} --reason" in agents, scope
+    assert "taken out in Entries" not in agents
 
 
 def test_it_imports_nothing_from_the_repository():

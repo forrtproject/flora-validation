@@ -1,11 +1,12 @@
 /* Run with: node tests/test_flora_exclusions_ui.cjs
- * Excluding a FLoRA record from its editor: the dialog's scopes and live preview (an
- * answer for a scope no longer chosen is dropped), Exclude held back while the
- * preview loads or refuses and until the reason is long enough, the request carrying
- * the records the preview showed, a changed plan refused, and the editor closing on
- * success. Then the Excluded chip and list, and a restore confirmed in place, never
- * in a browser dialog. All requests are intercepted; no server, database, or remote
- * service runs.
+ * Excluding a FLoRA record from its editor: the dialog's three scopes, "This record
+ * only" first and chosen, and the live preview (an answer for a scope no longer chosen
+ * is dropped; for this record only, its source rows with what excluding each does),
+ * Exclude held back while the preview loads or refuses and until the reason is long
+ * enough, the request carrying what the preview showed, a changed plan refused, and the
+ * editor closing on success. Then the Excluded chip and list with each scope's label and
+ * flags, History, and a restore confirmed in place, never in a browser dialog. All
+ * requests are intercepted; no server, database, or remote service runs.
  */
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -35,7 +36,7 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
   let gridLoads = 0;
   let listLoads = 0;
   let excludeStatus = 409;
-  let pairDelay = 800;
+  let recordDelay = 800;
   const editing = { version: 0, fields: [
     { field: "doi_o", label: "doi_o", group: "Original", long: false, choices: null, value: "10.1/preprint" }],
     history: [], source_edits: [], type_change: null };
@@ -54,7 +55,22 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
   const paperPreview = {
     ...pairPreview, scope: "paper", matches_on: [], removes: [],
     refusal: { code: "other_sources",
-               message: "Not from the entry sheets, so not excluded here: VAL-000002 (validated on this website: send it back for review in Entries)." + XSS },
+               message: "This pair and the whole replication paper take out entry-sheet rows only, and this would " +
+                        "also reach VAL-000002 (validated on this website). To take out this record whatever its " +
+                        "sources, choose This record only." + XSS },
+  };
+  const ROW_482 = { source_record_id: "5d1c2d4e-0000-4000-8000-000000000482", entry_record_id: null,
+                    display_id: "REPL-000482", source: "replications" };
+  const ROW_640 = { source_record_id: "5d1c2d4e-0000-4000-8000-000000000640",
+                    entry_record_id: "6f1c2d4e-0000-4000-8000-000000000640", display_id: "VAL-000640", source: "validated" };
+  const recordPreview = {
+    ...pairPreview, scope: "record", warnings: [],
+    matches_on: [ROW_482, ROW_640],
+    rows: [{ ...ROW_482, source_label: "entry sheet Replications",
+             note: "The row stays in Source Records as the sheet has it." },
+           { ...ROW_640, source_label: "validated on this website" + XSS,
+             note: "The entry stays validated in Entries and in the daily validated export; editing it there " +
+                   "does not bring the record back." + XSS }],
   };
   const exclusions = [
     { exclusion_id: EXCLUSION_ID, scope: "pair", by_script: false, added_by: "luke",
@@ -67,9 +83,20 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
       matches_now: false, back_in_flora: ["REPL-000100"],
       identifiers: [{ doi_o: null, doi_r: null, url_r: "https://osf.io/abc" }],
       records: [{ flora_id: "REPL-000100", export_id: "FLORA-000100" }] },
+    // This record only, taking nothing out now, with a record that may be it again.
+    { exclusion_id: "7d1c2d4e-0000-4000-8000-000000000003", scope: "record", by_script: false,
+      added_by: "lukas", added_at: "2026-12-20T10:00:00Z", reason: "Not a replication",
+      identifiers: [], matches_now: false, back_in_flora: [], lookalikes: ["REPL-000900" + XSS],
+      rows: [{ ...ROW_640, source_label: "validated on this website", status: "deleted",
+               text: "deleted from Source Records: Withdrawn " + XSS }],
+      records: [{ flora_id: "VAL-000640", export_id: "FLORA-000640" }] },
   ];
   // flora_exclusion_log: who excluded and who restored, kept after the restore.
   const history = [
+    { log_id: "l3", action: "excluded", flora_id: "VAL-000640", export_id: "FLORA-000640", scope: "record",
+      identifiers: [], rows: [{ display_id: "VAL-000640", source: "validated" }, { display_id: "MAN-000007" + XSS, source: "manual" }],
+      reason: "Not a replication", note: null, records: ["VAL-000640"],
+      done_by: "lukas", done_at: "2026-12-20T10:00:00Z", excluded_by: null, excluded_at: null },
     { log_id: "l2", action: "restored", flora_id: "REPL-000300", export_id: "FLORA-000300", scope: "pair",
       identifiers: [], reason: "Wrong original", note: "Checked again " + XSS, records: ["REPL-000300"],
       done_by: "ana", done_at: "2026-12-08T10:00:00Z", excluded_by: "luke", excluded_at: "2026-12-05T10:00:00Z" },
@@ -90,8 +117,8 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     if (url.pathname === "/api/admin/flora/REPL-000482/exclude-preview") {
       const scope = url.searchParams.get("scope");
       previews.push(scope);
-      if (scope === "pair" && pairDelay) await new Promise(resolve => setTimeout(resolve, pairDelay));
-      return route.fulfill({ json: scope === "paper" ? paperPreview : pairPreview });
+      if (scope === "record" && recordDelay) await new Promise(resolve => setTimeout(resolve, recordDelay));
+      return route.fulfill({ json: { record: recordPreview, pair: pairPreview, paper: paperPreview }[scope] });
     }
     if (url.pathname === "/api/admin/flora/REPL-000482/exclude") {
       excludes.push(JSON.parse(request.postData()));
@@ -152,24 +179,31 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     assert.equal(await page.locator("#dialog-title").innerText(), "Exclude REPL-000482 from FLoRA");
     const submit = page.locator("#dialog-buttons .btn-primary");
     assert.equal(await submit.textContent(), "Exclude");
-    assert.equal(await page.locator('input[name="flora-exclude-scope"]:checked').getAttribute("value"), "pair");
+    // Three scopes, this record only first and chosen; each says what it takes.
+    const scopes = page.locator('input[name="flora-exclude-scope"]');
+    assert.deepEqual(await scopes.evaluateAll(inputs => inputs.map(input => input.value)), ["record", "pair", "paper"]);
+    assert.equal(await page.locator('input[name="flora-exclude-scope"]:checked').getAttribute("value"), "record");
+    const notes = await page.locator(".flora-exclude-dialog .withdraw-scopes").innerText();
+    assert.match(notes, /This record only\s+Its source rows, listed below, whatever their source\. Nothing else leaves FLoRA\. A row added later with the same identifiers is not excluded\./);
+    assert.match(notes, /This pair only\s+This original and this replication, in every entry sheet, now and later\. Entry-sheet records only\./);
+    assert.match(notes, /The whole replication paper\s+Every pair of this replication, whatever its original, in every entry sheet, now and later\. Entry-sheet records only\./);
     // Held back while the preview loads.
     assert.equal(await submit.isDisabled(), true);
     assert.match(await page.locator("#flora-exclude-preview").innerText(), /Working out/);
 
-    // Switching scope while the pair's answer is on its way: that answer is dropped.
+    // Switching scope while the record's answer is on its way: that answer is dropped.
     await page.locator('input[name="flora-exclude-scope"][value="paper"]').check();
-    await page.waitForFunction(() => /Not from the entry sheets/.test(document.querySelector("#flora-exclude-preview").textContent));
-    await page.waitForTimeout(1000);                    // the slow pair answer has landed by now
+    await page.waitForFunction(() => /take out entry-sheet rows only/.test(document.querySelector("#flora-exclude-preview").textContent));
+    await page.waitForTimeout(1000);                    // the slow record answer has landed by now
     const refused = await page.locator("#flora-exclude-preview").innerText();
-    assert.match(refused, /VAL-000002 \(validated on this website: send it back for review in Entries\)/);
-    assert.doesNotMatch(refused, /Leaves FLoRA/);
+    assert.match(refused, /would also reach VAL-000002 \(validated on this website\)\. To take out this record whatever its sources, choose This record only\.<img src=x/);
+    assert.doesNotMatch(refused, /Leaves FLoRA|send it back/);
     await page.locator("#flora-exclude-reason").fill("Its own preprint");
     assert.equal(await submit.isDisabled(), true, "a refused preview keeps Exclude off");
 
-    // Back to this pair: the preview names what leaves, what it is matched on, the
-    // warnings and when it takes effect.
-    pairDelay = 0;
+    // This pair: the preview names what leaves, what it is matched on, the warnings and
+    // when it takes effect.
+    recordDelay = 0;
     await page.locator('input[name="flora-exclude-scope"][value="pair"]').check();
     await page.waitForFunction(() => /Leaves FLoRA/.test(document.querySelector("#flora-exclude-preview").textContent));
     const shown = await page.locator("#flora-exclude-preview").innerText();
@@ -183,7 +217,6 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     assert.equal(await submit.isDisabled(), true);
     await page.locator("#flora-exclude-reason").fill("  Its own preprint  ");
     assert.equal(await submit.isDisabled(), false);
-    assert.deepEqual(previews, ["pair", "paper", "pair"]);
 
     // A plan that changed since the preview is refused with what to do; the editor stays.
     await submit.click();
@@ -193,9 +226,18 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     await page.locator("#dialog-buttons button", { hasText: "OK" }).click();
     assert.equal(await page.locator("#flora-detail-modal").isHidden(), false);
 
-    // Cancel sends nothing.
+    // This record only: every source row it is built from, its source and what
+    // excluding it does there, escaped; nothing "matched on".
     await page.locator("#flora-exclude-start").click();
-    await page.waitForFunction(() => /Leaves FLoRA/.test(document.querySelector("#flora-exclude-preview")?.textContent || ""));
+    await page.waitForFunction(() => /Built from these source rows/.test(document.querySelector("#flora-exclude-preview")?.textContent || ""));
+    const rowsShown = await page.locator("#flora-exclude-preview").innerText();
+    assert.match(rowsShown, /Leaves FLoRA:\s+REPL-000482\s+CSV FLORA-000430/);
+    assert.match(rowsShown, /Built from these source rows; this excludes each:\s+REPL-000482 \(entry sheet Replications\)\s+The row stays in Source Records as the sheet has it\./);
+    assert.match(rowsShown, /VAL-000640 \(validated on this website<img src=x onerror="window.__xss=1">\)\s+The entry stays validated in Entries and in the daily validated export; editing it there does not bring the record back\.<img src=x/);
+    assert.doesNotMatch(rowsShown, /Matched on/);
+    assert.deepEqual(previews, ["record", "paper", "pair", "record"]);
+
+    // Cancel sends nothing.
     await page.locator("#dialog-buttons button", { hasText: "Cancel" }).click();
     assert.equal(excludes.length, 1);
 
@@ -204,12 +246,16 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     excludeStatus = 201;
     const before = gridLoads;
     await page.locator("#flora-exclude-start").click();
-    await page.waitForFunction(() => /Leaves FLoRA/.test(document.querySelector("#flora-exclude-preview")?.textContent || ""));
-    await page.locator("#flora-exclude-reason").fill("Its own preprint");
+    await page.waitForFunction(() => /Built from these source rows/.test(document.querySelector("#flora-exclude-preview")?.textContent || ""));
+    await page.locator("#flora-exclude-reason").fill("Not a replication");
     await page.locator("#dialog-buttons .btn-primary").click();
     await page.waitForFunction(() => /Excluded REPL-000482/.test(document.querySelector("#toast")?.textContent || ""));
     assert.match(await page.locator("#toast").innerText(), /left the FLoRA tab; the public data changes at the next pipeline run/);
     assert.equal(excludes.length, 2);
+    // The rows the preview showed, as the save checks them.
+    assert.deepEqual(excludes[1], { scope: "record", reason: "Not a replication", expected_removals: ["REPL-000482"],
+      expected_matches: [{ source_record_id: ROW_482.source_record_id, entry_record_id: null },
+                         { source_record_id: ROW_640.source_record_id, entry_record_id: ROW_640.entry_record_id }] });
     await page.locator("#flora-detail-modal").waitFor({ state: "hidden" });
     await until(() => gridLoads > before, "the grid reloads");
 
@@ -218,9 +264,9 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     await page.locator("#flora-exclusions-list .flora-exclusions-table").waitFor();
     assert.equal(await page.locator("#admin-tab-flora .admin-table-wrap").first().isHidden(), true);
     assert.equal(await page.locator("#flora-exclusions-view").isVisible(), true);
-    assert.equal(await page.locator("#flora-exclusions-summary").innerText(), "2 exclusions");
+    assert.equal(await page.locator("#flora-exclusions-summary").innerText(), "3 exclusions");
     const rows = page.locator("#flora-exclusions-list tbody tr");
-    assert.equal(await rows.count(), 2);
+    assert.equal(await rows.count(), 3);
     const first = await rows.nth(0).innerText();
     assert.match(first, /REPL-000482[\s\S]*CSV: FLORA-000430/);
     assert.match(first, /This pair[\s\S]*10\.1\/preprint → 10\.1\/report[\s\S]*10\.1\/article → 10\.1\/report/);
@@ -230,15 +276,24 @@ const EXCLUSION_ID = "5d1c2d4e-0000-4000-8000-000000000001";
     assert.match(second, /REPL-000100[\s\S]*added by a script[\s\S]*Whole paper[\s\S]*https:\/\/osf\.io\/abc \(every pair\)/);
     assert.match(second, /No longer excludes REPL-000100: its identifiers changed/);
     assert.doesNotMatch(first, /No longer excludes/);
+    // This record only: its rows and where each stands, and the flags of its own.
+    const third = await rows.nth(2).innerText();
+    assert.match(third, /VAL-000640[\s\S]*CSV: FLORA-000640/);
+    assert.match(third, /Takes nothing out now: its source rows were withdrawn, deleted or ruled duplicates \(VAL-000640: deleted from Source Records: Withdrawn <img src=x onerror="window.__xss=1">\)\. Restore it to clear it\./);
+    assert.match(third, /REPL-000900<img src=x onerror="window.__xss=1"> is in FLoRA with the same identifiers\. If it is this record entered again, exclude it too\./);
+    assert.match(third, /This record\s+VAL-000640 \(validated on this website\) deleted from Source Records/);
+    assert.doesNotMatch(third, /No longer excludes|Whole paper/);
 
     // History: every exclude and restore, and on a restore who had excluded it.
     const past = page.locator("#flora-exclusions-history tbody tr");
-    assert.equal(await past.count(), 2);
+    assert.equal(await past.count(), 3);
     assert.match(await page.locator("#flora-exclusions-history").innerText(), /^History/);
-    const restoredRow = await past.nth(0).innerText();
+    assert.match(await past.nth(0).innerText(),
+      /lukas[\s\S]*Excluded\s+This record[\s\S]*VAL-000640[\s\S]*CSV: FLORA-000640\s+source rows: VAL-000640, MAN-000007<img src=x[\s\S]*Not a replication/);
+    const restoredRow = await past.nth(1).innerText();
     assert.match(restoredRow, /ana[\s\S]*Restored[\s\S]*excluded by luke[\s\S]*REPL-000300[\s\S]*CSV: FLORA-000300/);
     assert.match(restoredRow, /Checked again <img src=x[\s\S]*excluded because: Wrong original/);
-    assert.match(await past.nth(1).innerText(), /luke[\s\S]*Excluded[\s\S]*This pair[\s\S]*REPL-000300[\s\S]*Wrong original/);
+    assert.match(await past.nth(2).innerText(), /luke[\s\S]*Excluded[\s\S]*This pair[\s\S]*REPL-000300[\s\S]*Wrong original/);
 
     // Restore asks in place, can be called off, and sends the note.
     await rows.nth(0).locator(".flora-exclusions-restore-start").click();

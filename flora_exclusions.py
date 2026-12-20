@@ -1,33 +1,52 @@
 """flora_exclusions.py — take a FLoRA record out of FLoRA from the FLoRA tab, and
 bring it back.
 
-An admin excludes a record fed by entry-sheet rows: one transform_exclusions row for
-each pair (doi_o, doi_r) its rows carry ("this pair only"), or for each replication
-paper (doi_r, or url_r for a report without a DOI: "the whole replication paper").
-The build's step 3 then drops those rows, so the record leaves the FLoRA tab at once.
-The public data (Download full CSV, the public API, flora.csv) changes at the next
-pipeline run, which retires its FLoRA ID. Restore deletes the rows: the record is
-back in the tab at once, under the same FLoRA ID, and public at the next run.
+An admin excludes a record in one of three ways, each a set of transform_exclusions
+rows that carry the admin's handle and the record's IDs (flora_id, export_id):
 
-KEYED ON WHAT STEP 3 SEES
--------------------------
+- "This record only": one row for each source row the record is built from, its own
+  and those merged into it, whatever their source (source_record_id; for a row
+  validated on this website also its entry, entry_record_id), and for each row a
+  replication-side preprint ruling dropped in favour of those (attrs["ruled_out"]).
+  The build's step 0 drops those rows before anything else, so nothing else leaves
+  FLoRA. It runs before the rulings: without the rows they dropped, those would come
+  back as records of their own.
+- "This pair only": one row for each pair (doi_o, doi_r) its rows carry.
+- "The whole replication paper": one row for each replication paper (doi_r, or url_r
+  for a report without a DOI). The build's step 3 drops the rows these two match.
+
+The record leaves the FLoRA tab at once. The public data (Download full CSV, the
+public API, flora.csv) changes at the next pipeline run, which retires its FLoRA ID.
+Restore deletes the rows: the record is back in the tab at once, under the same
+FLoRA ID, and public at the next run.
+
+THIS RECORD ONLY
+----------------
+It works through the exclusion, never through the source's own tool, so nothing
+changes where a row came from: an entry-sheet row stays in Source Records, an entry
+validated on this website stays validated in Entries (and in the daily validated
+export), a record added by hand stays active, an adjudicated answer stays published
+in Disagreements. The preview says so for each row. A validated row is matched by
+its entry as well, so the row a resolve in Entries writes for the same entry stays
+out. A row entered later with the same identifiers is not excluded: Excluded flags a
+record in FLoRA with the identifiers of an excluded row.
+
+PAIR AND PAPER: KEYED ON WHAT STEP 3 SEES, ENTRY SHEETS ONLY
+------------------------------------------------------------
 Step 3 runs after the confirmed preprint rulings (2b) have rewritten doi_o, and
 before the automatic ones (6b) and the corrections made in this tab (6c) change
 identifiers again, so it compares neither the sheet's values nor FLoRA's. The build
-records each row's step-3 identifiers (attrs["exclusion_keys"]); the exclusion is
-keyed on those, and the preview works out from them which records would leave.
+records each row's step-3 identifiers (attrs["exclusion_keys"]); these exclusions
+are keyed on those, and the preview works out from them which records would leave.
 
-ENTRY-SHEET RECORDS ONLY
-------------------------
-Every other source takes its rows out of FLoRA its own way and keeps its own record
-of it: a record added by hand is withdrawn under Added by hand, an adjudicated answer
-in Disagreements, a record validated on this website is sent back in Entries. An
-exclusion that would reach one of their rows is refused, naming it.
+They match every row with those identifiers, now and later, so they take out
+entry-sheet rows only: a pair or paper validated on this website later would leave
+FLoRA while Entries still serves it to validators. One that would reach a row of
+another source is refused, naming it, and points to "This record only".
 
-The rows added here carry the admin's handle in added_by and the record's IDs
-(flora_id, export_id). The nightly exclusions sync replaces only the rows of
-`sheet`, `notebook` and `notebook-cos` (sync_exclusions.py) and leaves every other
-row alone, so a handle with one of those names is refused.
+The nightly exclusions sync replaces only the rows of `sheet`, `notebook` and
+`notebook-cos` (sync_exclusions.py) and leaves every other row alone, so a handle
+with one of those names is refused.
 
 WHO DID IT, KEPT FOR GOOD
 -------------------------
@@ -38,8 +57,11 @@ so this log is what still says who excluded a record once it is back. The Exclud
 list shows it under History.
 
 Each write takes one rebuild, in its own transaction, and checks it before it
-commits: the record has gone, no row of another source has, and no record the
-preview did not show has either. Otherwise nothing is written. A batch of changes
+commits: the record has gone, no row of another source has (but the record's own,
+excluded "this record only"), and no record the preview did not show has either;
+when every exclusion of the write is "this record only", every other record is built
+from the same source rows as before (none gone, thinned, merged or back as a record
+of its own: _refuse_changed), but those a batch edits. Otherwise nothing is written. A batch of changes
 (flora_batch.py) excludes through the same steps (prepare, insert, verify, finish),
 with one rebuild for all of its changes.
 
@@ -48,6 +70,7 @@ No FastAPI types here: app.py maps ExclusionRefused to an HTTP response.
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -64,7 +87,7 @@ import transform_sources
 # The added_by of the rows the nightly sync replaces. Copied rather than imported:
 # sync_exclusions loads .env and the sheet fetcher on import. A test keeps them equal.
 SYNCED = ("sheet", "notebook", "notebook-cos")
-SCOPES = ("pair", "paper")
+SCOPES = ("record", "pair", "paper")
 REASON_MIN = 3
 REASON_MAX = 500
 # The records an answer names at most, so an audit event stays under its size limit.
@@ -73,13 +96,29 @@ NAMED_MAX = 50
 # itself keeps every one.
 HISTORY_MAX = 200
 REGISTRY_PATH = Path(__file__).parent / "sources.yml"
+VALIDATED = "validated"
+# A validated row's entry (unvalidated.record_id), which sync_validated.py keeps in raw;
+# NULL for every other row. transform_sources.load() reads it the same way.
+ENTRY_SQL = ("CASE WHEN source = 'validated' AND raw->>'record_id' <> '' "
+             "THEN raw->>'record_id' END")
 
-# Where a row of each other source is taken out of FLoRA instead.
-POINTERS = {
-    "manual": "added by hand: withdraw it under Added by hand",
-    "adjudicated": "an adjudicated answer: withdraw it in Disagreements",
-    "validated": "validated on this website: send it back for review in Entries",
+# How a row of a source that is not an entry sheet is named, and what excluding it
+# here does where it came from. An entry sheet is named by its label in sources.yml.
+OTHER_SOURCES = {
+    "validated": ("validated on this website",
+                  "The entry stays validated in Entries and in the daily validated export; "
+                  "editing it there does not bring the record back."),
+    "manual": ("added by hand",
+               "The entry stays active and shows it is excluded. If the entry itself is "
+               "wrong, withdraw it under Added by hand instead."),
+    "adjudicated": ("an adjudicated answer",
+                    "It stays published in Disagreements, and publishing it again does not "
+                    "bring it back. If the answer is wrong, withdraw it there instead."),
 }
+SHEET_ROW_NOTE = "The row stays in Source Records as the sheet has it."
+# A row a preprint ruling dropped for this record (_ruled_out_with), before its own note.
+RULED_OUT_NOTE = ("Ruled out in Preprint duplicates in favour of this record, so it leaves with "
+                  "it; otherwise it would come back as a record of its own.")
 
 EFFECT = ("It leaves the FLoRA tab at once. Download full CSV and the public API change at "
           "the next pipeline run, which retires its FLoRA ID; the repository copy "
@@ -101,24 +140,50 @@ class ExclusionRefused(Exception):
 _SHEETS = None
 
 
-def sheet_sources() -> frozenset:
-    """Every source of sources.yml, enabled or not: the entry sheets. The sources
-    that are not sheets (validated, adjudicated, manual) have no entry there."""
+def _sheets() -> dict:
+    """{key: label} of every source of sources.yml, enabled or not: the entry sheets."""
     global _SHEETS
     if _SHEETS is None:
         registry = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8")) or {}
-        _SHEETS = frozenset(s["key"] for s in registry.get("sources") or [])
+        _SHEETS = {s["key"]: s.get("label") or s["key"] for s in registry.get("sources") or []}
     return _SHEETS
 
 
-def _pointer(source: str) -> str:
-    return POINTERS.get(source) or f"from {source}, which is not an entry sheet"
+def sheet_sources() -> frozenset:
+    """Every source of sources.yml, enabled or not: the entry sheets. The sources
+    that are not sheets (validated, adjudicated, manual) have no entry there."""
+    return frozenset(_sheets())
+
+
+def source_label(source) -> str:
+    """What a source row's source is called here: "entry sheet Replications",
+    "validated on this website"."""
+    if source in OTHER_SOURCES:
+        return OTHER_SOURCES[source][0]
+    if source in _sheets():
+        return f"entry sheet {_sheets()[source]}"
+    return f"source {source or 'unknown'}"
+
+
+def _row_note(source) -> str:
+    """What excluding a row of this source does where it came from."""
+    if source in OTHER_SOURCES:
+        return OTHER_SOURCES[source][1]
+    return SHEET_ROW_NOTE if source in _sheets() else "The row stays in Source Records."
 
 
 def _text(value) -> "str | None":
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return None
     return str(value).strip() or None
+
+
+def _uuid(value) -> "str | None":
+    """A UUID as PostgreSQL writes it, or None for anything else."""
+    try:
+        return str(uuid.UUID(str(value).strip()))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 def clean_reason(reason) -> str:
@@ -134,7 +199,8 @@ def clean_reason(reason) -> str:
 
 def _check_scope(scope) -> None:
     if scope not in SCOPES:
-        raise ExclusionRefused(422, "bad_scope", "Choose this pair only or the whole replication paper.")
+        raise ExclusionRefused(422, "bad_scope", "Choose this record only, this pair only or the "
+                                                 "whole replication paper.")
 
 
 # ── reading the build ─────────────────────────────────────────────────────────
@@ -174,6 +240,35 @@ def _owners(frame) -> dict:
     return owner
 
 
+def _ruled_out_with(frame, rows, owners: "dict | None" = None) -> list:
+    """The source rows a replication-side ruling dropped only for these rows (the
+    build's ruled_out: preprint_dedup._note_ruled_out), and those dropped only for them
+    in turn. Once the rows leave, each would come back as a record of its own, so an
+    exclusion of one record takes them with it. None that feeds a record (`owners`,
+    _owners(frame) when not given)."""
+    ruled_out = frame.attrs.get("ruled_out") or {}
+    if not ruled_out:
+        return []
+    owners = _owners(frame) if owners is None else owners
+    taken, found, more = set(rows), [], True
+    while more:
+        more = False
+        for record_id, kept_by in ruled_out.items():
+            if (record_id not in taken and record_id not in owners and kept_by
+                    and set(kept_by) <= taken):
+                taken.add(record_id)
+                found.append(record_id)
+                more = True
+    return sorted(found)
+
+
+def _built_from(frame) -> dict:
+    """{a record's own source row: the source rows it is built from, as a frozenset}."""
+    if frame.empty:
+        return {}
+    return {str(s): frozenset(_feeders(frame, s)) for s in frame["source_record_id"]}
+
+
 def _label(row) -> str:
     """How a record is named: its FLoRA ID, or its source row before it has one."""
     return _text(row.get("flora_id")) or _text(row.get("source_display_id")) or "a record"
@@ -198,13 +293,13 @@ def _proposed(keys, scope: str) -> list:
             if not doi_r:
                 raise ExclusionRefused(
                     422, "no_replication_doi",
-                    "Its replication has no DOI, so this pair cannot be excluded on its own. "
-                    "Exclude the whole replication paper instead: a report is matched on its link.")
+                    "Its replication has no DOI, so there is no pair to exclude. Choose This "
+                    "record only, or the whole replication paper (a report is matched on its link).")
             if not doi_o:
                 raise ExclusionRefused(
                     422, "no_original_doi",
-                    "It has no original DOI, so there is no pair to exclude. Exclude the whole "
-                    "replication paper instead.")
+                    "It has no original DOI, so there is no pair to exclude. Choose This record "
+                    "only, or the whole replication paper.")
             row, seen_as = {"doi_o": doi_o, "doi_r": doi_r, "url_r": None}, ("pair", doi_o, doi_r)
         elif doi_r:
             row, seen_as = {"doi_o": None, "doi_r": doi_r, "url_r": None}, ("doi", doi_r)
@@ -214,7 +309,8 @@ def _proposed(keys, scope: str) -> list:
         else:
             raise ExclusionRefused(
                 422, "no_identifier",
-                "It has neither a replication DOI nor a report link, so no exclusion can match it.")
+                "It has neither a replication DOI nor a report link, so no replication paper can "
+                "be matched. Choose This record only.")
         if seen_as not in seen:
             seen.add(seen_as)
             rows.append(row)
@@ -236,12 +332,12 @@ def _matched(keys: dict, exclusions: list) -> set:
 
 
 def _sources(cur, record_ids) -> dict:
-    """{record_id: {display_id, source}} for these source rows."""
+    """{record_id: {display_id, source, entry_record_id}} for these source rows."""
     record_ids = sorted(set(record_ids))
     if not record_ids:
         return {}
-    cur.execute("SELECT record_id::text AS record_id, display_id, source FROM source_records "
-                "WHERE record_id = ANY(%s::uuid[])", (record_ids,))
+    cur.execute(f"SELECT record_id::text AS record_id, display_id, source, {ENTRY_SQL} AS "
+                "entry_record_id FROM source_records WHERE record_id = ANY(%s::uuid[])", (record_ids,))
     return {row["record_id"]: dict(row) for row in cur.fetchall()}
 
 
@@ -260,23 +356,30 @@ class Loaded(NamedTuple):
     """What an exclusion is worked out from besides the frame, read once for every
     exclusion of a batch (flora_batch.py)."""
     exclusions: list    # transform_exclusions, oldest first
-    others: dict        # {row id: {display_id, source}} of the live rows not from an entry sheet
+    sources: dict       # {row id: {display_id, source, entry_record_id}} of every live source row
     owners: dict        # _owners(frame)
     corrected: list     # _corrected(frame)
+
+    @property
+    def others(self) -> dict:
+        """The live rows that are not from an entry sheet."""
+        sheets = sheet_sources()
+        return {key: row for key, row in self.sources.items() if row["source"] not in sheets}
 
 
 def load_list(cur) -> list:
     """Loaded.exclusions."""
-    cur.execute("SELECT doi_o, doi_r, url_r, reason, added_by, added_at, flora_id, export_id "
+    cur.execute("SELECT doi_o, doi_r, url_r, reason, added_by, added_at, flora_id, export_id, "
+                "source_record_id::text AS source_record_id "
                 "FROM transform_exclusions ORDER BY added_at")
     return [dict(row) for row in cur.fetchall()]
 
 
 def load(cur, frame, exclusions: list) -> Loaded:
-    cur.execute("SELECT record_id::text AS record_id, display_id, source FROM source_records "
-                "WHERE deleted_at IS NULL AND NOT (source = ANY(%s))", (sorted(sheet_sources()),))
-    others = {row["record_id"]: dict(row) for row in cur.fetchall()}
-    return Loaded(exclusions, others, _owners(frame), _corrected(frame))
+    cur.execute(f"SELECT record_id::text AS record_id, display_id, source, {ENTRY_SQL} AS "
+                "entry_record_id FROM source_records WHERE deleted_at IS NULL")
+    sources = {row["record_id"]: dict(row) for row in cur.fetchall()}
+    return Loaded(exclusions, sources, _owners(frame), _corrected(frame))
 
 
 def _named(ids, limit: int = 8) -> str:
@@ -300,6 +403,8 @@ def _work_out(cur, frame, flora_id: str, scope: str, loaded: "Loaded | None" = N
     if target is None:
         raise ExclusionRefused(404, "not_found",
                                "This record is not in the current FLoRA dataset. Reload the grid.")
+    if scope == "record":
+        return _work_out_record(cur, frame, target, loaded)
     row = frame.iloc[target]
     sources_of = frame["source_record_id"].tolist()
     keys = frame.attrs.get("exclusion_keys") or {}
@@ -326,17 +431,20 @@ def _work_out(cur, frame, flora_id: str, scope: str, loaded: "Loaded | None" = N
         whole = set(_feeders(frame, sources_of[position]))
         (removed if position in corrected_out or whole <= rows else kept).add(position)
 
-    # Rows of another source go out where they came in, which keeps its record of it.
+    # These match every row with the identifiers, later ones too, so they stay with
+    # the entry sheets; "this record only" takes a record whatever its sources.
     rows_reached = set().union(*reached.values()) if reached else set()
-    sources = ({r: loaded.others[r] for r in rows_reached if r in loaded.others} if loaded
+    sources = ({r: loaded.sources[r] for r in rows_reached if r in loaded.sources} if loaded
                else _sources(cur, rows_reached))
     others = sorted((s for s in sources.values() if s["source"] not in sheet_sources()),
                     key=lambda s: str(s["display_id"]))
     if others:
         raise ExclusionRefused(
             409, "other_sources",
-            "Not from the entry sheets, so not excluded here: "
-            + "; ".join(f"{s['display_id']} ({_pointer(s['source'])})" for s in others) + ".",
+            "This pair and the whole replication paper take out entry-sheet rows only, and this "
+            "would also reach "
+            + "; ".join(f"{s['display_id']} ({source_label(s['source'])})" for s in others)
+            + ". To take out this record whatever its sources, choose This record only.",
             rows=[{"display_id": s["display_id"], "source": s["source"]} for s in others])
     # A record whose own source row goes while rows merged into it stay is still in
     # FLoRA, built from those, and shows here without its ID until the next run.
@@ -358,6 +466,40 @@ def _work_out(cur, frame, flora_id: str, scope: str, loaded: "Loaded | None" = N
             "keeps_fewer_rows": thinned}
 
 
+def _work_out_record(cur, frame, target: int, loaded: "Loaded | None" = None) -> dict:
+    """What "this record only" would do: one exclusion row for each source row the
+    record is built from, whatever its source, and for each a preprint ruling dropped
+    for it (_ruled_out_with). A row feeds one record, so this one alone leaves;
+    verify() checks that on the rebuild."""
+    row = frame.iloc[target]
+    own = _feeders(frame, frame["source_record_id"].iloc[target])
+    ruled = _ruled_out_with(frame, own, loaded.owners if loaded else None)
+    feeders = own + ruled
+    found = ({r: loaded.sources[r] for r in feeders if r in loaded.sources} if loaded
+             else _sources(cur, feeders))
+    if any(record_id not in found for record_id in feeders):
+        raise ExclusionRefused(409, "plan_changed",
+                               "Its source rows have changed since this view of FLoRA was built. "
+                               "Reload the grid.")
+    matches, rows, entries = [], [], set()
+    for record_id in feeders:
+        source = found[record_id]["source"]
+        entry = _uuid(found[record_id].get("entry_record_id")) if source == VALIDATED else None
+        if entry in entries:
+            entry = None                            # one exclusion row names an entry
+        entries.add(entry)
+        match = {"source_record_id": record_id, "entry_record_id": entry,
+                 "display_id": found[record_id]["display_id"], "source": source}
+        matches.append(match)
+        note = _row_note(source)
+        rows.append({**match, "source_label": source_label(source),
+                     "note": f"{RULED_OUT_NOTE} {note}" if record_id in ruled else note})
+    return {"scope": "record", "flora_id": _text(row.get("flora_id")),
+            "export_id": _text(row.get("export_id")), "record": _record(row),
+            "matches_on": matches, "rows": rows, "removes": [_record(row)],
+            "keeps_fewer_rows": []}
+
+
 def plan(cur, flora_id: str, scope: str) -> dict:
     """What excluding a record would do, from the build the tab shows (no rebuild):
     the exclusion rows it would add, the records that would leave, and a refusal
@@ -373,7 +515,8 @@ def plan(cur, flora_id: str, scope: str) -> dict:
         row = _row(frame, flora_id)
         result = {"scope": scope, "flora_id": _text(row.get("flora_id")),
                   "export_id": _text(row.get("export_id")), "record": _record(row),
-                  "matches_on": [], "removes": [], "keeps_fewer_rows": []}
+                  "matches_on": [], "removes": [], "keeps_fewer_rows": [],
+                  **({"rows": []} if scope == "record" else {})}
         refusal = refused.detail
     earlier = _earlier(cur, result["flora_id"], result["export_id"])
     if earlier is not None and refusal is None:
@@ -416,7 +559,8 @@ def _earlier(cur, *ids) -> "dict | None":
     ids = sorted({i for i in ids if i})
     if not ids:
         return None
-    cur.execute("SELECT added_by, added_at FROM transform_exclusions "
+    cur.execute("SELECT added_by, added_at, source_record_id::text AS source_record_id "
+                "FROM transform_exclusions "
                 "WHERE flora_id = ANY(%s) OR export_id = ANY(%s) ORDER BY added_at LIMIT 1",
                 (ids, ids))
     found = cur.fetchone()
@@ -427,10 +571,17 @@ def _stale(earlier: dict) -> ExclusionRefused:
     """An earlier exclusion of a record that is in FLoRA again: it no longer matches."""
     when = earlier.get("added_at")
     day = when.date().isoformat() if isinstance(when, datetime) else str(when or "")[:10]
+    who = (f"An earlier exclusion of this record (by {earlier.get('added_by') or 'someone'}"
+           + (f" on {day}" if day else "") + ")")
+    if earlier.get("source_record_id"):
+        return ExclusionRefused(
+            409, "stale_exclusion",
+            who + " no longer takes it out: one of its source rows has been replaced or ruled a "
+            "duplicate since, so it is back in FLoRA. Restore that exclusion under Excluded, then "
+            "exclude the record again.")
     return ExclusionRefused(
         409, "stale_exclusion",
-        f"An earlier exclusion of this record (by {earlier.get('added_by') or 'someone'}"
-        + (f" on {day}" if day else "") + ") no longer matches it: its identifiers have "
+        who + " no longer matches it: its identifiers have "
         "changed since (a preprint ruling, a correction or a sheet edit), so it is back in "
         "FLoRA. Restore that exclusion under Excluded, then exclude the record again; the "
         "restore also brings back any other record it still takes out, so exclude those "
@@ -438,8 +589,13 @@ def _stale(earlier: dict) -> ExclusionRefused:
 
 
 def _match_key(row: dict) -> tuple:
+    """What an exclusion row matches on, as the preview and the save compare it: a
+    source row and its entry, or identifiers."""
+    if row.get("source_record_id"):
+        return ("row", str(row["source_record_id"]).strip().lower(),
+                _uuid(row.get("entry_record_id")) or "")
     clean = transform_sources.clean_doi
-    return (clean(row.get("doi_o")) or "", clean(row.get("doi_r")) or "",
+    return ("ids", clean(row.get("doi_o")) or "", clean(row.get("doi_r")) or "",
             _text(row.get("url_r")) or "")
 
 
@@ -453,13 +609,19 @@ def _stamp(value):
     return value.isoformat() if isinstance(value, datetime) else value
 
 
+# What flora_exclusion_log keeps of each row: these always, and the source row of an
+# exclusion of one record (with its display ID and source) when it has one.
+_LOGGED = ("exclusion_id", "doi_o", "doi_r", "url_r", "reason", "added_by", "added_at")
+_LOGGED_ROW = ("source_record_id", "entry_record_id", "display_id", "source")
+
+
 def _log(cur, action: str, done_by: str, *, flora_id, export_id, scope, rows, reason,
          note=None, records=()) -> None:
     """One flora_exclusion_log row: the lasting record of who excluded or restored.
     Written in the caller's transaction, so it exists exactly when the action does."""
-    kept = [{key: _stamp(row.get(key)) for key in
-             ("exclusion_id", "doi_o", "doi_r", "url_r", "reason", "added_by", "added_at")
-             if key in row} for row in rows]
+    kept = [{**{key: _stamp(row.get(key)) for key in _LOGGED if key in row},
+             **{key: row[key] for key in _LOGGED_ROW if row.get(key) is not None}}
+            for row in rows]
     cur.execute(
         """
         INSERT INTO flora_exclusion_log
@@ -472,11 +634,11 @@ def _log(cur, action: str, done_by: str, *, flora_id, export_id, scope, rows, re
 
 def exclude(cur, flora_id: str, scope: str, reason, expected_removals, admin: dict,
             expected_matches=None) -> dict:
-    """Exclude a record: one transform_exclusions row per key, then one rebuild in
-    this transaction, checked before anything is kept. `expected_removals` are the
+    """Exclude a record: its transform_exclusions rows, then one rebuild in this
+    transaction, checked before anything is kept. `expected_removals` are the
     labels the preview showed (the record alone when not given), `expected_matches`
-    the identifiers it showed (not checked when not given): a plan that has changed
-    since is refused."""
+    what it showed the rows match on (not checked when not given): a plan that has
+    changed since is refused."""
     text, handle = asked(scope, reason, admin)
     _lock(cur)
     before = flora_service.dataset(cur)
@@ -541,6 +703,21 @@ def insert(cur, prepared: dict, text: str, handle: str) -> list:
     """The transform_exclusions rows of one exclusion, as they were added."""
     added = []
     for exclusion in prepared["matches_on"]:
+        if prepared["scope"] == "record":
+            cur.execute(
+                """
+                INSERT INTO transform_exclusions
+                    (source_record_id, entry_record_id, reason, added_by, flora_id, export_id)
+                VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s)
+                RETURNING exclusion_id::text AS exclusion_id,
+                          source_record_id::text AS source_record_id,
+                          entry_record_id::text AS entry_record_id, added_at
+                """,
+                (exclusion["source_record_id"], exclusion["entry_record_id"], text, handle,
+                 prepared["flora_id"], prepared["export_id"]))
+            added.append({**dict(cur.fetchone()), "display_id": exclusion["display_id"],
+                          "source": exclusion["source"]})
+            continue
         cur.execute(
             """
             INSERT INTO transform_exclusions
@@ -554,11 +731,15 @@ def insert(cur, prepared: dict, text: str, handle: str) -> list:
     return added
 
 
-def verify(cur, before, after, excluded: list) -> None:
+def verify(cur, before, after, excluded: list, edited=()) -> None:
     """Refuse the rebuild `after` unless exactly the records of these exclusions left
-    (prepare()'s answers; none, for a batch that only edits), and no row of another source."""
+    (prepare()'s answers; none, for a batch that only edits), and no row of another
+    source but those of a record excluded "this record only". When every one of them
+    is "this record only", every other record must be built from the same source rows
+    as before (_refuse_changed), but those `edited` in the same batch (their own
+    source rows), which flora_batch checks."""
     owner_before, owner_after = _owners(before), _owners(after)
-    registered, labels = _registered(after), set()
+    registered, labels, own_rows = _registered(after), set(), set()
     for prepared in excluded:
         flora_id = prepared["asked"]
         left = [record_id for record_id in _feeders(before, _row(before, flora_id)["source_record_id"])
@@ -573,17 +754,94 @@ def verify(cur, before, after, excluded: list) -> None:
                                    f"{_named(staying)} would stay in FLoRA, which the preview said "
                                    "would leave, so nothing was changed.")
         labels.update(prepared["labels"])
+        if prepared["scope"] == "record":
+            own_rows.update(m["source_record_id"] for m in prepared["matches_on"])
     lost = sorted(display_id for record_id, display_id in _nonsheet(cur).items()
-                  if record_id in owner_before and record_id not in owner_after)
+                  if record_id in owner_before and record_id not in owner_after
+                  and record_id not in own_rows)
     if lost:
         raise ExclusionRefused(409, "other_sources",
-                               f"This would also take {_named(lost)} out of FLoRA, which are not from "
-                               "the entry sheets, so nothing was changed.")
+                               f"This would also take {_named(lost)} out of FLoRA, which the "
+                               "preview did not show, so nothing was changed.")
+    if excluded and all(prepared["scope"] == "record" for prepared in excluded):
+        # First, so that a record merged into another is named as merged, not as gone.
+        _refuse_changed(before, after, excluded, edited)
+        # The records edited in the same batch too: no source row of theirs may go.
+        gone = set(owner_before) - set(owner_after) - own_rows
+        thinned = sorted({_label(before.iloc[owner_before[record_id]]) for record_id in gone})
+        if thinned:
+            raise ExclusionRefused(409, "unexpected_effect",
+                                   f"This would also take source rows of {_named(thinned)} out of "
+                                   "FLoRA, which the preview did not show, so nothing was changed.",
+                                   removes=thinned)
     vanished = sorted(_registered(before) - registered - labels)
     if vanished:
         raise ExclusionRefused(409, "unexpected_effect",
                                f"This would also take {_named(vanished)} out of FLoRA, which the "
                                "preview did not show, so nothing was changed.", removes=vanished)
+
+
+def _refuse_changed(before, after, excluded: list, edited=()) -> None:
+    """Refuse a rebuild in which a record not excluded is built from other source rows
+    than before: taken out, losing rows, merged with another record, or a row that fed
+    none back as a record of its own. A row feeds one record, so excluding records
+    "this record only" changes no other. Records built from a row of `edited` (records'
+    own source rows) are left out: a batch's edits can change them."""
+    was, now = _built_from(before), _built_from(after)
+    for prepared in excluded:
+        row = _row(before, prepared["asked"])
+        if row is not None:
+            was.pop(str(row["source_record_id"]), None)
+    touched = set()
+    for record in edited:
+        touched |= was.get(str(record)) or {str(record)}
+    was = {primary: rows for primary, rows in was.items() if not rows & touched}
+    now = {primary: rows for primary, rows in now.items() if not rows & touched}
+    before_sets, after_sets = set(was.values()), set(now.values())
+    if before_sets == after_sets:
+        return
+    at_before = {str(s): p for p, s in enumerate(before["source_record_id"])}
+    at_after = {str(s): p for p, s in enumerate(after["source_record_id"])} if not after.empty else {}
+    origin = {record_id: primary for primary, rows in was.items() for record_id in rows}
+
+    def named_before(primary):
+        return _label(before.iloc[at_before[primary]])
+
+    # The records of the rebuild built from other rows than any record before.
+    back, merged, merged_from, gaining = [], [], set(), set()
+    for primary, rows in now.items():
+        if rows in before_sets:
+            continue
+        sources = {origin.get(record_id) for record_id in rows}
+        known = sources - {None}
+        if not known:                               # rows that fed no record
+            back.append(_label(after.iloc[at_after[primary]]))
+        elif len(known) > 1:
+            merged.append(" and ".join(sorted(named_before(p) for p in known)))
+            merged_from |= known
+        elif None in sources:                       # one record and rows that fed none
+            gaining |= known
+    # The records before that are not built from the same rows now.
+    left, split, thinned = [], [], []
+    for primary, rows in was.items():
+        if rows in after_sets or primary in merged_from or primary in gaining:
+            continue
+        holders = [now_rows for now_rows in now.values() if now_rows & rows]
+        (left if not holders else split if len(holders) > 1 else thinned).append(named_before(primary))
+    gained = sorted(named_before(p) for p in gaining)
+    parts = ([f"take {_named(sorted(left))} out of FLoRA"] if left else []) \
+        + [f"merge {pair} into one record" for pair in sorted(merged)] \
+        + ([f"bring {_named(sorted(back))} back as "
+            + ("a record of its own" if len(back) == 1 else "records of their own")] if back else []) \
+        + ([f"add source rows to {_named(gained)}"] if gained else []) \
+        + ([f"split {_named(sorted(split))} into several records"] if split else []) \
+        + ([f"take source rows of {_named(sorted(thinned))} out of FLoRA"] if thinned else [])
+    affected = sorted(set(left) | set(back) | set(gained) | set(split) | set(thinned)
+                      | {named_before(p) for p in merged_from})
+    raise ExclusionRefused(409, "unexpected_effect",
+                           "This would also " + "; ".join(parts or ["change other records"])
+                           + ", which the preview did not show, so nothing was changed.",
+                           removes=affected)
 
 
 def finish(cur, prepared: dict, added: list, text: str, handle: str) -> dict:
@@ -600,12 +858,24 @@ def finish(cur, prepared: dict, added: list, text: str, handle: str) -> dict:
 
 
 _COLUMNS = ("exclusion_id::text AS exclusion_id, doi_o, doi_r, url_r, reason, added_by, "
-            "added_at, flora_id, export_id")
+            "added_at, flora_id, export_id, source_record_id::text AS source_record_id, "
+            "entry_record_id::text AS entry_record_id")
 _APP_ROWS = "(added_by IS NULL OR NOT (added_by = ANY(%s)))"
 
 
 def _scope_of(rows) -> str:
+    if any(row.get("source_record_id") for row in rows):
+        return "record"
     return "pair" if all(row.get("doi_o") for row in rows) else "paper"
+
+
+def _with_sources(cur, rows: list) -> list:
+    """The rows of an exclusion of one record, with the display ID and source of each
+    source row they name (deleted rows too)."""
+    named = _sources(cur, [row["source_record_id"] for row in rows if row.get("source_record_id")])
+    return [{**row, "display_id": (named.get(row["source_record_id"]) or {}).get("display_id"),
+             "source": (named.get(row["source_record_id"]) or {}).get("source")}
+            if row.get("source_record_id") else row for row in rows]
 
 
 def restore(cur, exclusion_id: str, note, admin: dict) -> dict:
@@ -638,18 +908,37 @@ def restore(cur, exclusion_id: str, note, admin: dict) -> dict:
                     "ORDER BY exclusion_id FOR UPDATE",
                     (first["flora_id"], first["added_at"], list(SYNCED)))
         rows = [dict(row) for row in cur.fetchall()]
+    scope = _scope_of(rows)
+    if scope == "record":
+        rows = _with_sources(cur, rows)
     before = flora_service.dataset(cur)
     cur.execute("DELETE FROM transform_exclusions WHERE exclusion_id = ANY(%s::uuid[])",
                 ([row["exclusion_id"] for row in rows],))
     after = flora_service.dataset(cur)
     back = sorted(_registered(after) - _registered(before))
 
-    # What still removes the rows this exclusion matched: the sheet, or another one.
+    # What still removes the rows this exclusion took out: the sheet, or another one.
     keys = after.attrs.get("exclusion_keys") or {}
+    if scope == "record":
+        ids = {row["exclusion_id"] for row in rows}
+        freed = sorted(record_id for record_id, by in
+                       (before.attrs.get("record_exclusions") or {}).items() if by in ids)
+        # A freed row that feeds a record again brings it back, with or without a FLoRA
+        # ID: one validated again in Entries since is a new row of the same entry.
+        owner_after = _owners(after)
+        standing = set() if before.empty else {str(s) for s in before["source_record_id"]}
+        returned = {owner_after[record_id] for record_id in freed if record_id in owner_after}
+        back = sorted(set(back) | {_label(after.iloc[position]) for position in returned
+                                   if str(after["source_record_id"].iloc[position]) not in standing})
+    else:
+        freed = sorted(_matched(keys, rows))
     _, remaining = transform_sources.load_rules(cur)
+    by_id = {e.get("exclusion_id"): e for e in remaining if e.get("exclusion_id")}
+    dropped_now = after.attrs.get("record_exclusions") or {}
     still = []
-    for record_id in sorted(_matched(keys, rows)):
-        match = transform_sources.matching_exclusion(remaining, *keys[record_id])
+    for record_id in freed:
+        match = (transform_sources.matching_exclusion(remaining, *keys[record_id])
+                 if record_id in keys else by_id.get(dropped_now.get(record_id)))
         if match is not None and match not in still:
             still.append(match)
     still = [{"added_by": e.get("added_by"), "reason": e.get("reason"), "doi_o": e.get("doi_o"),
@@ -664,7 +953,7 @@ def restore(cur, exclusion_id: str, note, admin: dict) -> dict:
         head = f"Removed the exclusion of {name}."
     # The rows are gone now: their reason, added_by and added_at are kept in the log.
     _log(cur, "restored", handle, flora_id=first["flora_id"], export_id=first["export_id"],
-         scope=_scope_of(rows), rows=rows, reason=first["reason"], note=text, records=back)
+         scope=scope, rows=rows, reason=first["reason"], note=text, records=back)
     return {"restored": rows, "back": back, "still_excluded_by": still, "note": text,
             "flora_id": first["flora_id"], "export_id": first["export_id"],
             "head": head, "effect": RESTORE_EFFECT if back else ""}
@@ -718,45 +1007,147 @@ def _records_of(cur, record_ids: set) -> dict:
     return found
 
 
+def _row_details(cur, record_ids) -> dict:
+    """{source row id: where it stands} for the rows exclusions of one record name and
+    the rows they drop, deleted ones too."""
+    record_ids = sorted({r for r in record_ids if r})
+    if not record_ids:
+        return {}
+    cur.execute(
+        """
+        SELECT s.record_id::text AS record_id, s.display_id, s.source, s.type,
+               s.doi_o, s.doi_r, s.url_r, s.deleted_at IS NOT NULL AS deleted,
+               s.deleted_reason, s.duplicate_status, d.display_id AS duplicate_of
+        FROM source_records s
+        LEFT JOIN source_records d ON d.record_id = s.duplicate_of
+        WHERE s.record_id = ANY(%s::uuid[])
+        """,
+        (record_ids,),
+    )
+    return {row["record_id"]: dict(row) for row in cur.fetchall()}
+
+
+def _row_state(row: dict, info: "dict | None", dropped: dict, details: dict) -> dict:
+    """One row of an exclusion of one record as the Excluded list shows it: what it is
+    and whether the build leaves it out now."""
+    source_record_id, exclusion_id = row["source_record_id"], row["exclusion_id"]
+    # The rows a resolve in Entries wrote for the same entry, dropped through it.
+    replaced_by = sorted((details.get(other) or {}).get("display_id") or other
+                         for other, by in dropped.items()
+                         if by == exclusion_id and other != source_record_id)
+    if dropped.get(source_record_id) == exclusion_id:
+        status, text = "excluded", "taken out of FLoRA"
+    elif replaced_by:
+        status = "replaced"
+        text = f"replaced by {_named(replaced_by)}, which is taken out through its entry"
+    elif info is None:
+        status, text = "missing", "no longer in Source Records"
+    elif info.get("deleted"):
+        reason = _text(info.get("deleted_reason"))
+        status, text = "deleted", "deleted from Source Records" + (f": {reason}" if reason else "")
+    elif info.get("duplicate_status") == "duplicate":
+        status = "duplicate"
+        text = f"ruled a duplicate of {info.get('duplicate_of') or 'another row'}"
+    else:
+        status, text = "not_built", "not taken out now"
+    source = (info or {}).get("source")
+    return {"exclusion_id": exclusion_id, "source_record_id": source_record_id,
+            "entry_record_id": row.get("entry_record_id"),
+            "display_id": (info or {}).get("display_id"), "source": source,
+            "source_label": source_label(source) if source else None,
+            "status": status, "text": text, "replaced_by": replaced_by}
+
+
+def _by_key(frame) -> dict:
+    """{record key: the labels of the FLoRA records with it}, as the duplicate steps
+    compare identifiers (transform_sources.record_keys)."""
+    found = {}
+    if frame.empty:
+        return found
+    ids = frame["source_display_id"] if "source_display_id" in frame else [None] * len(frame)
+    for key, flora_id, display_id in zip(transform_sources.record_keys(frame), frame["flora_id"], ids):
+        if isinstance(key, str):
+            label = _label({"flora_id": flora_id, "source_display_id": display_id})
+            found.setdefault(key, set()).add(label)
+    return found
+
+
+def _lookalikes(by_key: dict, excluded: list, mine: set) -> list:
+    """FLoRA records with the identifiers of these excluded source rows: perhaps the
+    record entered again, which an exclusion of one record does not take out."""
+    if not by_key or not excluded:
+        return []
+    shaped = pd.DataFrame([{key: row.get(key) for key in ("type", "doi_o", "doi_r", "url_r")}
+                           for row in excluded])
+    # As step 4 leaves a link: none where it only restates the DOI.
+    shaped["url_r"] = [transform_sources.strip_redundant_url(row)
+                       for row in shaped.to_dict("records")]
+    keys = transform_sources.record_keys(shaped).dropna()
+    return sorted(set().union(*(by_key.get(key, set()) for key in keys)) - mine)
+
+
 def list_exclusions(cur) -> dict:
     """Every exclusion made in the app, newest first, one entry per action: the rows
     added_by an admin (or by no one, before the sync named its own), with every record
     they take out (a whole paper can take several; a script's rows carry no FLoRA ID),
     looked up from the rows they match. An exclusion that matches no row any more (its
-    identifiers changed since) or whose record is in FLoRA again is flagged: it no
-    longer does what it says."""
+    identifiers changed since, or its source rows were deleted or ruled duplicates) or
+    whose record is in FLoRA again is flagged: it no longer does what it says. An
+    exclusion of one record also lists its rows, each with where it stands, and the
+    records in FLoRA with their identifiers (`lookalikes`)."""
     cur.execute(f"SELECT {_COLUMNS} FROM transform_exclusions WHERE {_APP_ROWS} "
                 "ORDER BY added_at DESC, exclusion_id", (list(SYNCED),))
     groups = {}
     for row in cur.fetchall():
         groups.setdefault(_group_key(dict(row)), []).append(dict(row))
-    found, matched, registered = {}, {}, set()
+    found, matched, registered, dropped, details, by_key = {}, {}, set(), {}, {}, {}
     if groups:
         frame = flora_service.dataset(cur)
         keys = frame.attrs.get("exclusion_keys") or {}
+        dropped = frame.attrs.get("record_exclusions") or {}
         registered = _registered(frame)
+        named = set()
         for rows in groups.values():
-            matched[rows[0]["exclusion_id"]] = _matched(keys, rows)
-        found = _records_of(cur, set().union(*matched.values()))
+            if _scope_of(rows) == "record":
+                ids = {row["exclusion_id"] for row in rows}
+                matched[rows[0]["exclusion_id"]] = {r for r, by in dropped.items() if by in ids}
+                named.update(row["source_record_id"] for row in rows)
+            else:
+                matched[rows[0]["exclusion_id"]] = _matched(keys, rows)
+        found = _records_of(cur, set().union(*matched.values()) | named)
+        details = _row_details(cur, named | set(dropped))
+        by_key = _by_key(frame) if named else {}
     entries = []
     for rows in groups.values():
         first = rows[0]
+        scope = _scope_of(rows)
         records = ([{"flora_id": first["flora_id"], "export_id": first["export_id"]}]
                    if first["flora_id"] else [])
-        for record_id in sorted(matched.get(first["exclusion_id"], ())):
+        taken = set(matched.get(first["exclusion_id"], ()))
+        if scope == "record":
+            taken |= {row["source_record_id"] for row in rows}
+        for record_id in sorted(taken):
             for record in found.get(record_id, []):
                 entry = {"flora_id": record["flora_id"], "export_id": record["export_id"]}
                 if entry not in records:
                     records.append(entry)
-        entries.append({
-            "exclusion_id": first["exclusion_id"], "scope": _scope_of(rows),
+        entry = {
+            "exclusion_id": first["exclusion_id"], "scope": scope,
             "identifiers": [{"doi_o": r["doi_o"], "doi_r": r["doi_r"], "url_r": r["url_r"]}
-                            for r in rows],
+                            for r in rows if not r.get("source_record_id")],
             "reason": first["reason"], "added_by": first["added_by"],
             "added_at": first["added_at"], "records": records,
             "by_script": not first["flora_id"],
             "matches_now": bool(matched.get(first["exclusion_id"])),
-            "back_in_flora": [r["flora_id"] for r in records if r["flora_id"] in registered]})
+            "back_in_flora": [r["flora_id"] for r in records if r["flora_id"] in registered]}
+        if scope == "record":
+            entry["rows"] = [_row_state(row, details.get(row["source_record_id"]), dropped, details)
+                             for row in rows]
+            excluded = [details[r] for r in sorted({row["source_record_id"] for row in rows}
+                                                   | matched.get(first["exclusion_id"], set()))
+                        if r in details]
+            entry["lookalikes"] = _lookalikes(by_key, excluded, {r["flora_id"] for r in records})
+        entries.append(entry)
     return {"exclusions": entries, "count": len(entries), "history": history(cur)}
 
 
@@ -778,31 +1169,42 @@ def history(cur, limit: int = HISTORY_MAX) -> list:
         if isinstance(rows, str):
             rows = json.loads(rows)
         first = rows[0] if rows else {}
-        entries.append({
+        entry = {
             "log_id": row["log_id"], "action": row["action"], "flora_id": row["flora_id"],
             "export_id": row["export_id"], "scope": row["scope"],
             "identifiers": [{"doi_o": r.get("doi_o"), "doi_r": r.get("doi_r"),
-                             "url_r": r.get("url_r")} for r in rows],
+                             "url_r": r.get("url_r")} for r in rows if not r.get("source_record_id")],
             "reason": row["reason"], "note": row["note"], "records": list(row["records"] or []),
             "done_by": row["done_by"], "done_at": row["done_at"],
             # On a restore: who had excluded it, and when.
             "excluded_by": first.get("added_by") if row["action"] == "restored" else None,
-            "excluded_at": first.get("added_at") if row["action"] == "restored" else None})
+            "excluded_at": first.get("added_at") if row["action"] == "restored" else None}
+        if row["scope"] == "record":
+            entry["rows"] = [{"source_record_id": r.get("source_record_id"),
+                              "display_id": r.get("display_id"), "source": r.get("source"),
+                              "source_label": source_label(r["source"]) if r.get("source") else None}
+                             for r in rows if r.get("source_record_id")]
+        entries.append(entry)
     return entries
+
+
+def _audit_row(row: dict) -> dict:
+    """An exclusion row in an audit event: its source row, or its identifiers."""
+    if row.get("source_record_id"):
+        return {"display_id": row.get("display_id"), "source": row.get("source")}
+    return {"doi_o": row.get("doi_o"), "doi_r": row.get("doi_r"), "url_r": row.get("url_r")}
 
 
 def audit_detail(result: dict) -> dict:
     """An exclusion's audit event: its rows and the records it removed, capped."""
     removed = result.get("removed") or []
     return {"scope": result["scope"], "reason": result["reason"],
-            "exclusions": [{"doi_o": e["doi_o"], "doi_r": e["doi_r"], "url_r": e["url_r"]}
-                           for e in result["exclusions"][:20]],
+            "exclusions": [_audit_row(e) for e in result["exclusions"][:20]],
             "removed": removed[:NAMED_MAX], "removed_count": len(removed)}
 
 
 def restore_audit_detail(result: dict) -> dict:
-    return {"exclusions": [{"doi_o": r["doi_o"], "doi_r": r["doi_r"], "url_r": r["url_r"],
-                            "reason": r["reason"], "added_by": r["added_by"],
+    return {"exclusions": [{**_audit_row(r), "reason": r["reason"], "added_by": r["added_by"],
                             "added_at": _stamp(r["added_at"])} for r in result["restored"][:20]],
             "note": result.get("note"), "back": result["back"][:NAMED_MAX],
             "still_excluded": len(result["still_excluded_by"])}
