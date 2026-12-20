@@ -82,6 +82,42 @@ def test_the_stub_loads_what_load_selects():
             "outcome_robustness_quote"} <= set(BLANK)
 
 
+# ── what the build hands on beside the frame ──────────────────────────────────
+
+def test_the_per_row_attributes_are_shared_by_the_frames_made_from_the_build(monkeypatch):
+    """pandas copies attrs on every column access, which made applying 300 corrections
+    take seconds. Shared, they give the same frame, the same attributes and the same log
+    of corrections, and applying corrections changes none of them."""
+    rows = [source("REPL-000001", outcome="failed"),
+            source("REPL-000002", outcome="failed", url_r="https://osf.io/report"),
+            source("REPL-000003", doi_r="10.9999/report.2", outcome="mixed")]
+    identifiers = {"records": [(["id-REPL-000003"], {"doi_r": "10.9999/report.fixed"})],
+                   "primaries": {"id-REPL-000003"}}
+    monkeypatch.setattr(flora_edits, "load_identifiers", lambda cur: identifiers)
+    corrections = {"FLORA-000003": {"doi_r": "10.9999/report.fixed", "title_o": "A title"}}
+
+    def corrected():
+        built = build(*rows)
+        built["export_id"] = built["source_display_id"].str.replace("REPL", "FLORA")
+        attrs = {name: dict(built.attrs[name])
+                 for name in ("merged_record_ids", "dedup_key", "identifier_edits")}
+        return built, attrs, flora_edits.apply(None, built, corrections)
+
+    built, attrs, out = corrected()
+    for name, value_then in attrs.items():
+        assert built["doi_o"].attrs[name] is built.attrs[name] is out.attrs[name], name
+        assert built.attrs[name] == value_then, name
+    assert attrs["merged_record_ids"]["id-REPL-000001"] == ["id-REPL-000002"]
+    assert out.attrs["flora_edits"] == {"FLORA-000003": {"doi_r": "10.9999/report.2", "title_o": None}}
+
+    # As it was: copied with every frame.
+    monkeypatch.setattr(transform_sources, "SharedAttr", dict)
+    _, attrs_before, out_before = corrected()
+    assert out_before["doi_o"].attrs["dedup_key"] is not out_before.attrs["dedup_key"]
+    pd.testing.assert_frame_equal(out, out_before)
+    assert attrs == attrs_before and out.attrs == out_before.attrs
+
+
 # ── the key ───────────────────────────────────────────────────────────────────
 
 def test_the_key_is_every_identifier():

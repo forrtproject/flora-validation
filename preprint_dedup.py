@@ -59,6 +59,7 @@ import shutil
 import subprocess
 import tempfile
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -246,6 +247,8 @@ def normalize_title(title) -> str:
     return _WS_RE.sub(" ", text).strip()
 
 
+# Cached: the website rebuilds after every save, and compares the same titles each time.
+@lru_cache(maxsize=16_384)
 def _edit_distance(a: str, b: str) -> int:
     if a == b:
         return 0
@@ -1006,9 +1009,9 @@ def find_duplicates(frame, title_threshold=TITLE_THRESHOLD, verbose=True):
     # A) replication-side: same doi_o, different doi_r
     replication_groups = 0
     for doi_o, group in frame[frame["title_r"].notna()].groupby("doi_o", sort=False):
-        rows = group.to_dict("records")
-        if len(rows) < 2:
+        if len(group) < 2:              # most originals; converting each is slow
             continue
+        rows = group.to_dict("records")
         replication_groups += 1
         for i in range(len(rows) - 1):
             for j in range(i + 1, len(rows)):

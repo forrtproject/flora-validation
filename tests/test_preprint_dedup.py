@@ -258,6 +258,36 @@ def test_candidates_carry_what_a_reviewer_needs(tmp_path):
     assert candidate["url_2"] == "https://osf.io/x"
 
 
+def test_originals_with_one_report_are_passed_over_unread(monkeypatch, capsys):
+    """Most originals have one replication. Only the groups with a pair to compare are
+    converted, and the pairs and the log are what they are with every group converted."""
+    singles = pd.DataFrame({"doi_o": [f"10.9999/single.{n}" for n in range(20)] + [None],
+                            "doi_r": [f"10.9999/report.{n}" for n in range(21)],
+                            "title_r": [f"Report number {n}" for n in range(21)],
+                            "author_r": ["Fox"] * 21, "year_r": ["2020"] * 21,
+                            "title_o": [f"Original {n} of its own" for n in range(21)],
+                            "author_o": [f"Author{n}" for n in range(21)]})
+    pair = _reproductions(["Fox", "Fox"], dois=("10.31234/osf.io/aaaaa", "10.1016/j.x"))
+    untitled = pair.assign(doi_o="10.9999/untitled", title_r=[None, "One title"],
+                           title_o="Untitled reports", author_o="Nobody")
+    frame = pd.concat([singles, pair, untitled], ignore_index=True)
+    converted = []
+    real = pd.DataFrame.to_dict
+    monkeypatch.setattr(pd.DataFrame, "to_dict", lambda self, *args, **kwargs: (
+        converted.append(len(self)), real(self, *args, **kwargs))[1])
+    [candidate] = real(pdd.find_duplicates(frame), "records")
+    assert (candidate["side"], candidate["doi_1"], candidate["doi_2"], candidate["title_sim"]) == (
+        "replication", "10.31234/osf.io/aaaaa", "10.1016/j.x", 1.0)
+    assert converted == [2]
+    assert "checked 1 doi_o group(s) and 22 unique doi_o" in capsys.readouterr().out
+
+
+def test_a_remembered_title_distance_is_the_one_counted():
+    for a, b in (("kitten", "sitting"), ("sitting", "kitten"), ("", "abc"), ("same", "same")):
+        counted = pdd._edit_distance.__wrapped__(a, b)
+        assert pdd._edit_distance(a, b) == counted == pdd._edit_distance(a, b)
+
+
 # ── rulings made on the website ───────────────────────────────────────────────
 
 def test_a_website_ruling_wins_over_the_file_for_the_same_pair(tmp_path):

@@ -1122,7 +1122,8 @@ class SharedAttr(dict):
 
     pandas deep-copies attrs on every frame operation; a dict with an entry per
     source row then costs more than a filter of the frame itself, on every page of
-    the FLoRA tab. For values nobody changes after build()."""
+    the FLoRA tab. For values nobody changes after build(): a reader copies what it
+    wants to change."""
 
     def __deepcopy__(self, memo):
         return self
@@ -1663,8 +1664,10 @@ def build(cur, verbose: bool = True,
                              + DERIVED_COLUMNS + PROVENANCE_COLUMNS + REVIEW_COLUMNS)
     # Beside the frame rather than in a column: a list per row would have to be
     # serialised into the CSV, and only the registry needs it.
-    out.attrs["merged_record_ids"] = dict(zip(df["record_id"], df["merged_record_ids"]))
-    out.attrs["dedup_key"] = dict(zip(df["record_id"], df["dedup_key"]))
+    # Those with an entry per row are shared, not copied: pandas copies attrs on every
+    # column access, and flora_edits.apply makes several for each correction.
+    out.attrs["merged_record_ids"] = SharedAttr(zip(df["record_id"], df["merged_record_ids"]))
+    out.attrs["dedup_key"] = SharedAttr(zip(df["record_id"], df["dedup_key"]))
     out.attrs["exclusion_keys"] = exclusion_keys
     out.attrs["outcome_conflicts"] = conflicts
     # NaN never equals itself, and pandas compares attrs when it combines frames.
@@ -1674,7 +1677,7 @@ def build(cur, verbose: bool = True,
     ]
     out.attrs["cross_type_duplicates"] = cross_type
     # The values step 6a replaced, for the editor to show beside each correction.
-    out.attrs["identifier_edits"] = identifier_edits
+    out.attrs["identifier_edits"] = SharedAttr(identifier_edits)
 
     # DUMMY_* placeholders keyed manual references upstream; they are not DOIs.
     for col in ("doi_o", "doi_r"):
