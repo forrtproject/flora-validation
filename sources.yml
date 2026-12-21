@@ -31,6 +31,8 @@ exclusions:
   label: "Exclusions"
 
 # Statuses that qualify a row for ingest. Everything else is left in the sheet.
+# apps_script/Lock.gs locks these rows in the sheets and keeps its own copy of this
+# list and of the enabled sources (LOCK_ACCEPTED, LOCK_TABS): change both together.
 accepted_values:
   - "validated - chosen"
   - "validated - changed"

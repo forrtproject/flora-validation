@@ -20,6 +20,7 @@ operate it, and what goes wrong.
    - [3.2 Our own validated records](#32-our-own-validated-records-validated)
    - [3.3 Records added by hand](#33-records-added-by-hand-manual)
 4. [Prerequisite: the sheet UUID](#4-prerequisite-the-sheet-uuid)
+   - [4.1 Locked rows](#41-locked-rows-apps_scriptlockgs)
 5. [The registry (`sources.yml`)](#5-the-registry-sourcesyml)
 6. [The sync (`sync_sources.py`)](#6-the-sync-sync_sourcespy)
 7. [Database schema](#7-database-schema)
@@ -401,6 +402,50 @@ Two gaps to be aware of:
 
 A row with a blank `id` is skipped and reported. The sync never invents a fallback id;
 doing so would reintroduce exactly the duplicate problem the UUID solves.
+
+### 4.1 Locked rows (`apps_script/Lock.gs`)
+
+The sync never reads an imported row again (§6), so an edit made to it in the sheet
+does not reach FLoRA. To stop such edits, [`apps_script/Lock.gs`](../apps_script/Lock.gs)
+runs inside each spreadsheet every night between 04:00 and 05:00 UTC, after the sync.
+It locks the rows the sync takes: one of the `accepted_values` statuses (on SCORE
+2025, which has no status column, any row) and an id that is a UUID no other such row
+shares. Only the person who installed it, the addresses in its `LOCK_EDITORS` and the
+spreadsheet owner can still edit them. Fixes go through the FLoRA tab (§9.4).
+
+- The notes columns (`Coder`, `validator_notes`, `prep_notes`, `frq`) stay open in
+  every row. Rows in progress, `validated - discarded` rows and empty rows stay open.
+- A validated row the sync skips for its id (shared by a pasted copy, or not a UUID)
+  stays open so the id can be fixed. The run's log counts them.
+- An edit made between the sync (03:00) and the lock (04:00) to a row imported that
+  night is still not applied; Sheet edits (§8) lists it as before. If the sync fails
+  on a bad value, the lock still runs, so a validated row holding that value is locked
+  and someone in `LOCK_EDITORS` fixes it.
+- A row stays locked while its status is validated. If someone who can still edit it
+  changes the status, the next run unlocks it.
+- It makes one Google protection per group of consecutive locked rows and group of
+  columns between the notes columns: about 740 on the four tabs in December 2026.
+  It sends them in one Sheets API request, which Google applies whole or not at all.
+- If a run would unlock more than half the rows a tab has locked (a renamed status, a
+  cleared column), it adds locks but removes none, and says so in its log.
+- It keeps its own copy of the tab list and the accepted statuses (`LOCK_TABS`,
+  `LOCK_ACCEPTED`). Change both when `sources.yml` changes, then paste the file into
+  the spreadsheet again.
+
+Install it once per spreadsheet, as described at the top of the file: add it to the
+existing Apps Script project, turn on the Google Sheets API service, fill in
+`LOCK_EDITORS`, run `previewLocks` (a dry run), then `lockRowsNow` and
+`installNightlyLock`. `unlockAll` undoes it. `node tests/test_sheet_lock.cjs` tests the
+planning with Google's services mocked.
+
+What changes for everyone else:
+
+- The validation dialog cannot save to a locked row: Google refuses with its
+  "protected cell" message.
+- `fillMissingIds` writes the whole id column, locked rows included, so only someone
+  who can edit locked rows can run it. `onEdit` writes only the edited row and is
+  not affected.
+- Nobody else can sort the tab or delete a locked row.
 
 ---
 
@@ -1703,7 +1748,8 @@ one of those names is refused.
 
 Edit `sources.yml`. Set `enabled: false` to park a broken source. If you add a new
 promoted column, add it to `DATA_COLUMNS` in `sync_sources.py` and to `source_records`
-in `db_schema.sql` first — gate 0 will refuse the sync otherwise.
+in `db_schema.sql` first — gate 0 will refuse the sync otherwise. A new, repointed or
+parked sheet also changes `LOCK_TABS` in `apps_script/Lock.gs` (§4.1).
 
 ### Promote a column that is currently only in `raw`
 
