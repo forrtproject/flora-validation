@@ -70,6 +70,7 @@ class DatasetCache:
         self._key = None
         self._records = None
         self._prefixes = None
+        self._aliases = None
 
     def load(self, cur):
         revision = _revision(cur)
@@ -77,7 +78,7 @@ class DatasetCache:
         key = (info.host, info.port, info.dbname, *revision)
         with self._lock:
             if key == self._key and self._records is not None:
-                return self._records, self._prefixes
+                return self._records, self._prefixes, self._aliases
             cur.execute("SELECT * FROM flora_data WHERE retired_at IS NULL ORDER BY export_position")
             rows = [flora_store._record(row) for row in cur.fetchall()]
             records = flora_api_records.build_records(rows)
@@ -98,8 +99,16 @@ class DatasetCache:
                             bucket = prefixes.setdefault(candidate, [])
                             if doi not in bucket:
                                 bucket.append(doi)
-            self._key, self._records, self._prefixes = key, records, prefixes
-            return records, prefixes
+            # Alternative DOIs answer with their record, under their own hash
+            # (and the published form's, as above). Not in /v1/dois or search.
+            aliases = flora_api_records.build_aliases(rows, records)
+            for alias, (shown, _) in aliases.items():
+                for text in dict.fromkeys((alias, shown)):
+                    bucket = prefixes.setdefault(hashlib.md5(text.encode("utf-8")).hexdigest()[:3], [])
+                    if alias not in bucket:
+                        bucket.append(alias)
+            self._key, self._records, self._prefixes, self._aliases = key, records, prefixes, aliases
+            return records, prefixes, aliases
 
 
 def _cors(request):
@@ -251,18 +260,21 @@ def create_router(database=readonly_database):
         with database() as cur:
             if kind == "id-lookup":
                 return _lookup_hashes(cur, list(dict.fromkeys(values)))
-            records, prefixes = cache.load(cur)
+            records, prefixes, aliases = cache.load(cur)
+
+        def answer(key):
+            record = flora_api_records.lookup(records, aliases, key)
+            return None if record is None else flora_api_records.serialize_record(record, include_derived)
+
         if kind == "dois":
             return {"total": len(records), "dois": [record["doi"] for record in records.values()]}
         if kind == "original-lookup":
-            return {"results": {shown: flora_api_records.serialize_record(records[key], include_derived)
-                                if key in records else None for shown, key in values}}
+            return {"results": {shown: answer(key) for shown, key in values}}
         if kind == "prefix-lookup":
             selected = set(doi for value in values for doi in prefixes.get(value, []))
             if len(selected) > 5000:
                 raise InvalidRequest("Request matches more than 5000 papers; request fewer prefixes")
-            return {"results": {value: [flora_api_records.serialize_record(records[doi], include_derived)
-                                        for doi in prefixes.get(value, [])] for value in values}}
+            return {"results": {value: [answer(doi) for doi in prefixes.get(value, [])] for value in values}}
         return flora_api_search.search(records, params, include_derived=include_derived)
 
     def endpoint_for(kind):

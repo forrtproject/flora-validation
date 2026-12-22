@@ -222,6 +222,42 @@ def build_records(rows):
     return records
 
 
+_DOI_SHAPE = re.compile(r"^10\.\d{4,9}/\S+$")
+
+
+def build_aliases(rows, records):
+    """A paper's alternative DOIs (alt_identifier_o/r, comma-separated), such as a
+    preprint's other versions, indexed as flora-backend's ETL indexes them:
+    {alias key: (alias as published, key of the record it names)}. Leaves out
+    values that are not DOIs, an alias that is a record's own DOI, and one that
+    several records list (a paper that collects many replications)."""
+    targets = {}
+    for row in rows:
+        for side in ("o", "r"):
+            canonical = normalize_doi(row.get(f"doi_{side}"))
+            if canonical not in records:
+                continue
+            for value in _text(row.get(f"alt_identifier_{side}")).split(","):
+                key = normalize_doi(value)
+                if key != canonical and _DOI_SHAPE.match(key):
+                    targets.setdefault(key, (published_doi(value), set()))[1].add(canonical)
+    return {key: (shown, next(iter(found))) for key, (shown, found) in targets.items()
+            if key not in records and len(found) == 1}
+
+
+def lookup(records, aliases, key):
+    """The record a DOI key names: its own, or for an alias the record it names,
+    shown under the alias with alias_of giving the record's DOI. None if neither."""
+    if key in records:
+        return records[key]
+    if key not in aliases:
+        return None
+    shown, canonical = aliases[key]
+    record = records[canonical]
+    return {**record, "doi": shown, "alias_of": record["doi"],
+            "doi_hash": hashlib.md5(key.encode("utf-8")).hexdigest()[:3]}
+
+
 def _year(value):
     # Match JavaScript parseInt(String(year), 10), including an annotated year.
     match = re.match(r"^[+-]?\d+", _text(value))

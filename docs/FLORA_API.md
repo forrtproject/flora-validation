@@ -39,6 +39,16 @@ published.
 Unknown DOIs and full ID hashes return `null` under their requested normalized
 key. An unknown three-character DOI prefix returns an empty array.
 
+A paper is also found by its alternative DOIs, `alt_identifier_o` and
+`alt_identifier_r`, such as a preprint's other versions or the preprint of a
+journal article. Both lookups answer with its record, shown under the alias, with
+`alias_of` giving the record's own DOI; a prefix lookup lists it under the alias's
+hash. Values that are not DOIs are ignored. An alias that is another record's own
+DOI, or that several records list (a paper that collects many replications), names
+no record. Aliases are not in `/v1/dois` or search. flora-backend's ETL indexes
+aliases by the same rules; only this API also decodes percent-escapes in an alias,
+as it does in every DOI.
+
 ## Two different hash keys
 
 | Key | Example | Identifies |
@@ -94,7 +104,7 @@ artifact contains captured request/response examples from an isolated API check.
 
 Each DOI record has `doi`, `types`, `doi_hash`, `ids`, `id_md5s`, `title`,
 `authors`, `journal`, `year`, `volume`, `issue`, `pages`, `apa_ref`, `bibtex_ref`,
-`url`, and `record`.
+`url`, and `record`. An answer for an alternative DOI also has `alias_of`.
 JSON author/BibTeX cells are decoded when they contain valid JSON; ordinary
 BibTeX citation text stays text. `types` uses the stable order `original`,
 `replication`, `reproduction`, including every role the paper has.

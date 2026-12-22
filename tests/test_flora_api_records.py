@@ -5,7 +5,8 @@ import json
 
 import pytest
 
-from flora_api_records import author_names, build_records, normalize_doi, serialize_record
+from flora_api_records import (author_names, build_aliases, build_records, lookup, normalize_doi,
+                               serialize_record)
 
 
 def row(identifier="FLORA-000001", **overrides):
@@ -191,3 +192,24 @@ def test_json_payload_has_no_nonfinite_numbers():
     record = build_records([changed(year_o=float("nan"), n_citations_o=float("inf"))])["10.1234/original"]
     json.dumps(serialize_record(record), allow_nan=False)
     assert record["year"] is None and "n_citations" not in record
+
+
+def test_alternative_dois_name_their_record_as_flora_backend_indexes_them():
+    """Only DOI-shaped aliases count; one that is a record's own DOI, or that several
+    records list, names no record."""
+    alias = "10.31234/osf.io/ezp6d_v2"
+    rows = [changed(alt_identifier_r="https://doi.org/10.31234/OSF.IO/EZP6D_V2, https://osf.io/abcde, NA"),
+            changed("FLORA-000002", doi_r="10.1234/other", alt_identifier_r="10.1234/original"),
+            changed("FLORA-000003", doi_r="10.1234/third", alt_identifier_r="10.1234/shared"),
+            changed("FLORA-000004", doi_r="10.1234/fourth", alt_identifier_o=None, alt_identifier_r="10.1234/shared")]
+    records = build_records(rows)
+    aliases = build_aliases(rows, records)
+    assert aliases == {alias: (alias, "10.1234/replication")}
+    found = lookup(records, aliases, alias)
+    assert found["doi"] == alias and found["alias_of"] == "10.1234/replication"
+    assert found["record"] is records["10.1234/replication"]["record"]
+    assert found["doi_hash"] == hashlib.md5(alias.encode()).hexdigest()[:3]
+    assert "alias_of" not in records["10.1234/replication"]
+    assert lookup(records, aliases, "10.1234/original") is records["10.1234/original"]
+    assert lookup(records, aliases, "10.1234/shared") is None
+    assert serialize_record(found)["record"]["stats"]["n_originals_total"] == 1

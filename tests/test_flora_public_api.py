@@ -331,3 +331,19 @@ def test_exact_public_post_routes_are_exempt_but_admin_writes_remain_blocked(pub
         assert client.post(path, json={}, headers=headers).status_code == 403
     assert client.delete("/v1/original-lookup", headers=headers).status_code == 403
     assert client.options("/v1/original-lookup", headers=headers).status_code == 200
+
+
+def test_an_alternative_doi_finds_its_record_but_is_not_listed(local_database):  # noqa: F811
+    """As in flora-backend: a preprint's other version answers both lookups with the
+    paper's record, and stays out of the DOI list and search."""
+    alias = "10.31234/osf.io/ezp6d_v2"
+    save_snapshot(local_database, [make_row("FLORA-000001", alt_identifier_r=f"{alias}, https://osf.io/x")])
+    client = make_client()
+    record = client.get("/v1/original-lookup", params={"dois": alias}).json()["results"][alias]
+    assert record["doi"] == alias and record["alias_of"] == REPLICATION
+    assert [entry["id"] for entry in record["record"]["originals"]] == ["FLORA-000001"]
+    bucket = hashlib.md5(alias.encode()).hexdigest()[:3]
+    entries = client.post("/v1/prefix-lookup", json={"prefixes": [bucket]}).json()["results"][bucket]
+    assert [entry["doi"] for entry in entries if entry.get("alias_of")] == [alias]
+    assert client.get("/v1/dois").json()["dois"] == [ORIGINAL, REPLICATION]
+    assert client.get("/v1/search", params={"q": alias}).json()["total"] == 0
