@@ -1,12 +1,12 @@
 ## FLoRA network validation
 
-_Generated: 2026-12-19 03:37:14 UTC | Dataset: 3,134 rows_
+_Generated: 2026-12-22 03:17:03 UTC | Dataset: 3,134 rows_
 
-**Original work types unavailable for 11 DOI(s); previous review decisions retained. This screening is advisory..**
+**Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory..**
 
 Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says what is wrong and, after the dash, gives the DOI or link.
 
-### Problems (22)
+### Problems (23)
 
 **Retracted papers:** none
 
@@ -21,11 +21,12 @@ Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says wha
 - VAL-000427 (`10.1287/isre.1040.0032 | 10.17705/1atrr.00061`): doi_r is not registered at doi.org — `10.17705/1atrr.00061`
 - VAL-000617 (`10.1023/a:1009986821907 | 10.17705/1atrr.00045`): doi_r is not registered at doi.org — `10.17705/1atrr.00045`
 
-<details><summary><b>Dead links</b> (14 findings)</summary>
+<details><summary><b>Dead links</b> (15 findings)</summary>
 
 - REPL-000073 (`10.3102/0002831211419649 | 10.1037/a0036307`): oa_url_r is dead (connection refused; an open-access link from enrichment, not from the source record) — `http://orbilu.uni.lu/handle/10993/18672`
 - REPL-001099 (`10.1037/edu0000115 | 10.1037/edu0000433`): oa_url_r is dead (connection refused; an open-access link from enrichment, not from the source record) — `http://orbilu.uni.lu/handle/10993/45413`
 - REPL-001213 (`10.1123/jmld.2015-0036 | 10.51224/cik.v1i2.39`): oa_url_r is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://storkjournals.org/index.php/cik/article/download/39/23`
+- REPRO-000013 (`10.15195/v11.a32 | 10.31235/osf.io/zk2ar_v2`): oa_url_o is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://sociologicalscience.com/download/vol_11/september/SocSci_v11_886to906.pdf`
 - FRED-000772 (`10.1177/0956797611434748 | 10.1016/j.cognition.2014.09.003`): oa_url_r is dead (connection refused; an open-access link from enrichment, not from the source record) — `http://orbilu.uni.lu/handle/10993/17967`
 - VAL-000534 (`10.2147/ott.s136006 | 10.1016/j.tranon.2017.09.008`): oa_url_o is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://www.dovepress.com/getfile.php?fileID=35846`
 - VAL-000535 (`10.2147/ott.s129042 | 10.1016/j.tranon.2017.09.008`): oa_url_o is dead (HTTP 404; an open-access link from enrichment, not from the source record) — `https://www.dovepress.com/getfile.php?fileID=34813`
@@ -135,52 +136,33 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (11 original work types, 15 links, 1 original without a DOI)</summary>
+<details><summary><b>Could not check</b> (1 original work type, 10 links)</summary>
 
-_Not findings: no answer could be had for these 27, and they are checked again on the next run._
+_Not findings: no answer could be had for these 11, and they are checked again on the next run._
 
-**Original work types (advisory)** (11):
+**Original work types (advisory)** (1):
 
 - REPL-000806, doi_o: Original work type unavailable or stale; previous review retained — `10.1026/0949-3946.48.2.94`
-- REPL-000161, doi_o: Original work type unavailable or stale; previous review retained — `10.2196/26134`
-- REPL-001075, doi_o: Original work type unavailable or stale; previous review retained — `10.2307/1386523`
-- REPL-000499, doi_o: Original work type unavailable or stale; previous review retained — `10.2307/1412188`
-- VAL-000356, doi_o: Original work type unavailable or stale; previous review retained — `10.2466/pr0.1994.75.1.199`
-- REPL-000038, doi_o: Original work type unavailable or stale; previous review retained — `10.3138/cmlr.3831`
-- REPL-000341, doi_o: Original work type unavailable or stale; previous review retained — `10.3389/fnhum.2013.00257`
-- VAL-000243, doi_o: Original work type unavailable or stale; previous review retained — `10.3758/s13414-019-01946-7`
-- FRED-000769, doi_o: Original work type unavailable or stale; previous review retained — `10.4148/1944-9771.1299`
-- REPL-001026, doi_o: Original work type unavailable or stale; previous review retained — `10.4992/jjpsy.94.22334`
-- REPL-000025, doi_o: Original work type unavailable or stale; previous review retained — `10.6129/cjp.2003.4501.07`
 
-**Links** (15):
+**Links** (10):
 
-- FRED-000772, REPL-000993, oa_url_o: timed out — `http://hdl.handle.net/2013/ULB-DIPOT:oai:dipot.ulb.ac.be:2013/107553`
 - REPL-001176, oa_url_r: timed out — `https://cdr.lib.unc.edu/downloads/7w62fg56x`
 - REPL-001436, oa_url_o: timed out — `http://hdl.handle.net/2328/35450`
-- VAL-000159, oa_url_r: TLS: unable to get local issuer certificate — `https://polipapers.upv.es/index.php/MUSE/article/download/10390/11334`
 - REPL-001417, url_r: redirect loop — `https://www.proquest.com/docview/221001969?pq-origsite=gscholar&fromopenview=true&sourcetype=Scholarly%20Journals`
 - REPL-001618, url_o: redirect loop — `https://www.proquest.com/docview/1470800730`
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
 - REPL-001684, oa_url_o: timed out — `https://eprints.qut.edu.au/232495/1/111365282.pdf`
+- VAL-000516, url_r: HTTP 429 — `https://www.biorxiv.org/content/biorxiv/early/2022/01/04/2021.06.16.448698.full.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
 - VAL-000676, oa_url_o: redirect loop — `https://clutejournals.com/index.php/IBER/article/download/7150/7223`
-- VAL-000724, url_r: timed out — `http://www.macrothink.org/journal/index.php/iss/article/download/8484/6976`
-- VAL-000724, oa_url_r: timed out — `https://www.macrothink.org/journal/index.php/iss/article/download/8484/6976`
-- VAL-000728, url_r/oa_url_r: timed out — `https://www.frontiersin.org/articles/10.3389/fgene.2015.00241/pdf`
 - VAL-000731, url_r: HTTP 500 — `http://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf`
-- VAL-000731, oa_url_r: timed out — `https://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf`
-
-**Originals without a DOI** (1):
-
-- REPL-000167, title_o: HTTP 429 — `Professors' perceptions of student behaviors`
 
 </details>
 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,806 distinct; 2,795 cached, 2,806 checked (11 could not be checked), 0 deferred.
-- DOIs: 5,291 distinct; 5,195 cached, 96 checked, 0 deferred.
-- Links: 3,705 distinct; 3,609 cached, 96 checked (15 could not be checked), 0 deferred.
-- Originals without a DOI: 32 distinct; 29 cached, 3 checked (1 could not be checked), 0 deferred.
+- Original work types (advisory): 2,806 distinct; 2,805 cached, 2,806 checked (1 could not be checked), 0 deferred.
+- DOIs: 5,291 distinct; 4,879 cached, 412 checked, 0 deferred.
+- Links: 3,705 distinct; 3,434 cached, 271 checked (10 could not be checked), 0 deferred.
+- Originals without a DOI: 32 distinct; 29 cached, 3 checked, 0 deferred.
