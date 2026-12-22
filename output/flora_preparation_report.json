@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T03:26:46+00:00",
+  "generated_at": "2026-12-22T03:07:50+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
   "rows": 3134,
@@ -37,7 +37,7 @@
     "66 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.",
     "23 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.",
     "Structural validation found 26 problems and 13 possible problems.",
-    "Network validation needs review: 22 problems and 77 possible problems. Original work types unavailable for 11 DOI(s); previous review decisions retained. This screening is advisory.."
+    "Network validation needs review: 23 problems and 77 possible problems. Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory.."
   ],
   "errors": [],
   "warning_count": 5,
@@ -2975,6 +2975,18 @@
           {
             "check": "dead_link",
             "flora_ids": [
+              "REPRO-000013"
+            ],
+            "column": "oa_url_o",
+            "value": "https://sociologicalscience.com/download/vol_11/september/SocSci_v11_886to906.pdf",
+            "detail": "oa_url_o is dead (HTTP 404; an open-access link from enrichment, not from the source record)",
+            "label": "10.15195/v11.a32 | 10.31235/osf.io/zk2ar_v2",
+            "key": "dead_link|REPRO-000013|oa_url_o|https://sociologicalscience.com/download/vol_11/september/socsci_v11_886to906.pdf",
+            "level": "problem"
+          },
+          {
+            "check": "dead_link",
+            "flora_ids": [
               "FRED-000772"
             ],
             "column": "oa_url_r",
@@ -4075,121 +4087,10 @@
             "REPL-000806"
           ],
           "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.2196/26134",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-000161"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.2307/1386523",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-001075"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.2307/1412188",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-000499"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.2466/pr0.1994.75.1.199",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "VAL-000356"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.3138/cmlr.3831",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-000038"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.3389/fnhum.2013.00257",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-000341"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.3758/s13414-019-01946-7",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "VAL-000243"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.4148/1944-9771.1299",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "FRED-000769"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.4992/jjpsy.94.22334",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-001026"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
-        },
-        {
-          "target": "10.6129/cjp.2003.4501.07",
-          "columns": [
-            "doi_o"
-          ],
-          "flora_ids": [
-            "REPL-000025"
-          ],
-          "reason": "Original work type unavailable or stale; previous review retained"
         }
       ],
       "dois": [],
       "urls": [
-        {
-          "target": "http://hdl.handle.net/2013/ULB-DIPOT:oai:dipot.ulb.ac.be:2013/107553",
-          "columns": [
-            "oa_url_o"
-          ],
-          "reason": "timed out",
-          "flora_ids": [
-            "FRED-000772",
-            "REPL-000993"
-          ]
-        },
         {
           "target": "https://cdr.lib.unc.edu/downloads/7w62fg56x",
           "columns": [
@@ -4208,16 +4109,6 @@
           "reason": "timed out",
           "flora_ids": [
             "REPL-001436"
-          ]
-        },
-        {
-          "target": "https://polipapers.upv.es/index.php/MUSE/article/download/10390/11334",
-          "columns": [
-            "oa_url_r"
-          ],
-          "reason": "TLS: unable to get local issuer certificate",
-          "flora_ids": [
-            "VAL-000159"
           ]
         },
         {
@@ -4261,6 +4152,16 @@
           ]
         },
         {
+          "target": "https://www.biorxiv.org/content/biorxiv/early/2022/01/04/2021.06.16.448698.full.pdf",
+          "columns": [
+            "url_r"
+          ],
+          "reason": "HTTP 429",
+          "flora_ids": [
+            "VAL-000516"
+          ]
+        },
+        {
           "target": "http://hdl.handle.net/20.500.11940/813",
           "columns": [
             "oa_url_o"
@@ -4281,37 +4182,6 @@
           ]
         },
         {
-          "target": "http://www.macrothink.org/journal/index.php/iss/article/download/8484/6976",
-          "columns": [
-            "url_r"
-          ],
-          "reason": "timed out",
-          "flora_ids": [
-            "VAL-000724"
-          ]
-        },
-        {
-          "target": "https://www.macrothink.org/journal/index.php/iss/article/download/8484/6976",
-          "columns": [
-            "oa_url_r"
-          ],
-          "reason": "timed out",
-          "flora_ids": [
-            "VAL-000724"
-          ]
-        },
-        {
-          "target": "https://www.frontiersin.org/articles/10.3389/fgene.2015.00241/pdf",
-          "columns": [
-            "url_r",
-            "oa_url_r"
-          ],
-          "reason": "timed out",
-          "flora_ids": [
-            "VAL-000728"
-          ]
-        },
-        {
           "target": "http://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf",
           "columns": [
             "url_r"
@@ -4320,40 +4190,19 @@
           "flora_ids": [
             "VAL-000731"
           ]
-        },
-        {
-          "target": "https://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf",
-          "columns": [
-            "oa_url_r"
-          ],
-          "reason": "timed out",
-          "flora_ids": [
-            "VAL-000731"
-          ]
         }
       ],
-      "originals": [
-        {
-          "target": "Professors' perceptions of student behaviors",
-          "columns": [
-            "title_o"
-          ],
-          "reason": "HTTP 429",
-          "flora_ids": [
-            "REPL-000167"
-          ]
-        }
-      ]
+      "originals": []
     },
     "notices": [
-      "Original work types unavailable for 11 DOI(s); previous review decisions retained. This screening is advisory."
+      "Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory."
     ],
     "coverage": {
       "work_types": {
         "targets": 2806,
-        "cached": 2795,
+        "cached": 2805,
         "checked": 2806,
-        "unchecked": 11,
+        "unchecked": 1,
         "deferred": 0,
         "advisory": true
       },
@@ -4362,41 +4211,41 @@
       },
       "dois": {
         "targets": 5291,
-        "cached": 5195,
-        "checked": 96,
+        "cached": 4879,
+        "checked": 412,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
         "targets": 3705,
-        "cached": 3609,
-        "checked": 96,
+        "cached": 3434,
+        "checked": 271,
         "deferred": 0,
-        "unchecked": 15
+        "unchecked": 10
       },
       "originals": {
         "targets": 32,
         "cached": 29,
         "checked": 3,
         "deferred": 0,
-        "unchecked": 1
+        "unchecked": 0
       }
     },
     "suppressed": 0,
-    "problems": 22,
+    "problems": 23,
     "possible_problems": 77,
-    "issue_count": 99,
+    "issue_count": 100,
     "rows": 3134
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-12-19T03:37:14+00:00",
+    "generated_at": "2026-12-22T03:17:03+00:00",
     "filename": "flora.csv",
-    "bytes": 15685945,
-    "sha256": "7327506fd1812b2fd24ab12625f1dd0b4cc0999a5a396d3ae5b0a10accf04121",
-    "md5": "b672acf5536374b91a61c2530a2f2250",
+    "bytes": 15685954,
+    "sha256": "0d95b610a96bcab5506ecc4d8ee1b80a24050cc0c03d087a365f333b5320c5ac",
+    "md5": "1565d4088f41c5811623b64543599b12",
     "rows": 3134,
     "columns": [
       "id",
@@ -4458,22 +4307,22 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-12-19T03:37:15.397169+00:00",
+      "stored_at": "2026-12-22T03:17:04.727124+00:00",
       "change_watermark": 2137
     }
   },
   "storage": {
     "rows": 3134,
-    "inserted": 33,
-    "updated": 2,
-    "unchanged": 3099,
+    "inserted": 0,
+    "updated": 1,
+    "unchanged": 3133,
     "retired": 0,
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "7327506fd1812b2fd24ab12625f1dd0b4cc0999a5a396d3ae5b0a10accf04121",
-    "stored_at": "2026-12-19T03:37:15.397169+00:00",
+    "snapshot_sha256": "0d95b610a96bcab5506ecc4d8ee1b80a24050cc0c03d087a365f333b5320c5ac",
+    "stored_at": "2026-12-22T03:17:04.727124+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-12-19T03:37:19+00:00"
+  "finished_at": "2026-12-22T03:17:09+00:00"
 }
