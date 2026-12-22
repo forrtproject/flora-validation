@@ -7,6 +7,7 @@ The [FLoRA database](https://forrt.org/replication-hub/flora/) is part of [FORRT
 ## Find the right place
 
 - **Review studies:** use the [validation application](https://validation.forrt.org). You do not need to install this repository to contribute human validation.
+- **Correct a FLoRA record or take it out (as an admin):** follow the [tutorial](docs/changing-a-flora-record.md), on the website or with a coding agent.
 - **Report a problem or suggest a change:** open a [GitHub issue](https://github.com/forrtproject/flora-validation/issues). Give a public record identifier, expected behaviour, and steps to reproduce; keep validator identities and private administrative information out of reports.
 - **Contribute code or documentation:** read [CONTRIBUTING.md](CONTRIBUTING.md) and the [FORRT Code of Conduct](https://forrt.org/coc/).
 - **Develop or operate the application:** start with the [implementation guide](docs/README.md), which covers setup, configuration, startup, workflows, and testing.
