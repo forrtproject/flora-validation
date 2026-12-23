@@ -1,12 +1,12 @@
 # FLoRA preparation report
 
-Generated: 2026-12-22T03:07:50+00:00
+Generated: 2026-12-23T03:15:19+00:00
 
 Status: **needs review**
 
 Mode: built from the database
 
-Rows: 3,134
+Rows: 3,133
 
 ## Stages
 
@@ -14,7 +14,7 @@ Rows: 3,134
 - structural validation: needs review — 26 problems and 13 possible problems
 - network validation: needs review
 - release files and history: passed
-- store dataset: passed — 3,134 rows in flora_data
+- store dataset: passed — 3,133 rows in flora_data
 - write output files: passed
 
 ## Warnings
@@ -27,7 +27,7 @@ Rows: 3,134
 
 ## Stored dataset
 
-- 3,134 rows stored in `flora_data`, which Download full CSV and the public API serve.
+- 3,133 rows stored in `flora_data`, which Download full CSV and the public API serve.
 
 ## Diagnostic files
 
@@ -39,7 +39,7 @@ The JSON report lists the affected records.
 
 ## FLoRA structural validation
 
-_Generated: 2026-12-22 03:17:09 UTC | Dataset: 3,134 rows_
+_Generated: 2026-12-23 03:20:13 UTC | Dataset: 3,133 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
@@ -146,7 +146,7 @@ _url_r points to an OpenAlex record, not to the report: link the work's landing 
 
 ## FLoRA network validation
 
-_Generated: 2026-12-22 03:17:09 UTC | Dataset: 3,134 rows_
+_Generated: 2026-12-23 03:20:13 UTC | Dataset: 3,133 rows_
 
 **Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -297,8 +297,8 @@ _Not findings: no answer could be had for these 11, and they are checked again o
 - REPL-001417, url_r: redirect loop — `https://www.proquest.com/docview/221001969?pq-origsite=gscholar&fromopenview=true&sourcetype=Scholarly%20Journals`
 - REPL-001618, url_o: redirect loop — `https://www.proquest.com/docview/1470800730`
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
+- VAL-000303, oa_url_o: DNS: Temporary failure in name resolution — `https://ink.library.smu.edu.sg/sis_research/8798`
 - REPL-001684, oa_url_o: timed out — `https://eprints.qut.edu.au/232495/1/111365282.pdf`
-- VAL-000516, url_r: HTTP 429 — `https://www.biorxiv.org/content/biorxiv/early/2022/01/04/2021.06.16.448698.full.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
 - VAL-000676, oa_url_o: redirect loop — `https://clutejournals.com/index.php/IBER/article/download/7150/7223`
 - VAL-000731, url_r: HTTP 500 — `http://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf`
@@ -308,14 +308,14 @@ _Not findings: no answer could be had for these 11, and they are checked again o
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,806 distinct; 2,805 cached, 2,806 checked (1 could not be checked), 0 deferred.
-- DOIs: 5,291 distinct; 4,879 cached, 412 checked, 0 deferred.
-- Links: 3,705 distinct; 3,434 cached, 271 checked (10 could not be checked), 0 deferred.
-- Originals without a DOI: 32 distinct; 29 cached, 3 checked, 0 deferred.
+- Original work types (advisory): 2,805 distinct; 2,804 cached, 2,805 checked (1 could not be checked), 0 deferred.
+- DOIs: 5,289 distinct; 5,229 cached, 60 checked, 0 deferred.
+- Links: 3,702 distinct; 3,647 cached, 55 checked (10 could not be checked), 0 deferred.
+- Originals without a DOI: 32 distinct; 30 cached, 2 checked, 0 deferred.
 
 
 ## Release files
 
-- flora.csv: 3,134 rows, SHA-256 `0d95b610a96bcab5506ecc4d8ee1b80a24050cc0c03d087a365f333b5320c5ac`.
+- flora.csv: 3,133 rows, SHA-256 `56d9031a6d950935795ac801983b71ea5711c33388a9c2cacbcd125e1366b1f8`.
 - Also written: the release manifest and notes, and today's counts in flora_history.csv and flora_dataset_summary.md.
 - Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.

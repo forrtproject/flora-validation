@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T03:07:50+00:00",
+  "generated_at": "2026-12-23T03:15:19+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
-  "rows": 3134,
+  "rows": 3133,
   "stages": [
     {
       "name": "build flora.csv and check IDs",
@@ -25,7 +25,7 @@
     {
       "name": "store dataset",
       "status": "passed",
-      "detail": "3,134 rows in flora_data"
+      "detail": "3,133 rows in flora_data"
     },
     {
       "name": "write output files",
@@ -2078,8 +2078,8 @@
   },
   "identity": {
     "status": "passed",
-    "rows": 3134,
-    "unique_ids": 3134
+    "rows": 3133,
+    "unique_ids": 3133
   },
   "columns": [
     "id",
@@ -2814,7 +2814,7 @@
     "possible_problems": 13,
     "has_problems": true,
     "has_issues": true,
-    "rows": 3134
+    "rows": 3133
   },
   "network": {
     "status": "needs_attention",
@@ -4142,6 +4142,16 @@
           ]
         },
         {
+          "target": "https://ink.library.smu.edu.sg/sis_research/8798",
+          "columns": [
+            "oa_url_o"
+          ],
+          "reason": "DNS: Temporary failure in name resolution",
+          "flora_ids": [
+            "VAL-000303"
+          ]
+        },
+        {
           "target": "https://eprints.qut.edu.au/232495/1/111365282.pdf",
           "columns": [
             "oa_url_o"
@@ -4149,16 +4159,6 @@
           "reason": "timed out",
           "flora_ids": [
             "REPL-001684"
-          ]
-        },
-        {
-          "target": "https://www.biorxiv.org/content/biorxiv/early/2022/01/04/2021.06.16.448698.full.pdf",
-          "columns": [
-            "url_r"
-          ],
-          "reason": "HTTP 429",
-          "flora_ids": [
-            "VAL-000516"
           ]
         },
         {
@@ -4199,9 +4199,9 @@
     ],
     "coverage": {
       "work_types": {
-        "targets": 2806,
-        "cached": 2805,
-        "checked": 2806,
+        "targets": 2805,
+        "cached": 2804,
+        "checked": 2805,
         "unchecked": 1,
         "deferred": 0,
         "advisory": true
@@ -4210,23 +4210,23 @@
         "status": "checked"
       },
       "dois": {
-        "targets": 5291,
-        "cached": 4879,
-        "checked": 412,
+        "targets": 5289,
+        "cached": 5229,
+        "checked": 60,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
-        "targets": 3705,
-        "cached": 3434,
-        "checked": 271,
+        "targets": 3702,
+        "cached": 3647,
+        "checked": 55,
         "deferred": 0,
         "unchecked": 10
       },
       "originals": {
         "targets": 32,
-        "cached": 29,
-        "checked": 3,
+        "cached": 30,
+        "checked": 2,
         "deferred": 0,
         "unchecked": 0
       }
@@ -4235,18 +4235,18 @@
     "problems": 23,
     "possible_problems": 77,
     "issue_count": 100,
-    "rows": 3134
+    "rows": 3133
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-12-22T03:17:03+00:00",
+    "generated_at": "2026-12-23T03:20:09+00:00",
     "filename": "flora.csv",
-    "bytes": 15685954,
-    "sha256": "0d95b610a96bcab5506ecc4d8ee1b80a24050cc0c03d087a365f333b5320c5ac",
-    "md5": "1565d4088f41c5811623b64543599b12",
-    "rows": 3134,
+    "bytes": 15681362,
+    "sha256": "56d9031a6d950935795ac801983b71ea5711c33388a9c2cacbcd125e1366b1f8",
+    "md5": "1f2ffad824bb942a5c61c928d70d5cde",
+    "rows": 3133,
     "columns": [
       "id",
       "id_md5",
@@ -4307,22 +4307,22 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-12-22T03:17:04.727124+00:00",
-      "change_watermark": 2137
+      "stored_at": "2026-12-23T03:20:10.496905+00:00",
+      "change_watermark": 2140
     }
   },
   "storage": {
-    "rows": 3134,
+    "rows": 3133,
     "inserted": 0,
-    "updated": 1,
+    "updated": 0,
     "unchanged": 3133,
-    "retired": 0,
+    "retired": 1,
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "0d95b610a96bcab5506ecc4d8ee1b80a24050cc0c03d087a365f333b5320c5ac",
-    "stored_at": "2026-12-22T03:17:04.727124+00:00",
+    "snapshot_sha256": "56d9031a6d950935795ac801983b71ea5711c33388a9c2cacbcd125e1366b1f8",
+    "stored_at": "2026-12-23T03:20:10.496905+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-12-22T03:17:09+00:00"
+  "finished_at": "2026-12-23T03:20:13+00:00"
 }
