@@ -1,6 +1,6 @@
 ## FLoRA network validation
 
-_Generated: 2026-12-23 03:20:09 UTC | Dataset: 3,133 rows_
+_Generated: 2026-12-24 03:24:05 UTC | Dataset: 3,118 rows_
 
 **Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -12,7 +12,7 @@ Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says wha
 
 **DOIs not registered at doi.org** (8 findings):
 
-- VAL-000005 (`10.1016/j.im.2015.06.009 | 10.17705/1atrr.00068`): doi_r is not registered at doi.org — `10.17705/1atrr.00068`
+- VAL-000005 (`10.25300/misq/2015/39.4.8 | 10.17705/1atrr.00068`): doi_r is not registered at doi.org — `10.17705/1atrr.00068`
 - VAL-000107 (`10.25300/misq/2018/13853 | 10.17705/1atrr.00067`): doi_r is not registered at doi.org — `10.17705/1atrr.00067`
 - VAL-000125 (`10.1287/isre.1040.0032 | 10.17705/1atrr.00046`): doi_r is not registered at doi.org — `10.17705/1atrr.00046`
 - VAL-000138 (`10.5465/amj.2010.51468978 | 10.17705/1atrr.00066`): doi_r is not registered at doi.org — `10.17705/1atrr.00066`
@@ -136,33 +136,35 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (1 original work type, 10 links)</summary>
+<details><summary><b>Could not check</b> (1 original work type, 12 links)</summary>
 
-_Not findings: no answer could be had for these 11, and they are checked again on the next run._
+_Not findings: no answer could be had for these 13, and they are checked again on the next run._
 
 **Original work types (advisory)** (1):
 
 - REPL-000806, doi_o: Original work type unavailable or stale; previous review retained — `10.1026/0949-3946.48.2.94`
 
-**Links** (10):
+**Links** (12):
 
 - REPL-001176, oa_url_r: timed out — `https://cdr.lib.unc.edu/downloads/7w62fg56x`
 - REPL-001436, oa_url_o: timed out — `http://hdl.handle.net/2328/35450`
+- REPL-001620, oa_url_o: HTTP 503 — `https://iris.unil.ch/bitstreams/bc0be0af-64c6-42a6-b347-6c2f379a8e50/download`
+- REPL-000512, REPRO-000123, oa_url_o: HTTP 503 — `https://archive-ouverte.unige.ch/unige:94917`
 - REPL-001417, url_r: redirect loop — `https://www.proquest.com/docview/221001969?pq-origsite=gscholar&fromopenview=true&sourcetype=Scholarly%20Journals`
 - REPL-001618, url_o: redirect loop — `https://www.proquest.com/docview/1470800730`
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
-- VAL-000303, oa_url_o: DNS: Temporary failure in name resolution — `https://ink.library.smu.edu.sg/sis_research/8798`
 - REPL-001684, oa_url_o: timed out — `https://eprints.qut.edu.au/232495/1/111365282.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
 - VAL-000676, oa_url_o: redirect loop — `https://clutejournals.com/index.php/IBER/article/download/7150/7223`
 - VAL-000731, url_r: HTTP 500 — `http://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf`
+- VAL-000764, url_r/oa_url_r: TLS: unable to get local issuer certificate — `http://ojs.pum.edu.pl/pomjlifesci/article/download/525/388`
 
 </details>
 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,805 distinct; 2,804 cached, 2,805 checked (1 could not be checked), 0 deferred.
-- DOIs: 5,289 distinct; 5,229 cached, 60 checked, 0 deferred.
-- Links: 3,702 distinct; 3,647 cached, 55 checked (10 could not be checked), 0 deferred.
-- Originals without a DOI: 32 distinct; 30 cached, 2 checked, 0 deferred.
+- Original work types (advisory): 2,791 distinct; 2,790 cached, 2,791 checked (1 could not be checked), 0 deferred.
+- DOIs: 5,268 distinct; 4,860 cached, 408 checked, 0 deferred.
+- Links: 3,699 distinct; 3,422 cached, 277 checked (12 could not be checked), 0 deferred.
+- Originals without a DOI: 31 distinct; 31 cached, 0 checked, 0 deferred.

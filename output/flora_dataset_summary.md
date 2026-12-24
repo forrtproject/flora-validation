@@ -4,6 +4,7 @@ Records in flora.csv on each day it was written, newest first.
 
 | Date | Records | Replications | Reproductions |
 | --- | ---: | ---: | ---: |
+| 2026-12-24 | 3118 | 2883 | 235 |
 | 2026-12-23 | 3133 | 2903 | 230 |
 | 2026-12-22 | 3134 | 2904 | 230 |
 | 2026-12-19 | 3134 | 2904 | 230 |

@@ -1,37 +1,37 @@
 # FLoRA preparation report
 
-Generated: 2026-12-23T03:15:19+00:00
+Generated: 2026-12-24T03:13:04+00:00
 
 Status: **needs review**
 
 Mode: built from the database
 
-Rows: 3,133
+Rows: 3,118
 
 ## Stages
 
 - build flora.csv and check IDs: passed
-- structural validation: needs review — 26 problems and 13 possible problems
+- structural validation: needs review — 25 problems and 13 possible problems
 - network validation: needs review
 - release files and history: passed
-- store dataset: passed — 3,133 rows in flora_data
+- store dataset: passed — 3,118 rows in flora_data
 - write output files: passed
 
 ## Warnings
 
-- 71 records left out for a missing title; see flora_export_log.csv.
+- 72 records left out for a missing title; see flora_export_log.csv.
 - 66 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.
 - 23 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.
-- Structural validation found 26 problems and 13 possible problems.
+- Structural validation found 25 problems and 13 possible problems.
 - Network validation needs review: 23 problems and 77 possible problems. Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory..
 
 ## Stored dataset
 
-- 3,133 rows stored in `flora_data`, which Download full CSV and the public API serve.
+- 3,118 rows stored in `flora_data`, which Download full CSV and the public API serve.
 
 ## Diagnostic files
 
-- flora_export_log.csv: 71 records left out for a missing title.
+- flora_export_log.csv: 72 records left out for a missing title.
 - dup_outcome_conflicts.csv: 66 merged records whose duplicates gave different outcomes.
 - preprint_dedup_candidates.csv: 23 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates).
 
@@ -39,11 +39,11 @@ The JSON report lists the affected records.
 
 ## FLoRA structural validation
 
-_Generated: 2026-12-23 03:20:13 UTC | Dataset: 3,133 rows_
+_Generated: 2026-12-24 03:24:12 UTC | Dataset: 3,118 rows_
 
 Each item names the FLoRA record by its FLoRA ID and `doi_o | doi_r` (or `url_r`), says what is wrong and, after the dash, gives the value.
 
-### Problems (26)
+### Problems (25)
 
 **Invalid URLs** (3 findings):
 
@@ -66,7 +66,7 @@ _Rows the build would have made one record: the same type, doi_o, doi_r and url_
 - VAL-000285, VAL-000607 (`10.1027/1618-3169/a000414 | 10.1027/1618-3169/a000486`): 2 rows the build would make one record — `replication|10.1027/1618-3169/a000414|10.1027/1618-3169/a000486|osf.io/tj4sh`
 - VAL-000293, VAL-000549 (`10.1111/puar.12401 | 10.1080/14719037.2016.1195009`): 2 rows the build would make one record — `replication|10.1111/puar.12401|10.1080/14719037.2016.1195009|`
 
-<details><summary><b>Missing required fields</b> (15 findings)</summary>
+<details><summary><b>Missing required fields</b> (14 findings)</summary>
 
 _title_o, title_r, doi_r or url_r, and an identifier for the original: doi_o, a url_o that is a link or DOI (not a title), alt_identifier_o or oa_work_id_o._
 
@@ -75,7 +75,6 @@ _title_o, title_r, doi_r or url_r, and an identifier for the original: doi_o, a 
 - REPL-000141 (`| 10.1177/0016986220932533`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
 - REPL-000146 (`| 10.1002/aur.2496`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
 - REPL-000234 (`| 10.18148/srm/2012.v6i1.5092`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
-- REPL-000241 (`| 10.1103/physrevstper.10.010110`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
 - REPL-000244 (`| 10.1080/22243534.2015.11828344`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
 - REPL-000306 (`| 10.1017/cnj.2023.13`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
 - REPL-000356 (`| 10.1177/0958928712471227`): the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o
@@ -146,7 +145,7 @@ _url_r points to an OpenAlex record, not to the report: link the work's landing 
 
 ## FLoRA network validation
 
-_Generated: 2026-12-23 03:20:13 UTC | Dataset: 3,133 rows_
+_Generated: 2026-12-24 03:24:12 UTC | Dataset: 3,118 rows_
 
 **Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory..**
 
@@ -158,7 +157,7 @@ Each item names the FLoRA records carrying the DOI or link by FLoRA ID, says wha
 
 **DOIs not registered at doi.org** (8 findings):
 
-- VAL-000005 (`10.1016/j.im.2015.06.009 | 10.17705/1atrr.00068`): doi_r is not registered at doi.org — `10.17705/1atrr.00068`
+- VAL-000005 (`10.25300/misq/2015/39.4.8 | 10.17705/1atrr.00068`): doi_r is not registered at doi.org — `10.17705/1atrr.00068`
 - VAL-000107 (`10.25300/misq/2018/13853 | 10.17705/1atrr.00067`): doi_r is not registered at doi.org — `10.17705/1atrr.00067`
 - VAL-000125 (`10.1287/isre.1040.0032 | 10.17705/1atrr.00046`): doi_r is not registered at doi.org — `10.17705/1atrr.00046`
 - VAL-000138 (`10.5465/amj.2010.51468978 | 10.17705/1atrr.00066`): doi_r is not registered at doi.org — `10.17705/1atrr.00066`
@@ -282,40 +281,42 @@ _Heuristics: a person decides whether each one is a problem._
 
 </details>
 
-<details><summary><b>Could not check</b> (1 original work type, 10 links)</summary>
+<details><summary><b>Could not check</b> (1 original work type, 12 links)</summary>
 
-_Not findings: no answer could be had for these 11, and they are checked again on the next run._
+_Not findings: no answer could be had for these 13, and they are checked again on the next run._
 
 **Original work types (advisory)** (1):
 
 - REPL-000806, doi_o: Original work type unavailable or stale; previous review retained — `10.1026/0949-3946.48.2.94`
 
-**Links** (10):
+**Links** (12):
 
 - REPL-001176, oa_url_r: timed out — `https://cdr.lib.unc.edu/downloads/7w62fg56x`
 - REPL-001436, oa_url_o: timed out — `http://hdl.handle.net/2328/35450`
+- REPL-001620, oa_url_o: HTTP 503 — `https://iris.unil.ch/bitstreams/bc0be0af-64c6-42a6-b347-6c2f379a8e50/download`
+- REPL-000512, REPRO-000123, oa_url_o: HTTP 503 — `https://archive-ouverte.unige.ch/unige:94917`
 - REPL-001417, url_r: redirect loop — `https://www.proquest.com/docview/221001969?pq-origsite=gscholar&fromopenview=true&sourcetype=Scholarly%20Journals`
 - REPL-001618, url_o: redirect loop — `https://www.proquest.com/docview/1470800730`
 - FRED-000798, oa_url_o: ConnectionResetError: \[Errno 104\] Connection reset by peer — `http://ira.lib.polyu.edu.hk/bitstream/10397/97105/1/Huang_Influence_Product_Anthropomorphism.pdf`
-- VAL-000303, oa_url_o: DNS: Temporary failure in name resolution — `https://ink.library.smu.edu.sg/sis_research/8798`
 - REPL-001684, oa_url_o: timed out — `https://eprints.qut.edu.au/232495/1/111365282.pdf`
 - VAL-000666, oa_url_o: timed out — `http://hdl.handle.net/20.500.11940/813`
 - VAL-000676, oa_url_o: redirect loop — `https://clutejournals.com/index.php/IBER/article/download/7150/7223`
 - VAL-000731, url_r: HTTP 500 — `http://repository.essex.ac.uk/28968/3/Accepted-Version-Traits-Values.pdf`
+- VAL-000764, url_r/oa_url_r: TLS: unable to get local issuer certificate — `http://ojs.pum.edu.pl/pomjlifesci/article/download/525/388`
 
 </details>
 
 
 **Network validation status: needs review**
 
-- Original work types (advisory): 2,805 distinct; 2,804 cached, 2,805 checked (1 could not be checked), 0 deferred.
-- DOIs: 5,289 distinct; 5,229 cached, 60 checked, 0 deferred.
-- Links: 3,702 distinct; 3,647 cached, 55 checked (10 could not be checked), 0 deferred.
-- Originals without a DOI: 32 distinct; 30 cached, 2 checked, 0 deferred.
+- Original work types (advisory): 2,791 distinct; 2,790 cached, 2,791 checked (1 could not be checked), 0 deferred.
+- DOIs: 5,268 distinct; 4,860 cached, 408 checked, 0 deferred.
+- Links: 3,699 distinct; 3,422 cached, 277 checked (12 could not be checked), 0 deferred.
+- Originals without a DOI: 31 distinct; 31 cached, 0 checked, 0 deferred.
 
 
 ## Release files
 
-- flora.csv: 3,133 rows, SHA-256 `56d9031a6d950935795ac801983b71ea5711c33388a9c2cacbcd125e1366b1f8`.
+- flora.csv: 3,118 rows, SHA-256 `ee51a53dd1b6240313cbd51f87c8909c8097d6630daa45712ad57857b382e8c0`.
 - Also written: the release manifest and notes, and today's counts in flora_history.csv and flora_dataset_summary.md.
 - Publication: The repository copy (`output/` on GitHub) is committed by two workflows, each when flora.csv changed: the nightly job, with its own run's files, and Publish FLoRA, with the stored dataset. Website and local command-line runs commit nothing. Nothing is uploaded to OSF.

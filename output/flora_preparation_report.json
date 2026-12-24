@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T03:15:19+00:00",
+  "generated_at": "2026-12-24T03:13:04+00:00",
   "mode": "database_pipeline",
   "status": "needs_attention",
-  "rows": 3133,
+  "rows": 3118,
   "stages": [
     {
       "name": "build flora.csv and check IDs",
@@ -12,7 +12,7 @@
     {
       "name": "structural validation",
       "status": "needs_attention",
-      "detail": "26 problems and 13 possible problems"
+      "detail": "25 problems and 13 possible problems"
     },
     {
       "name": "network validation",
@@ -25,7 +25,7 @@
     {
       "name": "store dataset",
       "status": "passed",
-      "detail": "3,133 rows in flora_data"
+      "detail": "3,118 rows in flora_data"
     },
     {
       "name": "write output files",
@@ -33,10 +33,10 @@
     }
   ],
   "warnings": [
-    "71 records left out for a missing title; see flora_export_log.csv.",
+    "72 records left out for a missing title; see flora_export_log.csv.",
     "66 merged records whose duplicates gave different outcomes; see dup_outcome_conflicts.csv.",
     "23 preprint duplicate pairs awaiting a decision (FLoRA tab, Preprint duplicates); see preprint_dedup_candidates.csv.",
-    "Structural validation found 26 problems and 13 possible problems.",
+    "Structural validation found 25 problems and 13 possible problems.",
     "Network validation needs review: 23 problems and 77 possible problems. Original work types unavailable for 1 DOI(s); previous review decisions retained. This screening is advisory.."
   ],
   "errors": [],
@@ -45,7 +45,7 @@
   "diagnostics": {
     "flora_export_log.csv": {
       "description": "records left out for a missing title",
-      "rows": 71,
+      "rows": 72,
       "records": [
         {
           "reason": "missing title_o",
@@ -756,6 +756,16 @@
           "doi_r": "",
           "url_r": "http://hdl.handle.net/1842/36170",
           "apa_ref_r": "Ilaria · 2019 · ERA"
+        },
+        {
+          "reason": "missing title_r",
+          "flora_id": "VAL-000767",
+          "source": "validated",
+          "doi_o": "10.1177/2167702618757658",
+          "apa_ref_o": "Houben, S. T. L., Otgaar, H., Roelofs, J., & Merckelbach, H. (2018). Lateral Eye Movements Increase False Memory Rates. Clinical Psychological Science, 6(4), 610–616. https://doi.org/10.1177/2167702618757658",
+          "doi_r": "",
+          "url_r": "http://hdl.handle.net/10179/15180",
+          "apa_ref_r": "Sievwright · 2018 · Massey Research Online (Massey University)"
         }
       ]
     },
@@ -2078,8 +2088,8 @@
   },
   "identity": {
     "status": "passed",
-    "rows": 3133,
-    "unique_ids": 3133
+    "rows": 3118,
+    "unique_ids": 3118
   },
   "columns": [
     "id",
@@ -2409,18 +2419,6 @@
             "detail": "the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o",
             "label": " | 10.18148/srm/2012.v6i1.5092",
             "key": "missing_required|REPL-000234|doi_o|",
-            "level": "problem"
-          },
-          {
-            "check": "missing_required",
-            "flora_ids": [
-              "REPL-000241"
-            ],
-            "column": "doi_o",
-            "value": null,
-            "detail": "the original has no identifier: no doi_o, url_o, alt_identifier_o or oa_work_id_o",
-            "label": " | 10.1103/physrevstper.10.010110",
-            "key": "missing_required|REPL-000241|doi_o|",
             "level": "problem"
           },
           {
@@ -2810,11 +2808,11 @@
       }
     ],
     "suppressed": 0,
-    "problems": 26,
+    "problems": 25,
     "possible_problems": 13,
     "has_problems": true,
     "has_issues": true,
-    "rows": 3133
+    "rows": 3118
   },
   "network": {
     "status": "needs_attention",
@@ -2840,7 +2838,7 @@
             "column": "doi_r",
             "value": "10.17705/1atrr.00068",
             "detail": "doi_r is not registered at doi.org",
-            "label": "10.1016/j.im.2015.06.009 | 10.17705/1atrr.00068",
+            "label": "10.25300/misq/2015/39.4.8 | 10.17705/1atrr.00068",
             "key": "doi_not_registered|VAL-000005|doi_r|10.17705/1atrr.00068",
             "level": "problem"
           },
@@ -4112,6 +4110,27 @@
           ]
         },
         {
+          "target": "https://iris.unil.ch/bitstreams/bc0be0af-64c6-42a6-b347-6c2f379a8e50/download",
+          "columns": [
+            "oa_url_o"
+          ],
+          "reason": "HTTP 503",
+          "flora_ids": [
+            "REPL-001620"
+          ]
+        },
+        {
+          "target": "https://archive-ouverte.unige.ch/unige:94917",
+          "columns": [
+            "oa_url_o"
+          ],
+          "reason": "HTTP 503",
+          "flora_ids": [
+            "REPL-000512",
+            "REPRO-000123"
+          ]
+        },
+        {
           "target": "https://www.proquest.com/docview/221001969?pq-origsite=gscholar&fromopenview=true&sourcetype=Scholarly%20Journals",
           "columns": [
             "url_r"
@@ -4139,16 +4158,6 @@
           "reason": "ConnectionResetError: [Errno 104] Connection reset by peer",
           "flora_ids": [
             "FRED-000798"
-          ]
-        },
-        {
-          "target": "https://ink.library.smu.edu.sg/sis_research/8798",
-          "columns": [
-            "oa_url_o"
-          ],
-          "reason": "DNS: Temporary failure in name resolution",
-          "flora_ids": [
-            "VAL-000303"
           ]
         },
         {
@@ -4190,6 +4199,17 @@
           "flora_ids": [
             "VAL-000731"
           ]
+        },
+        {
+          "target": "http://ojs.pum.edu.pl/pomjlifesci/article/download/525/388",
+          "columns": [
+            "url_r",
+            "oa_url_r"
+          ],
+          "reason": "TLS: unable to get local issuer certificate",
+          "flora_ids": [
+            "VAL-000764"
+          ]
         }
       ],
       "originals": []
@@ -4199,9 +4219,9 @@
     ],
     "coverage": {
       "work_types": {
-        "targets": 2805,
-        "cached": 2804,
-        "checked": 2805,
+        "targets": 2791,
+        "cached": 2790,
+        "checked": 2791,
         "unchecked": 1,
         "deferred": 0,
         "advisory": true
@@ -4210,23 +4230,23 @@
         "status": "checked"
       },
       "dois": {
-        "targets": 5289,
-        "cached": 5229,
-        "checked": 60,
+        "targets": 5268,
+        "cached": 4860,
+        "checked": 408,
         "deferred": 0,
         "unchecked": 0
       },
       "urls": {
-        "targets": 3702,
-        "cached": 3647,
-        "checked": 55,
+        "targets": 3699,
+        "cached": 3422,
+        "checked": 277,
         "deferred": 0,
-        "unchecked": 10
+        "unchecked": 12
       },
       "originals": {
-        "targets": 32,
-        "cached": 30,
-        "checked": 2,
+        "targets": 31,
+        "cached": 31,
+        "checked": 0,
         "deferred": 0,
         "unchecked": 0
       }
@@ -4235,18 +4255,18 @@
     "problems": 23,
     "possible_problems": 77,
     "issue_count": 100,
-    "rows": 3133
+    "rows": 3118
   },
   "release": {
     "schema_version": 1,
     "status": "prepared_locally",
     "published": false,
-    "generated_at": "2026-12-23T03:20:09+00:00",
+    "generated_at": "2026-12-24T03:24:05+00:00",
     "filename": "flora.csv",
-    "bytes": 15681362,
-    "sha256": "56d9031a6d950935795ac801983b71ea5711c33388a9c2cacbcd125e1366b1f8",
-    "md5": "1f2ffad824bb942a5c61c928d70d5cde",
-    "rows": 3133,
+    "bytes": 15616854,
+    "sha256": "ee51a53dd1b6240313cbd51f87c8909c8097d6630daa45712ad57857b382e8c0",
+    "md5": "5b8da976c4238455c02f7184096e1c49",
+    "rows": 3118,
     "columns": [
       "id",
       "id_md5",
@@ -4307,22 +4327,22 @@
     "release_notes": "",
     "source_kind": "authoritative_publication",
     "data_version": {
-      "stored_at": "2026-12-23T03:20:10.496905+00:00",
-      "change_watermark": 2140
+      "stored_at": "2026-12-24T03:24:06.773820+00:00",
+      "change_watermark": 2195
     }
   },
   "storage": {
-    "rows": 3133,
-    "inserted": 0,
-    "updated": 0,
-    "unchanged": 3133,
-    "retired": 1,
+    "rows": 3118,
+    "inserted": 3,
+    "updated": 7,
+    "unchanged": 3108,
+    "retired": 18,
     "reactivated": 0,
     "preserved": 0,
     "table": "flora_data",
-    "snapshot_sha256": "56d9031a6d950935795ac801983b71ea5711c33388a9c2cacbcd125e1366b1f8",
-    "stored_at": "2026-12-23T03:20:10.496905+00:00",
+    "snapshot_sha256": "ee51a53dd1b6240313cbd51f87c8909c8097d6630daa45712ad57857b382e8c0",
+    "stored_at": "2026-12-24T03:24:06.773820+00:00",
     "status": "committed"
   },
-  "finished_at": "2026-12-23T03:20:13+00:00"
+  "finished_at": "2026-12-24T03:24:12+00:00"
 }
